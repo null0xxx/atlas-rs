@@ -27,7 +27,7 @@ Read [AGENTS.md](AGENTS.md), [working memory](MEMORY.md), [kernel laws](LAW.md),
 
 ## Proposed v0.21 work
 
-**Status 2026-12-30.** The owner started the offline part. Steps 1 and 4 and the offline portions of 3 and 6 are done, see [schedules](docs/schedule.md). The approved live comparison of the joint task is also done. Next, settle the stable worker directory proposed there, hold the step 2 consultation and select a real job with at least three independent files.
+**Status 2026-12-30.** The owner started the offline part. Steps 1 and 4 and the offline portions of 3 and 6 are done, see [schedules](docs/schedule.md). The approved live comparison of the joint task is also done. Next, confirm the constant worker directory with one approved live job, hold the step 2 consultation and select a real job with at least three independent files.
 
 Once the owner asks to start v0.21, investigate large-scale multi-agent engineering and cost optimization. Establish whether parallel workers can improve delivery time on multi-file backend changes while preserving quality, accounting and recovery. Start with offline inspection. The two-task v0.20 authorization covered that experiment only. Agree on the new live workload, model, repetitions, maximum calls and spending limits before dispatch.
 

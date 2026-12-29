@@ -6,6 +6,7 @@ Its timings describe the schedule only. They say nothing about a provider."""
 import fcntl
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -31,6 +32,7 @@ session = str(uuid.uuid4())
 with (here/'calls').open('a') as log:
     fcntl.flock(log, fcntl.LOCK_EX)
     print(json.dumps(dict(name=name, prompt=key, session=session, usage=usage, body=body,
+                          cwd=os.getcwd(), mode=os.stat('.').st_mode & 0o7777, found=os.listdir(),
                           start=start, end=time.time())), file=log)
 model = sys.argv[sys.argv.index('--model')+1]
 print(json.dumps(dict(is_error=False, subtype='success', num_turns=1, stop_reason='end_turn',

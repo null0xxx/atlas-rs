@@ -103,7 +103,7 @@ Both final trials per workflow passed the independent suites. Offline host and i
 
 ## v0.21 in progress • Schedule comparison
 
-[Study](docs/schedule.md) and [results](docs/schedule-results.json). The live driver and scorer now support several regions with fixed serial and parallel schedules. The kernel is unchanged and the version stays at 0.20.0. Review base ae48787.
+[Study](docs/schedule.md) and [results](docs/schedule-results.json). The live driver and scorer now support several regions with fixed serial and parallel schedules. The version stays at 0.20.0 until the kernel change is confirmed live. Review base ae48787.
 
 Only coders overlap, so the recorded two-file trial could have saved at most about 6 seconds. That is within the variation seen between the v0.20 rounds. The joint task is a coupled control, not independent work.
 
@@ -111,4 +111,6 @@ Used ask-matt, implement and to-spec guidance from the upstream checkout at 558b
 
 Passed 26 harness tests, the full schedule check, 101 Rust tests, formatting and Clippy with warnings denied. The complete historical audit was not run.
 
-The [live comparison](docs/schedule-live.json) ran three alternating pairs of the joint task on 2026-12-30, 48 calls and 287,903 tokens. Parallel coders were faster in each pair, 6.7 seconds or 13% on average with 4.8 seconds of overlap. Tokens did not change. All six candidates passed 109 tests. Cache reads stayed at 649 tokens per call even for identical prompts. A six-call [probe](docs/cache-probe.json) confirmed that the random worker directory prevents reuse of identical prompts. From one directory, different roles share 2,494 more tokens. The projected saving is about 34% of a two-file job. The directory design in the study awaits the owner's decision. `PrivateTmp` does not isolate user services on this host. Private traces are in `$ATLAS_WORK/v21`.
+The [live comparison](docs/schedule-live.json) ran three alternating pairs of the joint task on 2026-12-30, 48 calls and 287,903 tokens. Parallel coders were faster in each pair, 6.7 seconds or 13% on average with 4.8 seconds of overlap. Tokens did not change. All six candidates passed 109 tests. Cache reads stayed at 649 tokens per call even for identical prompts. A six-call [probe](docs/cache-probe.json) confirmed that the random worker directory prevents reuse of identical prompts. From one directory, different roles share 2,494 more tokens. The projected saving is about 34% of a two-file job. Claude workers now share one constant, empty, read-only directory. A live job must still confirm the saving. `PrivateTmp` does not isolate user services on this host. Private traces are in `$ATLAS_WORK/v21`.
+
+The directory change passed 102 Rust tests, Clippy, the host, governor, recovery and weave replays and the full schedule check. Run code-review on it against 6e15497 before release. A killed coordinator leaves snapshots in `/tmp`, which is still open.

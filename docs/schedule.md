@@ -4,7 +4,7 @@
 
 ## Scope
 
-The first part is offline. It prepares the harness for multi-file comparisons and tests scheduling, merging and recovery through the real kernel. A [local stand-in](../tools/replay_claude.py) replaces the Claude CLI. The offline check contacts no provider. Its delays are artificial, so the times describe scheduling only. The Rust kernel is unchanged.
+The first part is offline. It prepares the harness for multi-file comparisons and tests scheduling, merging and recovery through the real kernel. A [local stand-in](../tools/replay_claude.py) replaces the Claude CLI. The offline check contacts no provider. Its delays are artificial, so the times describe scheduling only. The live comparison below used the v0.20 kernel. The offline results were refreshed after the worker directory change.
 
 ## What runs in parallel
 
@@ -14,11 +14,11 @@ The stand-in waits 1 second per coder and 0.1 seconds for every other role. One 
 
 | Graph | Calls | Serial seconds | Parallel seconds | Peak coders |
 | --- | ---: | ---: | ---: | ---: |
-| Two independent files | 8 | 3.647 | 2.583 | 2 |
-| Three independent files | 9 | 4.845 | 2.712 | 3 |
-| Six independent files | 12 | 8.646 | 4.454 | 3 |
-| Chain of two | 8 | 3.648 | 3.596 | 1 |
-| Diamond of four | 10 | 6.132 | 5.120 | 2 |
+| Two independent files | 8 | 3.671 | 2.609 | 2 |
+| Three independent files | 9 | 4.940 | 2.789 | 3 |
+| Six independent files | 12 | 9.926 | 4.534 | 3 |
+| Chain of two | 8 | 4.164 | 3.649 | 1 |
+| Diamond of four | 10 | 6.124 | 5.086 | 2 |
 
 Both schedules produced the same candidate tree for every graph. Dependent coders started only after their prerequisites had finished.
 
@@ -90,19 +90,26 @@ Two further approved calls sent a scout prompt and then a planner prompt from on
 
 If seven of eight calls reuse that part, a two-file job would cost about 34% less at the rates above. This is a projection. It has not been measured on a full job, and it changes cost only.
 
-## Proposed worker directory, awaiting a decision
+## Constant worker directory
 
-The path must be the same for every call. Isolation between workers must not get weaker.
+The owner approved the change. Claude workers now start in `/run/user/UID/atlas-rs-workspace`, one empty directory with mode 0500. The [law](../LAW.md) records the rule.
 
-- `PrivateTmp=yes` is unsuitable. On this host a user service accepted it without error and still saw the shared `/tmp`, including a file from a concurrent service.
-- `BindPaths` did not start in a user service here.
-- A directory per worker slot keeps workers apart, but only calls in the same slot share a cached prefix.
-- **Recommended:** one empty, owner-only, read-only directory (mode 0500) under the user's runtime directory, shared by all workers. Check owner, mode and emptiness before and after each call, and refuse to continue on any difference. Workers run without tools and have no reason to write there. The mode guards against accidental writes. It does not stop a hostile process of the same user, and neither does the current random directory.
+- The kernel creates the directory if missing and never repairs or empties an existing one. Owner, mode, type and emptiness are checked under the admission lock before any call is reserved. A refusal leaves no charge.
+- If a call changes the directory, its paid reply is kept and the next dispatch stops.
+- If the check refuses, inspect the directory. Remove it only after deciding that its content is not needed. The next run recreates it.
+- Codex, AGY and OpenCode keep a temporary directory per call. Their cache behavior was not tested.
+- The mode guards against accidental writes. It is not isolation from other processes of the same user, and neither was the random directory.
+
+`PrivateTmp=yes` was rejected. On this host a user service accepted it without error and still saw the shared `/tmp`. `BindPaths` did not start in a user service here.
+
+Offline, all eight stand-in workers saw the same empty directory, and an altered directory stopped a run with no calls and no reserve. The real CLI has started there only for `--version`. A model call from the read-only directory and the saving on a full job are not yet confirmed.
+
+**Known gap.** A coordinator killed by SIGKILL leaves its private project snapshots in `/tmp`. The change does not address this.
 
 ## Next steps
 
-1. Agree on the directory design, then implement it test-first in the kernel.
-2. Confirm that the CLI runs in a read-only directory and measure one full job. This needs approval for live calls.
+1. Run one full joint job live, confirm that the CLI works in the read-only directory and compare cache use. This needs approval for live calls.
+2. Clean up snapshots left by a killed coordinator.
 3. Consider concurrent critics through a design review, keeping every review mandatory and independent.
 
 ## Reproduction
@@ -113,4 +120,4 @@ python3 -IB tools/test_live.py
 python3 -IB tools/check_schedule.py "$CARGO_TARGET_DIR/release/atlas-kernel" "$ATLAS_V5"
 ```
 
-The check takes about a minute. Its runs share one worker pool and must stay serial. Append `graphs`, `conflict`, `interrupt`, `single` or `joint` to run selected parts.
+The check takes about a minute. Its runs share one worker pool and must stay serial. Append `graphs`, `conflict`, `interrupt`, `single`, `workspace` or `joint` to run selected parts.

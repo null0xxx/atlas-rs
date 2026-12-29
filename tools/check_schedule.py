@@ -2,7 +2,7 @@
 
 A local stand-in replaces the Claude CLI, so no provider is contacted. Runs share one
 worker pool and therefore execute one after another.
-Usage: check_schedule.py KERNEL ATLAS_V5 [graphs|conflict|interrupt|single|joint ...]"""
+Usage: check_schedule.py KERNEL ATLAS_V5 [graphs|conflict|interrupt|single|workspace|joint ...]"""
 import hashlib
 import json
 import os
@@ -267,6 +267,33 @@ def single(kernel, atlas, tmp):
     return row
 
 
+def workspace(kernel, tmp):
+    """Every Claude worker sees one empty read-only directory. A changed one stops before any charge."""
+    path = Path(f'/run/user/{os.getuid()}/atlas-rs-workspace')
+    folder, source, task, job, out = graph(kernel, tmp, 'workspace', [[], []], dict(default=.1), 'parallel')
+    rust(kernel, source, task, out, 'parallel')
+    seen = {(c['cwd'], c['mode'], tuple(c['found'])) for c in calls(folder/'cli')}
+    assert seen == {(str(path), 0o500, ())}, seen
+    folder, source, task, job, out = graph(kernel, tmp, 'altered', [[], []], dict(default=.1), 'parallel')
+    path.chmod(0o700)
+    try:
+        (path/'left').touch()
+        path.chmod(0o500)
+        try:
+            rust(kernel, source, task, out, 'parallel')
+        except RuntimeError:
+            stopped = account(json.loads((out/'status').read_bytes()))
+        else:
+            raise AssertionError('altered directory accepted')
+    finally:
+        path.chmod(0o700)
+        (path/'left').unlink(missing_ok=True)
+        path.chmod(0o500)
+    assert b'worker directory altered' in (out/'rust.json.log').read_bytes()
+    assert not calls(folder/'cli') and stopped['confirmed_tokens'] == stopped['reserved_tokens'] == 0
+    return dict(directories=1, altered=stopped)
+
+
 def joint(kernel, atlas, tmp):
     """Replay the recorded two-file repair through both schedules and the scorer CLI."""
     folder, atlas, task = recorded(atlas, tmp, 'joint', dict(default=.1, EliteCoder=.6))
@@ -303,6 +330,7 @@ if __name__ == '__main__':
     kernel, atlas = (Path(p).resolve(strict=True) for p in sys.argv[1:3])
     parts = dict(graphs=lambda tmp: compare(kernel, tmp), conflict=lambda tmp: conflict(kernel, tmp),
                  interrupt=lambda tmp: interrupt(kernel, tmp), single=lambda tmp: single(kernel, atlas, tmp),
+                 workspace=lambda tmp: workspace(kernel, tmp),
                  joint=lambda tmp: joint(kernel, atlas, tmp))
     report = dict(offline=True)
     with tempfile.TemporaryDirectory() as name:

@@ -175,3 +175,7 @@ This protocol checks consistency within the Python process. Test code runs in th
 ## Live Claude completion 0.20
 
 A successful single-turn Claude envelope with an explicit stop reason must report end_turn. A null, truncated, tool-use or unknown reason cannot authorize a response. Older envelopes without this field retain the previous validation rules. The live benchmark requires end_turn in every directly collected legacy response. Benchmark results have no approval authority.
+
+## Constant Claude worker directory 0.21
+
+Claude workers share one constant working directory in the user's runtime directory. It must be a real directory, owned by the user, with mode 0500 and no entries. Create it if missing. Never repair, empty or replace an existing one. Check it under the admission lock before reserving calls, so a refusal costs nothing. A change seen after a call keeps the confirmed reply and stops the next dispatch. The mode prevents accidental writes. It is not isolation from other processes of the same user. Other hosts keep a fresh temporary directory per call.

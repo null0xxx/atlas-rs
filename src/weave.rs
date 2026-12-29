@@ -34,6 +34,10 @@ impl Permit {
 }
 pub trait Worker: Sync {
     fn allocate(&self, _mib: u64) {}
+    /// Checked under the admission lock, before any call is reserved.
+    fn ready(&self) -> Result<(), String> {
+        Ok(())
+    }
     fn run(&self, index: usize, t: &Ticket, id: Id, prompt: &str) -> Result<Answer, String>;
 }
 pub struct Weave<W>(pub W);
@@ -43,6 +47,7 @@ impl<W: Worker> Backend for Weave<W> {
     }
     fn capacity(&self, ready: usize) -> Result<Permit, String> {
         let permit = admit(ready)?;
+        self.0.ready()?;
         self.0.allocate(permit.worker_mib);
         Ok(permit)
     }
