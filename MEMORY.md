@@ -2,7 +2,7 @@
 
 ## Resume from here
 
-Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.21.0**, completed on 2026-12-30 and pushed to the private GitHub `master`. It has no tag or release. See [schedules](docs/schedule.md). All approved live calls have been used. No live calls are pending or authorized.
+Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.21.0**, completed on 2026-12-30 and pushed to the private GitHub `master`. It has no tag or release. See [schedules](docs/schedule.md). All approved live calls have been used. No live calls are pending or authorized. The proposed next milestone is v0.22, listed in CONTINUE.md.
 
 GitHub `master` and the local checkout matched after the 2026-12-30 push of v0.19 through v0.21. Recheck Git before acting. The [transfer archives](HANDOFF.md) still describe v0.18. No newer archive, publication or deployment is implied.
 
@@ -26,7 +26,7 @@ export CARGO_TARGET_DIR="$PWD/target"
 | `$ATLAS_WORK/trial` | Legacy linked worktree with pre-existing local edits. Preserve them |
 | `$ATLAS_WORK/semantic18/upstream/skills` | Matt Pocock fallback at `558baad`. See engineering and productivity |
 | `$ATLAS_WORK/venv` and `$ATLAS_WORK/semantic18/measure` | Python environments for experiments |
-| `$ATLAS_WORK/v19` and `$ATLAS_WORK/v20` | Private experiment artifacts. Use sanitized reports in docs for handoff |
+| `$ATLAS_WORK/v19`, `$ATLAS_WORK/v20` and `$ATLAS_WORK/v21` | Private experiment artifacts. Use sanitized reports in docs for handoff |
 | `$ATLAS_WORK/atlas-build` | Historical Cargo output. Use a fresh build for current work |
 | `~/.local/share/atlas-rs/outputs` | Historical archives, binaries and checksums |
 
@@ -75,7 +75,7 @@ Open work includes parser process isolation, a language server adapter bound to 
 
 ## v0.18 • Persistent graph and role context
 
-Read [the handoff](HANDOFF.md), [operating guide](docs/persistent.md), [measurements](docs/persistent-results.json) and [decision record](docs/adr/0001-semantic-cache.md). GitHub Issues holds the [specification](https://github.com/null0xxx/atlas-rs/issues/1) and three implementation tickets. Recheck repository state before publishing anything.
+Read [the handoff](HANDOFF.md), [operating guide](docs/persistent.md), [measurements](docs/persistent-results.json) and [decision record](docs/adr/0001-semantic-cache.md). GitHub Issues holds the [specification](https://github.com/null0xxx/atlas-rs/issues/1) and three implementation tickets, all rechecked on v0.21.0 and closed on 2026-12-30. Recheck repository state before publishing anything.
 
 The review baseline was v0.17. Independent standards and specification reviews identified staging-file cleanup, stale or incomplete role packets, an untyped graph projection, and missing controlled-edit comparisons. Regression tests and the typed projection cover these findings. A forced termination during a cache write preserved the last complete generation. The next run reclaimed the partial file.
 

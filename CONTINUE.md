@@ -1,59 +1,64 @@
 # Continue Atlas RS from v0.21.0
 
-Prepared 2026-12-29 at 22:12 UTC. Recheck the working tree, branches, remote and issue state before acting. Use this file as the opening prompt for a new engineering session.
+Prepared 2026-12-30. Every claim here was true then. Check Git, issues and the working tree before acting on it.
 
-## Opening instruction for the next agent
+## Opening instruction
 
-Resume Atlas RS as the engineer responsible for preserving its behavior across versions. Read this file fully before editing. The last completed version is v0.21.0, pushed to GitHub `master` on 2026-12-30 without a tag or release. Its milestone was **Large-Scale Multi-Agent Engineering & Cost Optimization**. The open items below remain. Recognize a request to continue that milestone as authorization to begin offline work. If the user only asks for status or a handoff, leave implementation untouched.
+You maintain Atlas RS across versions. Read this file, then [AGENTS.md](AGENTS.md), [MEMORY.md](MEMORY.md) and [LAW.md](LAW.md). Reply to the owner in their language. Keep everything in the repository in English.
 
-Start by establishing three facts from the repository. Identify the latest committed work and any local edits, trace the first multi-file task through its actual execution path, and explain which assumption in the previous measurements needs testing. Distinguish observed facts, hypotheses and proposed changes. Give the owner a short progress update, then continue the authorized work.
+A request to continue authorizes the offline work below, in order. A request for status or a handoff authorizes reading only. Three things always need the owner's explicit yes, each time:
 
-The central question is whether parallel execution reduces elapsed time without losing evidence, duplicating charges or weakening reviews. The prior pilot used single-function tasks. Its lower total token count included a large difference in cache reads. Treat that as a reason to measure cache behavior directly. A result that disproves the proposed optimization is useful. Keep the simpler implementation if measurements show no benefit.
+- **Live calls.** Name the model, the number of calls and the spending ceiling first. Every earlier approval is used up.
+- **Anything on GitHub.** Pushes, issues, tags and releases.
+- **Replacing installed binaries or applying a generated candidate** to a real project.
 
-## Start here
+## Where things stand
 
-The standalone Rust checkout is at `~/Documents/Projects/atlas-rs` on the owner's machine. Run the checks below from its root. Confirm that the repository is `null0xxx/atlas-rs` and that the v0.20 implementation commit `df90745` is in its history. If the commit is missing, locate the existing local checkout before making edits.
+v0.21.0 is on GitHub `master`, with no tag or release. Issues #1 to #4 are closed and none are open. The complete offline audit passed. [The study](docs/schedule.md) holds the evidence. The findings that shape the next step are:
 
-```bash
-pwd -P
-git rev-parse --show-toplevel
-git status -sb
-git log -5 --oneline
-git remote get-url origin
-git merge-base --is-ancestor df90745 HEAD
-```
+- Only coders in one dependency wave overlap. Scout, Planner and the critics run one at a time.
+- In three live pairs on two files, parallel coders were 13% faster on average. The sample is small.
+- A constant worker directory lets Claude calls share cached context. One live job had an estimated cost of 0.137 against 0.201 USD. That run was also slower than the others, for unknown reasons.
+- After that live run, the directory check became stricter. The current kernel has been verified offline only.
 
-Read [AGENTS.md](AGENTS.md), [working memory](MEMORY.md), [kernel laws](LAW.md), [domain rules](docs/agents/domain.md), [vocabulary](CONTEXT.md) and [live study](docs/live.md). Respect later user decisions and existing uncommitted work. Keep all repository writing in English. Preserve multilingual parser inputs and recorded fixtures.
-
-## Proposed v0.21 work
-
-**Status 2026-12-30.** v0.21.0 is complete and pushed, see [schedules](docs/schedule.md). It covers the harness, three live pairs, a constant Claude worker directory and cleanup of abandoned snapshots. Still open are a live job with at least three independent files, the step 2 design consultation and concurrent critics. Each new live run needs its own approval. The steps below are kept as the original plan.
-
-Once the owner asks to start v0.21, investigate large-scale multi-agent engineering and cost optimization. Establish whether parallel workers can improve delivery time on multi-file backend changes while preserving quality, accounting and recovery. Start with offline inspection. The two-task v0.20 authorization covered that experiment only. Agree on the new live workload, model, repetitions, maximum calls and spending limits before dispatch.
-
-1. **Map the current implementation.** Trace one multi-region job from [joint task](fixtures/hosts/joint.task.json) through routing, [Weave](docs/weave.md), [resource limits](docs/flex.md), isolated verification and [recovery](docs/recovery.md). Inspect `src/router.rs`, `src/weave.rs`, `src/governor.rs`, `src/hosts.rs` and `src/execution/`. Identify the exact points that reserve tokens, grant parallel work, join edits and invalidate approval.
-2. **Challenge the design with Claude.** Ask which failure can make individually green edits fail together, how to account for an interrupted call, and which timing or cache differences could reverse the conclusion. Record counterexamples and decisions. Keep credentials and private traces local. If Claude is unavailable, state the gap explicitly.
-3. **Define the experiment.** Use the joint fixture as an offline control. Propose real tasks with independent files, a cross-file dependency and a conflicting change. Require a failing baseline, partial repair and fully verified candidate. Agree on public CLI test boundaries, review base and pass criteria. Check the [tracker](docs/agents/issue-tracker.md) for existing work before creating duplicates.
-4. **Check the harness first.** Inspect [live driver](tools/live_trial.py) and [scorer](tools/score_live.py). They assume a single region and fixed role counts. Extend them with regression tests for multiple edits, role identity, missing integration review, stale evidence, failures and partial accounting before using them for multi-file comparisons. Never grant a pass solely from a model response.
-5. **Measure matched runs.** Compare serial and parallel schedules on identical snapshots, models, permissions and acceptance tests. Alternate order and record cache state. Separate input, output, cache creation, cache reads and retry charges. Report cost only from reliable billing evidence. Capture elapsed time, concurrent pool memory, individual worker peaks and verifier memory separately. Include failures, timeouts and uncertain outcomes. Label tool-free legacy role trials and native plugin trials separately.
-6. **Test recovery and refine.** Interrupt a disposable run after a confirmed reply and during an uncertain one. Check for duplicate charges, orphaned processes and stale merge evidence. Preserve confirmed work. Never repeat uncertain spending automatically. Reproduce defects before changing Rust, then rerun the smallest failing case and full relevant checks.
-
-## Suggested skills
-
-Start with Matt Pocock's `ask-matt`. Follow the skill selection rules in AGENTS.md. For design use `grill-with-docs`, `domain-modeling` and `codebase-design`. Use `wayfinder` for unresolved decisions spanning sessions. For the milestone use `to-spec` and `to-tickets`, then `implement`, `tdd`, `diagnosing-bugs` and `code-review`. Read the actual skill files. Record any missing plugin and fallback source. Use `writing-for-agents` and `handoff` when refreshing these notes.
-
-## Offline checks and completion
-
-Use the crate’s ignored target directory for fresh builds. For extended checks, use the external reference paths in [working memory](MEMORY.md). These checks do not initiate live provider calls.
+## Confirm the baseline
 
 ```bash
-export CARGO_TARGET_DIR="$PWD/target"
+git fetch && git status -sb && git log -3 --oneline
+gh issue list --state open
+export ATLAS_WORK="$HOME/.local/share/atlas-rs/work" CARGO_TARGET_DIR="$PWD/target"
 cargo fmt --check
 cargo test --locked --offline
 cargo clippy --locked --offline --all-targets -- -D warnings
 python3 -IB tools/test_live.py
 ```
 
-If dependencies are missing, resolve the locked dependency set before retrying offline. For extended Linux checks, inspect [audit.sh](tools/audit.sh) for arguments and prerequisites. Run supervisor clients serially. Exercise parallel work inside one controlled run. Keep outputs, live sessions and external reference checkouts outside Git.
+Expect 104 Rust tests and 26 harness tests. Explain any difference before editing.
 
-Report measured quality, resource use, unresolved risks and exactly which tests ran. Save sanitized evidence, update MEMORY.md and the handoff, and commit completed milestones locally as `null3xxx`. Preserve repository visibility. Publication, changing access, applying generated candidates and replacing installed binaries require separate authorization.
+## Proposed v0.22 work
+
+1. **Clean exit for intent runs.** `run_job` in `src/main.rs` calls `process::exit` while its caller still holds a project copy, so the copy stays in `/tmp` until a later admission removes it. Return the exit code to `main` instead. Done when a test shows that paused and blocked intent runs leave no `atlas-rs-snapshot*` directory and exit codes 1, 2 and 3 are unchanged.
+2. **Graph measurements in the audit.** `tools/check_persistent.py` is missing from `tools/audit.sh`. It needs the pinned Graphify (`$ATLAS_WORK/semantic17/graphify`) and WOW (`$ATLAS_WORK/WOW`) checkouts. Done when the audit runs it, compares everything except timings with `docs/persistent-results.json`, and states clearly when a checkout is missing.
+3. **A real job with at least three independent files.** Pick real defects in Atlas v5 at `d66321e`. Each file needs a failing regression and withheld tests, and each repair must pass alone. The existing joint task is coupled, so it does not qualify. Extend `CASES` in `tools/score_live.py`. Done when the original fails, every partial repair fails, a complete reference repair passes, and both schedules pass offline through `tools/check_schedule.py`.
+4. **Live comparison of that job.** Ask for approval with a cost estimate based on the study. Alternate the order, use at least three pairs and stop at the first failed or uncertain call. Report time, cache categories and estimated cost separately. Also settle whether the constant directory affects elapsed time.
+5. **Concurrent critics, design only.** Critics produced 59% of output tokens in the live pairs, so they are the largest serial part left. The kernel holds one review lease at a time. Work through lease handling, durable reservation of several reviews, and what happens when one critic blocks while others run. Every critic stays mandatory and independent. Done when an ADR records the options and the owner has chosen one.
+
+Steps 1 and 2 are small and independent. Step 4 depends on step 3.
+
+## Working method
+
+Follow the skill rules in AGENTS.md. `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design`, `domain-modeling` and `writing-for-agents` are in the installed Matt Pocock plugin. Read `ask-matt`, `implement`, `to-spec`, `to-tickets` and `handoff` from `$ATLAS_WORK/semantic18/upstream/skills`. Run `code-review` with separate standards and spec reviewers before raising the version.
+
+Things that are easy to get wrong here:
+
+- The worker pool is exclusive. Run kernel jobs, `check_*.py` scripts and `cargo test` one after another.
+- Run the full audit with the project Python, which has tiktoken: `PYTHON="$ATLAS_WORK/venv/bin/python" bash tools/audit.sh "$ATLAS_WORK/atlas-orchestrator" "$ATLAS_WORK/AIWorkHub" NEW_REPORT_DIR`. It takes about six minutes.
+- The Atlas v5 checkout contains ignored `__pycache__` files, so the scorer refuses it. Clone it to a disposable directory and leave the original as it is.
+- `PrivateTmp` does not isolate user services on this host, and systemd reports no error.
+- `tools/replay_claude.py` stands in for the CLI offline. Its timings describe scheduling, never a provider.
+- If the kernel reports an altered worker directory, inspect `/run/user/UID/atlas-rs-workspace` before removing anything.
+- Keep raw live traces in `$ATLAS_WORK`, outside Git. Commit sanitized results only.
+
+## Finishing
+
+Record what was measured, what was only projected and which checks did not run. Update MEMORY.md and this file, and commit each milestone locally as `null3xxx`. Then ask the owner before pushing.
