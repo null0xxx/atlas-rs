@@ -67,16 +67,31 @@ Token use was equal in practice: 144,207 serial and 143,696 parallel. Parallel d
 
 Two serial candidates each drew one Low finding. No finding was High or Critical. This sample cannot compare quality between schedules.
 
-**Cache.** Every call read exactly 649 cached tokens and wrote the rest again, even though the scout prompt was identical in all six runs, minutes apart. Cache writes were 227,520 of 287,903 tokens. One untested explanation is the random working directory that the kernel creates for each worker. The CLI may include that path near the start of its context, which would prevent reuse. The legacy benchmark driver used a fixed directory and did read large amounts from cache.
+**Cache.** Every call read exactly 649 cached tokens and wrote the rest again, even though the scout prompt was identical in all six runs, minutes apart. Cache writes were 227,520 of 287,903 tokens. The cause is the random working directory that the kernel creates for each worker, as the probe below shows.
 
 **Remaining serial time.** The critics produced 59% of all output tokens and run one at a time. They are a larger target than the coders, but the kernel currently holds one review lease at a time. Changing that is a design decision.
 
-The kernel discards the cost field of the CLI, so no dollar amount was recorded.
+The kernel discards the cost field of the CLI. The four probe calls below reported costs that match fixed rates per token exactly. Applying those rates gives about 1.20 USD for the 48 calls, of which 0.91 USD is cache writes. This is an estimate, not a bill.
+
+## Cache probe
+
+Four approved calls used the same CLI options as the kernel. Each pair repeated one prompt. [Results](cache-probe.json).
+
+| Working directory | Call | Cache read | Cache write | Reported USD |
+| --- | --- | ---: | ---: | ---: |
+| Same | first | 649 | 3,874 | 0.01569 |
+| Same | repeat | 4,523 | 0 | 0.00092 |
+| New each time | first | 649 | 3,873 | 0.01569 |
+| New each time | repeat | 649 | 3,871 | 0.01568 |
+
+An identical prompt is reused only when the directory stays the same. This was one repeat per condition, with a clear difference.
+
+The saving for a real job is not established. Roles send different prompts, so only the part of the context before the role prompt could be shared. A linear fit over the 48 calls puts the fixed part at about 3,676 tokens per call, of which 649 are already cached. If the remaining 3,027 were reused by seven of eight calls, a two-file job would cost about 41% less. That is an upper bound. It requires the CLI to place a cache boundary before the role prompt, which was not tested.
 
 ## Next steps
 
-1. Test the cache explanation with a few calls that differ only in the working directory. This needs approval for live calls.
-2. If it holds, decide on a stable, empty and private directory per worker slot, and check isolation before changing the kernel.
+1. Send two different role prompts from one directory and see whether the second reads the fixed part. This needs approval for live calls.
+2. If it does, design a stable, empty and private worker directory. Parallel workers must not see each other's files, and leftovers must not reach a later call. Change the kernel only after that review.
 3. Consider concurrent critics through a design review, keeping every review mandatory and independent.
 
 ## Reproduction

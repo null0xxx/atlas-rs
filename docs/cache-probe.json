@@ -1,0 +1,45 @@
+{
+  "live": true,
+  "date": "2026-12-30",
+  "model": "claude-sonnet-5-6",
+  "cli": "2.1.358",
+  "note": "Each pair repeats one prompt. Pairs use different prompts.",
+  "calls": [
+    {
+      "name": "fixed1",
+      "stop_reason": "end_turn",
+      "input": 2,
+      "output": 13,
+      "cache_read": 649,
+      "cache_write": 3874,
+      "reported_cost_usd": 0.015694899999999998
+    },
+    {
+      "name": "fixed2",
+      "stop_reason": "end_turn",
+      "input": 2,
+      "output": 46,
+      "cache_read": 4523,
+      "cache_write": 0,
+      "reported_cost_usd": 0.0009163000000000001
+    },
+    {
+      "name": "random1",
+      "stop_reason": "end_turn",
+      "input": 2,
+      "output": 13,
+      "cache_read": 649,
+      "cache_write": 3873,
+      "reported_cost_usd": 0.0156909
+    },
+    {
+      "name": "random2",
+      "stop_reason": "end_turn",
+      "input": 2,
+      "output": 13,
+      "cache_read": 649,
+      "cache_write": 3871,
+      "reported_cost_usd": 0.0156829
+    }
+  ]
+}
