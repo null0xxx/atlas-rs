@@ -39,6 +39,16 @@ impl Run {
     }
 }
 pub(crate) fn active(text: &str, expected: Option<u64>) -> Option<u64> {
+    summary(text, expected, None)
+}
+
+// Only the instrumented runner knows how many parents reported skips.
+// Historical logs retain the conservative one-event-per-test rule.
+pub(crate) fn summary(
+    text: &str,
+    expected: Option<u64>,
+    events: Option<(u64, u64)>,
+) -> Option<u64> {
     let mut lines = text.trim_end().lines().rev();
     let status = lines.next()?.trim();
     let summary = lines.find(|s| !s.trim().is_empty())?;
@@ -56,11 +66,15 @@ pub(crate) fn active(text: &str, expected: Option<u64>) -> Option<u64> {
     {
         return None;
     }
+    if status == "NO TESTS RAN" && count == 0 && events == Some((0, 0)) {
+        return Some(0);
+    }
     if status == "OK" {
-        return Some(count);
+        return events.is_none_or(|pair| pair == (0, 0)).then_some(count);
     }
     let fields = status.strip_prefix("OK (")?.strip_suffix(')')?;
-    let mut active = count;
+    let mut skipped = 0;
+    let mut expected_failures = 0;
     let mut seen = Vec::new();
     for part in fields.split(", ") {
         let (name, n) = part.split_once('=')?;
@@ -68,9 +82,18 @@ pub(crate) fn active(text: &str, expected: Option<u64>) -> Option<u64> {
             return None;
         }
         seen.push(name);
-        active = active.checked_sub(n.parse().ok()?)?;
+        if name == "skipped" {
+            skipped = n.parse().ok()?
+        } else {
+            expected_failures = n.parse().ok()?
+        }
     }
-    Some(active)
+    let parents = match events {
+        Some((reported, parents)) if reported == skipped && parents <= skipped => parents,
+        Some(_) => return None,
+        None => skipped,
+    };
+    count.checked_sub(parents)?.checked_sub(expected_failures)
 }
 fn unittest(command: &str) -> bool {
     let mut parts = command.split_whitespace();

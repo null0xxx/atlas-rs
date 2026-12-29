@@ -1,0 +1,165 @@
+{
+  "native": {
+    "claude": 37,
+    "codex": 38,
+    "opencode": 85,
+    "agy": 52
+  },
+  "hardening": {
+    "substitution": {
+      "phase": "Blocked",
+      "counts": [
+        85,
+        null,
+        null,
+        102,
+        12,
+        5
+      ],
+      "calls": 4
+    },
+    "context": {
+      "phase": "Ready",
+      "extra_bytes": 152,
+      "grants": [
+        2,
+        6
+      ],
+      "rejected_drift": [
+        "query",
+        "hash"
+      ]
+    },
+    "timeout": {
+      "phase": "open",
+      "confirmed": 4,
+      "charged": "20120"
+    },
+    "partial": {
+      "phase": "uncertain",
+      "confirmed": 3,
+      "charged": "30109"
+    },
+    "rebuild": {
+      "phase": "open",
+      "confirmed": 4,
+      "charged": "20120"
+    }
+  },
+  "intent": {
+    "multi": {
+      "active": 101,
+      "tree": "fa99e2fd25c2289dfb7463c8afa74dd2dc23cd3ddaf1bb4c6232227ab0481332"
+    },
+    "tail": {
+      "active": 89,
+      "tree": "ef745162159bfc0defdc36bc2e16f2e852efb2e47d2dce35c6c60d2e5048031d"
+    },
+    "natural": {
+      "active": 88,
+      "tree": "44f281dae4cd8b12056f8a7bbb8450659a57d39101be98f3a17cd10177cea504"
+    }
+  },
+  "release": {
+    "binary_sha256": "2532624b43613ff6bf40372ea2ca8aa931fb0c43033da424cc83f3f4062ded34",
+    "source": "d66321e6041818658060c9a20f03aeaf040b6032",
+    "suites": {
+      "test_plandag.py": {
+        "active": 52,
+        "elapsed_ms": 89,
+        "peak_bytes": 14999552,
+        "groups": 1
+      },
+      "test_resume.py": {
+        "active": 38,
+        "elapsed_ms": 151,
+        "peak_bytes": 19648512,
+        "groups": 1
+      },
+      "test_verdict.py": {
+        "active": 37,
+        "elapsed_ms": 142,
+        "peak_bytes": 18092032,
+        "groups": 1
+      },
+      "test_activation_contract.py": {
+        "active": 61,
+        "elapsed_ms": 2952,
+        "peak_bytes": 44183552,
+        "groups": 1
+      },
+      "test_runsignal*.py": {
+        "active": 85,
+        "elapsed_ms": 227,
+        "peak_bytes": 44843008,
+        "groups": 1
+      }
+    },
+    "minimal_profile": {
+      "test_activation_contract.py": "Unconfirmed"
+    },
+    "active_total": 273
+  },
+  "execution": {
+    "AIWorkHub.token_budget": "TestSignal",
+    "assertion": "TestFailure",
+    "early_exit": "Unconfirmed",
+    "isolation": "TestSignal",
+    "memory": "Memory",
+    "output": "OutputLimit",
+    "skip": "NoTests",
+    "tasks": "Tasks",
+    "test_contextgraph*.py": "TestSignal",
+    "test_predcov.py": "TestSignal",
+    "test_run_ledger.py": "TestSignal",
+    "timeout_descendant": "Timeout"
+  },
+  "v18_sha256": "f0fa71c8602e26a50096e472ddac5b85757eaa6f9393925a8d4c90f27460df9e",
+  "v18_controls": {
+    "empty": {
+      "passed": false,
+      "active": null,
+      "reason": "Unconfirmed"
+    },
+    "skip": {
+      "passed": false,
+      "active": 0,
+      "reason": "NoTests"
+    },
+    "xfail": {
+      "passed": false,
+      "active": 0,
+      "reason": "NoTests"
+    },
+    "mixed": {
+      "passed": true,
+      "active": 1,
+      "reason": "TestSignal"
+    },
+    "subtests": {
+      "passed": false,
+      "active": null,
+      "reason": "Unconfirmed"
+    },
+    "duplicate": {
+      "passed": true,
+      "active": 2,
+      "reason": "TestSignal"
+    },
+    "early_stop": {
+      "passed": true,
+      "active": 1,
+      "reason": "TestSignal"
+    },
+    "import_error": {
+      "passed": false,
+      "active": null,
+      "reason": "Unconfirmed"
+    },
+    "assertion": {
+      "passed": false,
+      "active": null,
+      "reason": "TestFailure"
+    }
+  }
+}

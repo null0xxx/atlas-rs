@@ -3,7 +3,7 @@
 ## Current State
 
 - [null0xxx/atlas-rs](https://github.com/null0xxx/atlas-rs) is an independent Rust project. The main branch is `master`. The Git author name is `null3xxx`.
-- The latest functional version is **v0.18.0**. The previous release was v0.17.0 (`0a7add7`). The initial history begins with v0.13.0 (`e99f626`). Resource management was added in v0.14.0 (`bd95e5a`) and extended in v0.14.1 (`dfeca44`).
+- The latest local version is **v0.19.0**. The previous release was v0.18.0 (`797b7ff`). The initial history begins with v0.13.0 (`e99f626`). Resource management was added in v0.14.0 (`bd95e5a`) and extended in v0.14.1 (`dfeca44`).
 - The [old Atlas](https://github.com/null0xxx/atlas-orchestrator/tree/d66321e6041818658060c9a20f03aeaf040b6032) is used to check compatibility and real-world tasks. The architectural sources are [LENREK](https://github.com/null0xxx/lenrek), [WOW](https://github.com/GGNatroshvili/WOW) and [AIWorkHub](https://github.com/shrec/AIWorkHub).
 
 ## Decisions Made
@@ -44,3 +44,11 @@ The release check passed 101 Rust tests and 273 Atlas v5 tests. Native host inte
 The repository uses the Matt Pocock workflow in [AGENTS.md](AGENTS.md). This milestone used setup-matt-pocock-skills, ask-matt, wayfinder for scope assessment, grill-with-docs, grilling, domain-modeling, codebase-design, to-spec, to-tickets, implement, tdd, diagnosing-bugs, code-review, writing-for-agents and handoff. The agreed scope fit one implementation cycle. No separate Wayfinder map was needed.
 
 All project documentation and issue text are in English. The parser still supports Georgian. In the intent results, translated requests are for readers. The original inputs remain available for replay.
+
+## v0.19 • End-to-end validation and production hardening
+
+The [study](docs/validation.md) covers the paired CLI comparison, separate recorded orchestration and review against 797b7ff. Review the [raw results](docs/validation-results.json) before making performance claims. Keep the Linux verifier checks serial. The v0.18 transfer packages remain historical. No live agent comparison or provider cost measurement was made.
+
+Applied Matt Pocock's ask-matt, implement, tdd, diagnosing-bugs and code-review workflows from upstream checkout 558baad362af1352fb24c7998d758ba15ed8d581 because the installed plugin was unavailable. The owner approved the public CLI boundaries and the separation of recorded orchestration from paired verification. Claude challenged the comparison design and the early-stop case.
+
+Verification passed 101 Rust tests, formatting, Clippy with warnings denied, ten focused CLI checks, the paired study and the intent, execution, native, release and hardening scripts. The full historical audit was not run. An overlapping validation invocation caused one incomplete comparison. Its data was discarded and the paired verifier was rerun separately from the other supervisor clients.

@@ -87,11 +87,13 @@ fn drain(mut pipe: impl Read) -> std::io::Result<(Vec<u8>, u64)> {
     }
     Ok((kept, total))
 }
-fn groups(text: &str, active: u64) -> Option<Vec<String>> {
+fn groups(text: &str) -> Option<(u64, Vec<String>)> {
     let mut lines = text
         .lines()
-        .filter_map(|s| s.strip_prefix("ATLAS-TESTS-1 "));
-    let (count, mut values): (u64, Vec<String>) = serde_json::from_str(lines.next()?).ok()?;
+        .filter_map(|s| s.strip_prefix("ATLAS-TESTS-2 "));
+    let (count, mut values, events, parents): (u64, Vec<String>, u64, u64) =
+        serde_json::from_str(lines.next()?).ok()?;
+    let active = crate::evidence::summary(text, None, Some((events, parents)))?;
     if lines.next().is_some()
         || count != active
         || count > 65536
@@ -108,7 +110,7 @@ fn groups(text: &str, active: u64) -> Option<Vec<String>> {
     if values.windows(2).any(|w| w[0] == w[1]) {
         return None;
     }
-    Some(values)
+    Some((active, values))
 }
 fn run(
     source: &Path,
@@ -236,10 +238,17 @@ fn run(
         Reason::OutputLimit
     } else if let Ok(text) = std::str::from_utf8(&e) {
         match status.code() {
+            Some(5)
+                if text.trim_end().ends_with("NO TESTS RAN")
+                    && matches!(groups(text), Some((0, _))) =>
+            {
+                active = Some(0);
+                Reason::NoTests
+            }
             Some(0) => {
-                active = crate::evidence::active(text, None).and_then(|n| {
-                    passed_groups = groups(text, n)?;
-                    Some(n)
+                active = groups(text).map(|(n, ids)| {
+                    passed_groups = ids;
+                    n
                 });
                 match active {
                     Some(0) => Reason::NoTests,
@@ -314,16 +323,21 @@ mod tests {
     #[test]
     fn manifests_are_bounded_unambiguous_and_counted() {
         let good = "a".repeat(64);
-        let manifest =
-            |n: u64, ids: &[String]| format!("ATLAS-TESTS-1 {}", serde_json::json!([n, ids]));
+        let manifest = |n: u64, ids: &[String]| {
+            format!(
+                "ATLAS-TESTS-2 {}\nRan {n} tests in 0.1s\n\nOK",
+                serde_json::json!([n, ids, 0, 0])
+            )
+        };
         let ok = manifest(1, std::slice::from_ref(&good));
-        assert_eq!(groups(&ok, 1), Some(vec![good.clone()]));
-        assert!(groups(&ok, 2).is_none());
-        assert!(groups(&format!("{ok}\n{ok}"), 1).is_none());
-        assert!(groups(&manifest(2, &[good.clone(), good.clone()]), 2).is_none());
-        assert!(groups(&manifest(1, &["short".into()]), 1).is_none());
-        assert!(groups(&manifest(65537, &[good]), 65537).is_none());
-        assert!(groups("no manifest", 1).is_none());
+        assert_eq!(groups(&ok), Some((1, vec![good.clone()])));
+        assert!(groups(&ok.replace("Ran 1", "Ran 2")).is_none());
+        assert!(groups(&ok.replace("OK", "OK (skipped=1)")).is_none());
+        assert!(groups(&format!("{ok}\n{ok}")).is_none());
+        assert!(groups(&manifest(2, &[good.clone(), good.clone()])).is_none());
+        assert!(groups(&manifest(1, &["short".into()])).is_none());
+        assert!(groups(&manifest(65537, &[good])).is_none());
+        assert!(groups("no manifest").is_none());
     }
     #[test]
     fn bounded() {

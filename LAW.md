@@ -163,3 +163,11 @@ Freeze the request, session location, run identity, project snapshot, kernel, CL
 - Publish a complete cache generation atomically. An invalid record requires fresh extraction. Reject unsafe cache paths.
 - Bind a context policy to one snapshot and one target. All seven roles must agree on the target and coverage limits. Optional callers yield to the available budget. If required fields cannot fit, stop before dispatch.
 - Account for the serialized packet in both the call and job budgets. A reduction in context bytes alone cannot establish a reduction in billed tokens or an improvement in task quality.
+
+## Unittest evidence 0.19
+
+The isolated adapter must enumerate a bounded, unique set of test IDs before execution. A positive verdict requires every discovered ID to start exactly once, matching test objects for success and stop, no outstanding test and no stop request. Missing or conflicting evidence blocks acceptance. Duplicate IDs and custom suites that do not support repeatable enumeration are unsupported.
+
+The Rust worker reconciles the single ATLAS-TESTS-2 manifest with the unittest summary. A skipped parent reduces the active count once even if it emitted several skip events. Expected failures contribute no successes. A confirmed empty run yields NoTests. Exit code 5 alone proves nothing. Historical text without a manifest keeps the earlier interpretation.
+
+This protocol checks consistency within the Python process. Test code runs in that process and could subvert its reporting. Isolation limits side effects and cannot establish the honesty of a test.

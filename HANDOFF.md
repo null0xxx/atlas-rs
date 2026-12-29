@@ -1,5 +1,9 @@
 # Atlas RS engineering handoff
 
+The local v0.19.0 source includes [paired validation and evidence hardening](docs/validation.md). The archive names, checksums and acceptance record below apply to the v0.18.0 transfer only.
+
+## Archived v0.18.0 transfer
+
 Prepared 2026-12-29 at 21:34 UTC for v0.18.0. Recheck branch, issue, release and access state before acting. The source snapshot stands alone without access to the upstream repository.
 
 ## What the receiving team gets

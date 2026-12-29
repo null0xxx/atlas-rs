@@ -1,0 +1,627 @@
+{
+  "atlas": "d66321e6041818658060c9a20f03aeaf040b6032",
+  "kernel_sha256": "2532624b43613ff6bf40372ea2ca8aa931fb0c43033da424cc83f3f4062ded34",
+  "suite_repeats": 3,
+  "provider_calls": 0,
+  "rows": {
+    "suite/plandag": {
+      "pattern": "test_plandag.py",
+      "expected_reason": "TestSignal",
+      "expected_active": 52,
+      "rust": {
+        "result": {
+          "passed": true,
+          "active": 52,
+          "reason": "TestSignal"
+        },
+        "wall_ms": [
+          191.9,
+          151.2,
+          117.2
+        ],
+        "median_ms": 151.2
+      },
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 52,
+          "exit": 0
+        },
+        "wall_ms": [
+          165.0,
+          143.2,
+          151.5
+        ],
+        "median_ms": 151.5
+      }
+    },
+    "suite/resume": {
+      "pattern": "test_resume.py",
+      "expected_reason": "TestSignal",
+      "expected_active": 38,
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 38,
+          "exit": 0
+        },
+        "wall_ms": [
+          170.6,
+          233.5,
+          194.6
+        ],
+        "median_ms": 194.6
+      },
+      "rust": {
+        "result": {
+          "passed": true,
+          "active": 38,
+          "reason": "TestSignal"
+        },
+        "wall_ms": [
+          151.5,
+          165.8,
+          159.3
+        ],
+        "median_ms": 159.3
+      }
+    },
+    "suite/verdict": {
+      "pattern": "test_verdict.py",
+      "expected_reason": "TestSignal",
+      "expected_active": 37,
+      "rust": {
+        "result": {
+          "passed": true,
+          "active": 37,
+          "reason": "TestSignal"
+        },
+        "wall_ms": [
+          152.8,
+          157.3,
+          220.3
+        ],
+        "median_ms": 157.3
+      },
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 37,
+          "exit": 0
+        },
+        "wall_ms": [
+          230.7,
+          199.1,
+          160.4
+        ],
+        "median_ms": 199.1
+      }
+    },
+    "suite/activation_contract": {
+      "pattern": "test_activation_contract.py",
+      "expected_reason": "TestSignal",
+      "expected_active": 61,
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 61,
+          "exit": 0
+        },
+        "wall_ms": [
+          7991.7,
+          9996.6,
+          7519.6
+        ],
+        "median_ms": 7991.7
+      },
+      "rust": {
+        "result": {
+          "passed": true,
+          "active": 61,
+          "reason": "TestSignal"
+        },
+        "wall_ms": [
+          3117.2,
+          3438.0,
+          3609.4
+        ],
+        "median_ms": 3438.0
+      }
+    },
+    "suite/runsignal": {
+      "pattern": "test_runsignal*.py",
+      "expected_reason": "TestSignal",
+      "expected_active": 85,
+      "rust": {
+        "result": {
+          "passed": true,
+          "active": 85,
+          "reason": "TestSignal"
+        },
+        "wall_ms": [
+          248.7,
+          242.1,
+          255.6
+        ],
+        "median_ms": 248.7
+      },
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 85,
+          "exit": 0
+        },
+        "wall_ms": [
+          258.6,
+          266.6,
+          253.3
+        ],
+        "median_ms": 258.6
+      }
+    },
+    "repair/_count_jest/before": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "TestFailure",
+      "expected_active": null,
+      "legacy": {
+        "result": {
+          "passed": false,
+          "reported": 5,
+          "exit": 1,
+          "ran": 11,
+          "failed": true
+        },
+        "wall_ms": [
+          169.6
+        ],
+        "median_ms": 169.6
+      },
+      "rust": {
+        "result": {
+          "passed": false,
+          "active": null,
+          "reason": "TestFailure"
+        },
+        "wall_ms": [
+          131.4
+        ],
+        "median_ms": 131.4
+      }
+    },
+    "repair/_count_jest/after": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "TestSignal",
+      "expected_active": 11,
+      "rust": {
+        "result": {
+          "passed": true,
+          "active": 11,
+          "reason": "TestSignal"
+        },
+        "wall_ms": [
+          134.1
+        ],
+        "median_ms": 134.1
+      },
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 11,
+          "exit": 0,
+          "ran": 11,
+          "failed": false
+        },
+        "wall_ms": [
+          162.2
+        ],
+        "median_ms": 162.2
+      }
+    },
+    "repair/green/before": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "TestFailure",
+      "expected_active": null,
+      "legacy": {
+        "result": {
+          "passed": false,
+          "reported": 2,
+          "exit": 1,
+          "ran": 5,
+          "failed": true
+        },
+        "wall_ms": [
+          157.9
+        ],
+        "median_ms": 157.9
+      },
+      "rust": {
+        "result": {
+          "passed": false,
+          "active": null,
+          "reason": "TestFailure"
+        },
+        "wall_ms": [
+          145.7
+        ],
+        "median_ms": 145.7
+      }
+    },
+    "repair/green/alone": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "TestFailure",
+      "expected_active": null,
+      "rust": {
+        "result": {
+          "passed": false,
+          "active": null,
+          "reason": "TestFailure"
+        },
+        "wall_ms": [
+          129.0
+        ],
+        "median_ms": 129.0
+      },
+      "legacy": {
+        "result": {
+          "passed": false,
+          "reported": 4,
+          "exit": 1,
+          "ran": 5,
+          "failed": true
+        },
+        "wall_ms": [
+          118.6
+        ],
+        "median_ms": 118.6
+      }
+    },
+    "repair/green/after": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "TestSignal",
+      "expected_active": 5,
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 5,
+          "exit": 0,
+          "ran": 5,
+          "failed": false
+        },
+        "wall_ms": [
+          155.2
+        ],
+        "median_ms": 155.2
+      },
+      "rust": {
+        "result": {
+          "passed": true,
+          "active": 5,
+          "reason": "TestSignal"
+        },
+        "wall_ms": [
+          119.8
+        ],
+        "median_ms": 119.8
+      }
+    },
+    "repair/_tail/before": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "TestFailure",
+      "expected_active": null,
+      "rust": {
+        "result": {
+          "passed": false,
+          "active": null,
+          "reason": "TestFailure"
+        },
+        "wall_ms": [
+          116.8
+        ],
+        "median_ms": 116.8
+      },
+      "legacy": {
+        "result": {
+          "passed": false,
+          "reported": 1,
+          "exit": 1,
+          "ran": 3,
+          "failed": true
+        },
+        "wall_ms": [
+          138.6
+        ],
+        "median_ms": 138.6
+      }
+    },
+    "repair/_tail/after": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "TestSignal",
+      "expected_active": 3,
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 3,
+          "exit": 0,
+          "ran": 3,
+          "failed": false
+        },
+        "wall_ms": [
+          126.8
+        ],
+        "median_ms": 126.8
+      },
+      "rust": {
+        "result": {
+          "passed": true,
+          "active": 3,
+          "reason": "TestSignal"
+        },
+        "wall_ms": [
+          127.0
+        ],
+        "median_ms": 127.0
+      }
+    },
+    "control/empty": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "NoTests",
+      "expected_active": 0,
+      "rust": {
+        "result": {
+          "passed": false,
+          "active": 0,
+          "reason": "NoTests"
+        },
+        "wall_ms": [
+          116.1
+        ],
+        "median_ms": 116.1
+      },
+      "legacy": {
+        "result": {
+          "passed": false,
+          "reported": 0,
+          "exit": 5,
+          "ran": 0,
+          "failed": false
+        },
+        "wall_ms": [
+          151.3
+        ],
+        "median_ms": 151.3
+      }
+    },
+    "control/skip": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "NoTests",
+      "expected_active": 0,
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 1,
+          "exit": 0,
+          "ran": 1,
+          "failed": false
+        },
+        "wall_ms": [
+          131.9
+        ],
+        "median_ms": 131.9
+      },
+      "rust": {
+        "result": {
+          "passed": false,
+          "active": 0,
+          "reason": "NoTests"
+        },
+        "wall_ms": [
+          119.5
+        ],
+        "median_ms": 119.5
+      }
+    },
+    "control/xfail": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "NoTests",
+      "expected_active": 0,
+      "rust": {
+        "result": {
+          "passed": false,
+          "active": 0,
+          "reason": "NoTests"
+        },
+        "wall_ms": [
+          118.8
+        ],
+        "median_ms": 118.8
+      },
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 1,
+          "exit": 0,
+          "ran": 1,
+          "failed": false
+        },
+        "wall_ms": [
+          145.5
+        ],
+        "median_ms": 145.5
+      }
+    },
+    "control/mixed": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "TestSignal",
+      "expected_active": 1,
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 2,
+          "exit": 0,
+          "ran": 2,
+          "failed": false
+        },
+        "wall_ms": [
+          147.5
+        ],
+        "median_ms": 147.5
+      },
+      "rust": {
+        "result": {
+          "passed": true,
+          "active": 1,
+          "reason": "TestSignal"
+        },
+        "wall_ms": [
+          132.0
+        ],
+        "median_ms": 132.0
+      }
+    },
+    "control/subtests": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "TestSignal",
+      "expected_active": 1,
+      "rust": {
+        "result": {
+          "passed": true,
+          "active": 1,
+          "reason": "TestSignal"
+        },
+        "wall_ms": [
+          137.5
+        ],
+        "median_ms": 137.5
+      },
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 2,
+          "exit": 0,
+          "ran": 2,
+          "failed": false
+        },
+        "wall_ms": [
+          129.7
+        ],
+        "median_ms": 129.7
+      }
+    },
+    "control/duplicate": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "Unconfirmed",
+      "expected_active": null,
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 2,
+          "exit": 0,
+          "ran": 2,
+          "failed": false
+        },
+        "wall_ms": [
+          124.0
+        ],
+        "median_ms": 124.0
+      },
+      "rust": {
+        "result": {
+          "passed": false,
+          "active": null,
+          "reason": "Unconfirmed"
+        },
+        "wall_ms": [
+          107.4
+        ],
+        "median_ms": 107.4
+      }
+    },
+    "control/early_stop": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "Unconfirmed",
+      "expected_active": null,
+      "rust": {
+        "result": {
+          "passed": false,
+          "active": null,
+          "reason": "Unconfirmed"
+        },
+        "wall_ms": [
+          137.8
+        ],
+        "median_ms": 137.8
+      },
+      "legacy": {
+        "result": {
+          "passed": true,
+          "reported": 1,
+          "exit": 0,
+          "ran": 1,
+          "failed": false
+        },
+        "wall_ms": [
+          149.0
+        ],
+        "median_ms": 149.0
+      }
+    },
+    "control/import_error": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "Unconfirmed",
+      "expected_active": null,
+      "legacy": {
+        "result": {
+          "passed": false,
+          "reported": 0,
+          "exit": 1,
+          "ran": 1,
+          "failed": false
+        },
+        "wall_ms": [
+          157.1
+        ],
+        "median_ms": 157.1
+      },
+      "rust": {
+        "result": {
+          "passed": false,
+          "active": null,
+          "reason": "Unconfirmed"
+        },
+        "wall_ms": [
+          118.3
+        ],
+        "median_ms": 118.3
+      }
+    },
+    "control/assertion": {
+      "pattern": "test_validation_probe.py",
+      "expected_reason": "TestFailure",
+      "expected_active": null,
+      "rust": {
+        "result": {
+          "passed": false,
+          "active": null,
+          "reason": "TestFailure"
+        },
+        "wall_ms": [
+          111.0
+        ],
+        "median_ms": 111.0
+      },
+      "legacy": {
+        "result": {
+          "passed": false,
+          "reported": 0,
+          "exit": 1,
+          "ran": 1,
+          "failed": true
+        },
+        "wall_ms": [
+          119.9
+        ],
+        "median_ms": 119.9
+      }
+    }
+  }
+}
