@@ -1,6 +1,8 @@
 //! Replay newline-delimited typed events. Require a separately supplied final head.
 #![forbid(unsafe_code)]
 #[cfg(target_os = "linux")]
+mod intent;
+#[cfg(target_os = "linux")]
 mod native;
 use atlas_kernel::{Contract, Event, Id, Kernel};
 use std::io::{self, BufRead, Read};
@@ -52,6 +54,18 @@ fn checkpoint(dir: &str) -> Result<atlas_kernel::recovery::Store, String> {
     Ok(s)
 }
 #[cfg(target_os = "linux")]
+use atlas_kernel::{agents, context, router, skills};
+
+#[cfg(target_os = "linux")]
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Input {
+    job: agents::Job,
+    facts: skills::Facts,
+    #[serde(default)]
+    context: context::Policy,
+}
+#[cfg(target_os = "linux")]
 fn host_job(
     root: &str,
     policy: &str,
@@ -60,18 +74,28 @@ fn host_job(
     recover: Option<(&str, bool, usize)>,
     registry: Option<&str>,
 ) -> Result<(), String> {
-    use atlas_kernel::{agents, context, router, skills};
-    use serde_json::json;
-    #[derive(serde::Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Input {
-        job: agents::Job,
-        facts: skills::Facts,
-        #[serde(default)]
-        context: context::Policy,
-    }
     let input: Input = config(task, 524288)?;
     let routing: router::Policy = config(policy, 32768)?;
+    let local = registry
+        .map(|path| atlas_kernel::hosts::Local::new(config(path, 32768)?, &routing))
+        .transpose()?;
+    run_job(root, input, routing, parallel, recover, local, None)
+}
+#[cfg(target_os = "linux")]
+fn run_job(
+    root: &str,
+    input: Input,
+    routing: router::Policy,
+    parallel: bool,
+    recover: Option<(&str, bool, usize)>,
+    local: Option<atlas_kernel::hosts::Local>,
+    frozen: Option<&std::path::Path>,
+) -> Result<(), String> {
+    use serde_json::json;
+    let source = match frozen {
+        Some(p) => p.to_str().ok_or("invalid snapshot path")?,
+        None => root,
+    };
     let bridge = router::bridge::Bridge {
         parallel,
         input: io::stdin().lock(),
@@ -98,9 +122,6 @@ fn host_job(
         let project = std::path::Path::new(root);
         let run = input.job.run;
         routing.plan(input.job.regions.len())?;
-        let local = registry
-            .map(|path| atlas_kernel::hosts::Local::new(config(path, 32768)?, &routing))
-            .transpose()?;
         store = Some(if fresh {
             atlas_kernel::recovery::Store::create(
                 std::path::Path::new(dir),
@@ -117,7 +138,7 @@ fn host_job(
             let backend = s
                 .attach(atlas_kernel::weave::Weave(local), project, run, grant)?
                 .bind_local(identity);
-            execute(backend, &routing, root, &input)?
+            execute(backend, &routing, source, &input)?
         } else {
             execute(
                 s.attach(bridge, project, run, grant)?,
@@ -170,6 +191,9 @@ fn run() -> Result<(), String> {
     }
     #[cfg(target_os = "linux")]
     match &args[1..] {
+        [cmd, rest @ ..] if matches!(cmd.as_str(), "ask" | "draft" | "approve" | "continue") => {
+            return intent::run(cmd, rest);
+        }
         [cmd, rest @ ..] if cmd == "native" => return native::run(rest),
         [cmd, rest @ ..] if cmd == "__atlas_launch" => return atlas_kernel::governor::launch(rest),
         [cmd] if cmd == "resources" => {

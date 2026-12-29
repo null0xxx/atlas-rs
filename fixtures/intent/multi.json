@@ -1,0 +1,90 @@
+[
+  {
+    "role": "context-scout",
+    "body": "{\"selected\":[0,1]}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 4149,
+      "output": 13
+    },
+    "session": "7ad45f2ed6065818bef569d834df68777b6e00d9908b95b31778d9c7c1244f7d"
+  },
+  {
+    "role": "planner",
+    "body": "{\"nodes\":[{\"slot\":0,\"after\":[]},{\"slot\":1,\"after\":[]}]}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 3571,
+      "output": 167
+    },
+    "session": "34dad6c219b7fae3292e7de9c1fc3b8d8ccc40b70563f232d961f864b1ef9da8"
+  },
+  {
+    "role": "elite-coder",
+    "body": "{\"replacement\":\"def _count_jest(output: str) -> tuple[int, int]:\\n    \\\"\\\"\\\"``(passed, fail)`` for jest \u2014 gated on the ``Tests:`` summary line.\\n\\n    ``fail`` = failed *tests* PLUS failed Test *Suites*: a suite that fails to run\\n    (a broken import) prints ``Test Suites: 1 failed`` while the ``Tests:`` line may\\n    read ``0 failed`` \u2014 counting only ``failed`` tests would false-pass, so the\\n    failed-suite count joins ``fail`` (R7 COR-FAILCOUNT).\\n\\n    Ambiguous output yields ``(0, 0)``: a missing or repeated ``Tests:`` line, a\\n    repeated ``Test Suites:`` line, a repeated passed/failed count within a\\n    summary line, or a count longer than 9 digits.\\n    \\\"\\\"\\\"\\n    import re\\n    from itertools import islice\\n\\n    # At most two matches are kept: enough to detect a duplicate.\\n    tests_lines = list(islice(_JEST_TESTS_LINE_RE.finditer(output), 2))\\n    suites_lines = list(islice(_JEST_SUITES_LINE_RE.finditer(output), 2))\\n    if len(tests_lines) != 1 or len(suites_lines) > 1:\\n        return (0, 0)\\n\\n    def count(line: re.Match[str], word: str) -> int | None:\\n        pattern = re.compile(rf\\\"(?<![0-9])([0-9]+)\\\\s+{word}\\\\b\\\")\\n        found = list(islice(pattern.finditer(output, line.start(), line.end()), 2))\\n        if not found:\\n            return 0\\n        if len(found) > 1 or len(found[0].group(1)) > 9:\\n            return None\\n        return int(found[0].group(1))\\n\\n    passed = count(tests_lines[0], \\\"passed\\\")\\n    fail = count(tests_lines[0], \\\"failed\\\")\\n    if passed is None or fail is None:\\n        return (0, 0)\\n    if suites_lines:\\n        suites_passed = count(suites_lines[0], \\\"passed\\\")\\n        suites_failed = count(suites_lines[0], \\\"failed\\\")\\n        if suites_passed is None or suites_failed is None:\\n            return (0, 0)\\n        fail += suites_failed\\n    return (passed, fail)\\n\"}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 4027,
+      "output": 1314
+    },
+    "session": "1f259a5ab211e8058eba17a11071343150ee0ffa317ca9f2741e55b63a133525"
+  },
+  {
+    "role": "elite-coder",
+    "body": "{\"replacement\":\"def green(result: dict) -> bool:\\n    \\\"\\\"\\\"Return True iff a ``run`` result meets the V4 green bar.\\n\\n    Green requires ``ok`` to be exactly True (exit 0, no timeout) AND\\n    ``test_count`` to be a positive non-bool integer AND\\n    ``new_tests_collected`` to be exactly True \u2014 a clean build with an\\n    empty/uncollected suite is NOT green. Malformed input is NOT green.\\n\\n    Optional keys, when present, must agree with success: ``returncode`` is\\n    integer 0, ``timed_out`` is False and ``cap_exceeded`` is None.\\n    \\\"\\\"\\\"\\n    if not isinstance(result, dict):\\n        return False\\n    test_count = result.get(\\\"test_count\\\")\\n    if (\\n        result.get(\\\"ok\\\") is not True\\n        or result.get(\\\"new_tests_collected\\\") is not True\\n        or type(test_count) is not int\\n        or test_count <= 0\\n    ):\\n        return False\\n    if \\\"returncode\\\" in result:\\n        returncode = result[\\\"returncode\\\"]\\n        if type(returncode) is not int or returncode != 0:\\n            return False\\n    if \\\"timed_out\\\" in result and result[\\\"timed_out\\\"] is not False:\\n        return False\\n    return result.get(\\\"cap_exceeded\\\") is None\\n\"}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 3710,
+      "output": 601
+    },
+    "session": "3f2cb05b6bf14352290250e44ee3026fb9817a9efc67752d1fc53d0c780bf3d4"
+  },
+  {
+    "role": "correctness-critic",
+    "body": "{\"examined\":[0,1],\"issues\":[]}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 5701,
+      "output": 1015
+    },
+    "session": "d5ec168355dc0552e6fa9380cf5136aae0858c8e3621e9f00e90decdc147fec7"
+  },
+  {
+    "role": "code-quality-critic",
+    "body": "{\"examined\":[0,1],\"issues\":[]}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 5697,
+      "output": 721
+    },
+    "session": "eca9bdd9097fbe13adfcb58163d0111b5b876dbc12bf239267a234cdf229e58d"
+  },
+  {
+    "role": "security-critic",
+    "body": "{\"examined\":[0,1],\"issues\":[]}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 5700,
+      "output": 876
+    },
+    "session": "4078ec31eb7a1e87a2c285df38f76f7b9f8e889e673a8af2c760f0523a9ce6cf"
+  },
+  {
+    "role": "integration-critic",
+    "body": "{\"examined\":[0,1],\"issues\":[]}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 5741,
+      "output": 683
+    },
+    "session": "cacacff363f8052682a95534e7ba72f92c66a43ff467fbdb8bc15ea81beebd5b"
+  }
+]

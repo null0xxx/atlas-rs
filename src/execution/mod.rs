@@ -404,3 +404,9 @@ pub(crate) fn acquire() -> Result<fs::File, String> {
     crate::governor::ensure()?;
     Ok(guard)
 }
+
+/// Give the compiler a private, validated copy. Keep it alive through dispatch.
+pub fn frozen_project(root: &Path) -> Result<(tempfile::TempDir, Id), String> {
+    let s = snapshot::take(root).map_err(|e| format!("snapshot refused: {e}"))?;
+    Ok((s.dir, s.tree))
+}

@@ -1,6 +1,8 @@
 # Atlas RS · გადაწყვეტილების ბირთვი
 
-v0.15.0 • Native Plugin & Distribution • Rust 2024 • Linux
+v0.16.0 • Natural Language Task Compiler • Rust 2024 • Linux
+
+[მოთხოვნიდან მრავალაგენტიან შესრულებამდე](docs/intent-ka.md) · [სამი ცოცხალი დავალება](docs/intent-results.json)
 
 [ჰოსტში დაყენება და გამოყენება](docs/native-ka.md) · [ოთხი ცოცხალი ცდა](docs/native-results.json)
 

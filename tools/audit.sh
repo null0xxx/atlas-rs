@@ -42,5 +42,6 @@ cargo build --release --locked --offline --bin atlas-kernel
 audit_case governor "$bin/../release/atlas-kernel" "$atlas"
 audit_case hosts "$bin/../release/atlas-kernel" "$atlas"
 audit_case native "$bin/../release/atlas-kernel" "$atlas"
+audit_case intent "$bin/../release/atlas-kernel" "$atlas"
 audit_case release "$bin/../release/atlas-kernel" "$atlas"
 echo "All checks passed"

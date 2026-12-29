@@ -1,0 +1,68 @@
+[
+  {
+    "role": "context-scout",
+    "body": "{\"selected\":[0]}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 3847,
+      "output": 11
+    },
+    "session": "5c46b530a355bb1c596481a4710d8a04672d9808f61a5f7c054639b82a180a65"
+  },
+  {
+    "role": "planner",
+    "body": "{\"nodes\":[{\"slot\":0,\"after\":[]}]}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 3660,
+      "output": 24
+    },
+    "session": "d299a9212f5f466a9db3e641fd4d42c8ae1153fbf3f381f999a840fce4bf5121"
+  },
+  {
+    "role": "elite-coder",
+    "body": "{\"replacement\":\"def green(result: dict) -> bool:\\n    \\\"\\\"\\\"Return True iff a ``run`` result meets the V4 green bar.\\n\\n    Green requires ``ok`` (exit 0, no timeout) AND ``test_count`` being a\\n    positive integer (booleans do not count) AND ``new_tests_collected`` \u2014 a\\n    clean build with an empty/uncollected suite is NOT green.\\n    \\\"\\\"\\\"\\n    test_count = result.get(\\\"test_count\\\", 0)\\n    return (\\n        bool(result.get(\\\"ok\\\"))\\n        and isinstance(test_count, int)\\n        and not isinstance(test_count, bool)\\n        and test_count > 0\\n        and bool(result.get(\\\"new_tests_collected\\\"))\\n    )\"}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 3954,
+      "output": 382
+    },
+    "session": "239118340323dd8055fc5a6f136ede7d86e6c3f3f28de7280e5bbaf737a0c024"
+  },
+  {
+    "role": "correctness-critic",
+    "body": "{\"examined\":[0],\"issues\":[]}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 4227,
+      "output": 183
+    },
+    "session": "aff3caa628c7bbf90e3b0aef1c86914d5aa5cc6f8c3ac8993f819527631d1bfc"
+  },
+  {
+    "role": "code-quality-critic",
+    "body": "{\"examined\":[0],\"issues\":[]}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 4225,
+      "output": 116
+    },
+    "session": "d85bb1020b07b5e056fbf59c442c6998c9f5a54872843af26863f65f0871b3b0"
+  },
+  {
+    "role": "security-critic",
+    "body": "{\"examined\":[0],\"issues\":[]}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 4228,
+      "output": 137
+    },
+    "session": "f6e64b247dc895fda4628a6c1e83848022432625a0f9a399890f2a8f876ea297"
+  }
+]

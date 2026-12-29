@@ -143,3 +143,9 @@ A memory limit is a ceiling. Compute it from the measured headroom and the actua
 Installation is local to the selected host and project. Do not overwrite third-party files or change user trust settings. Check the generated skill against the current absolute project and kernel paths, kernel digest and selected host. A copied or edited skill cannot authorize verification. Registration of a model provider remains a separate operator action.
 
 A host may request evidence. Only the kernel classifies a sandbox receipt. Bind the stdio tool to one project and pattern before startup and consume its one call even on a verification error. Neither a successful host exit nor a model message establishes a test result. Reports are local observations, not signed attestations. Never turn a host verification into recursive paid orchestration or project write access.
+
+## Intent and approval 0.16
+
+A text match or a model-suggested example creates a proposal only. Retain the original request. Show exact function regions, proposed behavior, executable regressions, selected provider, route and budgets before dispatch. Unrecognized reviewed clauses, ambiguous anchors or contradictory examples require revision. Free prose may contain requirements that examples cannot express. The operator must check coverage before approving.
+
+Freeze the request, session location, run identity, project snapshot, kernel, CLI, policy and generated task together. Rebuild this proposal from the private request on approval and continuation. Compare its digest and run against the validated private copy. An approval hash is a local consistency check, not authentication of a human. A session gets one initial checkpoint. An operator must use the existing checkpoint for continuation. The normal baseline, red regression, candidate, independent critic and recovery rules still apply. Ready is a proposal. No source write is authorized.

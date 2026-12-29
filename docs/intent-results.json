@@ -1,0 +1,178 @@
+{
+  "source": "d66321e6041818658060c9a20f03aeaf040b6032",
+  "model": "claude-sonnet-5-6",
+  "runs": {
+    "multi": {
+      "kernel": "b9c24c9af59eec509e2d227427614e4ac8e34763fefd279ad79880fd445d95ec",
+      "request": "უარყავი Jest-ის დუბლირებული შეჯამებები და გაასწორე runcheck.green-ის ცრუ წარმატება",
+      "examples": null,
+      "workflow": "atlas-weave",
+      "paths": [
+        "scripts/runcheck.py",
+        "scripts/runsignal.py"
+      ],
+      "phase": "Ready",
+      "applied": false,
+      "calls": 8,
+      "roles": [
+        "context-scout",
+        "planner",
+        "elite-coder",
+        "elite-coder",
+        "correctness-critic",
+        "code-quality-critic",
+        "security-critic",
+        "integration-critic"
+      ],
+      "grants": [
+        2,
+        6
+      ],
+      "tokens": 48894,
+      "checks": [
+        85,
+        null,
+        null,
+        101,
+        11,
+        5
+      ],
+      "tree": "fa99e2fd25c2289dfb7463c8afa74dd2dc23cd3ddaf1bb4c6232227ab0481332",
+      "waves": [
+        [
+          0,
+          1
+        ]
+      ],
+      "findings": [
+        [
+          "correctness-critic",
+          []
+        ],
+        [
+          "code-quality-critic",
+          []
+        ],
+        [
+          "security-critic",
+          []
+        ],
+        [
+          "integration-critic",
+          []
+        ]
+      ]
+    },
+    "tail": {
+      "kernel": "b9c24c9af59eec509e2d227427614e4ac8e34763fefd279ad79880fd445d95ec",
+      "request": "Fix runcheck._tail so a nonpositive line or character limit returns an empty string. Preserve normal trailing slices.\nruncheck._tail(\"alpha\\nbeta\", 0, 20) -> \"\"\nruncheck._tail(\"alpha\", 3, 0) -> \"\"\nruncheck._tail(\"abc\", 1, -1) -> \"\"\nruncheck._tail(\"a\\nbeta\", 1, 3) -> \"eta\"\n",
+      "examples": null,
+      "workflow": "atlas",
+      "paths": [
+        "scripts/runcheck.py"
+      ],
+      "phase": "Ready",
+      "applied": false,
+      "calls": 6,
+      "roles": [
+        "context-scout",
+        "planner",
+        "elite-coder",
+        "correctness-critic",
+        "code-quality-critic",
+        "security-critic"
+      ],
+      "grants": [
+        6
+      ],
+      "tokens": 27429,
+      "checks": [
+        85,
+        null,
+        89,
+        4
+      ],
+      "tree": "ef745162159bfc0defdc36bc2e16f2e852efb2e47d2dce35c6c60d2e5048031d",
+      "waves": [
+        [
+          0
+        ]
+      ],
+      "findings": [
+        [
+          "correctness-critic",
+          []
+        ],
+        [
+          "code-quality-critic",
+          []
+        ],
+        [
+          "security-critic",
+          []
+        ]
+      ]
+    },
+    "natural": {
+      "kernel": "bf30fe7d0a047d38e3b907a6816d0b3c8d3f205b73f1a146454e7a25deea0985",
+      "request": "როცა runcheck.green-ში ok და new_tests_collected ორივე true არის, test_count-ის მნიშვნელობა true არ უნდა ჩაითვალოს ერთ ტესტად. წარმატებისთვის აუცილებელია დადებითი მთელი რიცხვი. შეინარჩუნე სწორი ჩანაწერების მხარდაჭერა.",
+      "examples": [
+        "runcheck.green({\"ok\": true, \"new_tests_collected\": true, \"test_count\": true}) -> false",
+        "runcheck.green({\"ok\": true, \"new_tests_collected\": true, \"test_count\": 1}) -> true",
+        "runcheck.green({\"ok\": true, \"new_tests_collected\": true, \"test_count\": 0}) -> false"
+      ],
+      "workflow": "atlas",
+      "paths": [
+        "scripts/runcheck.py"
+      ],
+      "phase": "Ready",
+      "applied": false,
+      "calls": 6,
+      "roles": [
+        "context-scout",
+        "planner",
+        "elite-coder",
+        "correctness-critic",
+        "code-quality-critic",
+        "security-critic"
+      ],
+      "grants": [
+        2,
+        4
+      ],
+      "tokens": 28900,
+      "checks": [
+        85,
+        null,
+        88,
+        3
+      ],
+      "tree": "62bdaf767298a7b2d4060e6a16dc1e83761c9b9183638a7c0cdc38fea90e5948",
+      "waves": [
+        [
+          0
+        ]
+      ],
+      "findings": [
+        [
+          "correctness-critic",
+          []
+        ],
+        [
+          "code-quality-critic",
+          []
+        ],
+        [
+          "security-critic",
+          []
+        ]
+      ]
+    }
+  },
+  "separate_draft_usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 22236,
+    "cache_read_input_tokens": 649,
+    "output_tokens": 436
+  }
+}
