@@ -1,5 +1,32 @@
 # Atlas RS • Working Memory
 
+## Resume from here
+
+Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.20.0** at `df90745`. The next proposed milestone is **v0.21 Large-Scale Multi-Agent Engineering & Cost Optimization**. No v0.21 implementation or live campaign has started. There is no pending step to resume in the completed pilot.
+
+At handoff on 2026-12-29, GitHub master resolved to `797b7ff` (v0.18). Local master contains v0.19 and v0.20 plus the continuation documentation. Use the local checkout for the latest work. Recheck Git before acting. The [transfer archives](HANDOFF.md) still describe v0.18. No newer archive, publication or deployment is implied.
+
+### Local workspace map
+
+Paths below are relative to the Rust crate root in this workspace. They are external resources and will not arrive in a fresh clone.
+
+| Location | Purpose |
+| --- | --- |
+| `.` in `outputs/atlas-rs` | Active Rust repository, Cargo.toml and project instructions |
+| `../../work/atlas-orchestrator` | Original Atlas v5 reference at `d66321e`. Preserve it and run experiments on disposable copies |
+| `../../work/AIWorkHub` | External execution-test reference |
+| `../../work/atlas-build` | Shared Cargo output. Verify binary digest and version before reuse |
+| `../../work/semantic18/upstream/skills` | Matt Pocock fallback checkout at `558baad`. Engineering skills are under engineering, handoff and writing-for-agents under productivity |
+| `../../work/v19` and `../../work/v20` | Private experiment artifacts. Use the sanitized reports in docs for handoff |
+
+### Decision to carry forward
+
+The [final v0.20 results](docs/live-results.json) cover two single-function repairs. Both workflows passed 93 and 92 checks respectively, sharing 85 tests. Rust used 55,622 total reported tokens versus 127,775 for the restricted legacy driver. Excluding cache reads gives 47,834 versus 41,305. Investigate cache reuse before claiming savings. Combined measured time was 46.794 versus 72.300 seconds. Maximum observed worker memory was 114.9 versus 138.9 MiB. These observations do not establish concurrent peak memory, live provider cost or broad production readiness.
+
+The six-call Rust route used three specialist critics. Multi-region work requires the integration critic as well. The next experiment must exercise that boundary, dependency ordering and interruption recovery. A live Claude consultation is distinct from the task calls. Preserve single-provider operation and the owner's preference for quality over smaller budgets.
+
+This documentation update used Matt Pocock’s ask-matt, handoff and writing-for-agents guidance from the local upstream checkout. It changed no runtime behavior.
+
 ## Current State
 
 - [null0xxx/atlas-rs](https://github.com/null0xxx/atlas-rs) is an independent Rust project. The main branch is `master`. The Git author name is `null3xxx`.
