@@ -12,10 +12,9 @@ The central question is whether parallel execution reduces elapsed time without 
 
 ## Start here
 
-Open the existing Rust checkout from `~/Documents/Projects/atlas-rs` on the owner’s machine. This folder links to the original `outputs/atlas-rs` checkout. If already at the crate root, stay there. Resolve the physical path before using relative workspace dependencies. Confirm that the repository is `null0xxx/atlas-rs` and that the v0.20 implementation commit `df90745` is in its history. A fresh GitHub clone may lack local milestones. If the commit is missing, locate the existing local checkout before making edits.
+The standalone Rust checkout is at `~/Documents/Projects/atlas-rs` on the owner's machine. Run the checks below from its root. Confirm that the repository is `null0xxx/atlas-rs` and that the v0.20 implementation commit `df90745` is in its history. A fresh GitHub clone may lack local milestones. If the commit is missing, locate the existing local checkout before making edits.
 
 ```bash
-cd -P .
 pwd -P
 git rev-parse --show-toplevel
 git status -sb
@@ -43,10 +42,10 @@ Start with Matt Pocock's `ask-matt`. Follow the skill selection rules in AGENTS.
 
 ## Offline checks and completion
 
-From the crate root, use a separate build directory. These checks do not initiate live provider calls.
+Use the crate’s ignored target directory for fresh builds. For extended checks, use the external reference paths in [working memory](MEMORY.md). These checks do not initiate live provider calls.
 
 ```bash
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/../../work/atlas-build}"
+export CARGO_TARGET_DIR="$PWD/target"
 cargo fmt --check
 cargo test --locked --offline
 cargo clippy --locked --offline --all-targets -- -D warnings

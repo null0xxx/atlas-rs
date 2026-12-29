@@ -8,18 +8,29 @@ At handoff on 2026-12-29, GitHub master resolved to `797b7ff` (v0.18). Local mas
 
 ### Local workspace map
 
-The owner opens the project at `~/Documents/Projects/atlas-rs`. This is a symbolic link to the original Git checkout. Run `cd -P .` at the root before resolving the sibling work directory. Both paths share one history and working tree. Keep the original checkout in place while this link is in use.
+The standalone Git checkout is at `~/Documents/Projects/atlas-rs`. Open this directory directly. Cargo uses its ignored `target/` directory. A fresh build and the core tests use the repository and installed toolchain with cached dependencies.
 
-Paths below are relative to the Rust crate root in this workspace. They are external resources and will not arrive in a fresh clone.
+Private supporting material lives under `~/.local/share/atlas-rs`. These external files are excluded from Git. Define the following paths in a shell when running the extended checks.
+
+```bash
+export ATLAS_WORK="$HOME/.local/share/atlas-rs/work"
+export ATLAS_V5="$ATLAS_WORK/atlas-orchestrator"
+export AIWORKHUB="$ATLAS_WORK/AIWorkHub"
+export CARGO_TARGET_DIR="$PWD/target"
+```
 
 | Location | Purpose |
 | --- | --- |
-| `.` in `outputs/atlas-rs` | Active Rust repository, Cargo.toml and project instructions |
-| `../../work/atlas-orchestrator` | Original Atlas v5 reference at `d66321e`. Preserve it and run experiments on disposable copies |
-| `../../work/AIWorkHub` | External execution-test reference |
-| `../../work/atlas-build` | Shared Cargo output. Verify binary digest and version before reuse |
-| `../../work/semantic18/upstream/skills` | Matt Pocock fallback checkout at `558baad`. Engineering skills are under engineering, handoff and writing-for-agents under productivity |
-| `../../work/v19` and `../../work/v20` | Private experiment artifacts. Use the sanitized reports in docs for handoff |
+| `$ATLAS_V5` | Original Atlas v5 reference at `d66321e`. Use disposable copies for experiments |
+| `$AIWORKHUB` | External execution-test reference |
+| `$ATLAS_WORK/trial` | Legacy linked worktree with pre-existing local edits. Preserve them |
+| `$ATLAS_WORK/semantic18/upstream/skills` | Matt Pocock fallback at `558baad`. See engineering and productivity |
+| `$ATLAS_WORK/venv` and `$ATLAS_WORK/semantic18/measure` | Python environments for experiments |
+| `$ATLAS_WORK/v19` and `$ATLAS_WORK/v20` | Private experiment artifacts. Use sanitized reports in docs for handoff |
+| `$ATLAS_WORK/atlas-build` | Historical Cargo output. Use a fresh build for current work |
+| `~/.local/share/atlas-rs/outputs` | Historical archives, binaries and checksums |
+
+Archived logs and path-bound checkpoints describe the original runs. Preserve them as recorded. Verify path and digest bindings before any reuse.
 
 ### Decision to carry forward
 
