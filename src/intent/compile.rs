@@ -52,49 +52,7 @@ fn reviewed(text: &str) -> R<(Vec<Region>, String, u64)> {
 }
 // This profile intentionally supports only simple top-level Python definitions.
 fn source(root: &Path, module: &str, name: &str) -> R<String> {
-    let dir = root.join("scripts");
-    let p = dir.join(format!("{module}.py"));
-    if !dir.symlink_metadata().is_ok_and(|m| m.is_dir())
-        || !p
-            .symlink_metadata()
-            .is_ok_and(|m| m.is_file() && m.len() <= 1_048_576)
-    {
-        return Err(format!("Expected a regular scripts/{module}.py module."));
-    }
-    let text = fs::read_to_string(p).map_err(io)?;
-    let marker = format!("def {name}(");
-    let lines: Vec<_> = text.lines().collect();
-    let hits: Vec<_> = lines
-        .iter()
-        .enumerate()
-        .filter(|(_, l)| l.starts_with(&marker))
-        .collect();
-    let [(i, line)] = hits.as_slice() else {
-        return Err(format!("Expected exactly one top-level {module}.{name}."));
-    };
-    if !line.trim_end().ends_with(':')
-        || (*i > 0 && lines[i - 1].starts_with('@'))
-        || text.contains('\r')
-    {
-        return Err("Use a simple undecorated Python function with a one-line signature.".into());
-    }
-    let original = lines[*i..]
-        .iter()
-        .take(1)
-        .chain(
-            lines[i + 1..]
-                .iter()
-                .take_while(|l| l.starts_with([' ', '\t']) || l.trim().is_empty()),
-        )
-        .copied()
-        .collect::<Vec<_>>()
-        .join("\n")
-        .trim_end()
-        .to_owned();
-    if original.len() > 8192 || !original.contains('\n') || text.matches(&original).count() != 1 {
-        return Err("Unsupported or ambiguous function body.".into());
-    }
-    Ok(original)
+    atlas_kernel::semantic::python_function(root, module, name)
 }
 fn examples(
     root: &Path,

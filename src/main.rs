@@ -196,6 +196,29 @@ fn run() -> Result<(), String> {
         }
         [cmd, rest @ ..] if cmd == "native" => return native::run(rest),
         [cmd, rest @ ..] if cmd == "__atlas_launch" => return atlas_kernel::governor::launch(rest),
+        [cmd, root, file, name, depth] if cmd == "affected" => {
+            println!(
+                "{}",
+                atlas_kernel::semantic::affected(
+                    root.as_ref(),
+                    file,
+                    name,
+                    depth.parse().map_err(|_| "depth 1..4")?
+                )?
+            );
+            return Ok(());
+        }
+        [cmd, root] if cmd == "discover" => {
+            println!("{}", atlas_kernel::semantic::report(root.as_ref(), None)?);
+            return Ok(());
+        }
+        [cmd, root, file, name] if cmd == "impact" => {
+            println!(
+                "{}",
+                atlas_kernel::semantic::report(root.as_ref(), Some((file, name)))?
+            );
+            return Ok(());
+        }
         [cmd] if cmd == "resources" => {
             println!(
                 "{}",

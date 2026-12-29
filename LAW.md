@@ -149,3 +149,10 @@ A host may request evidence. Only the kernel classifies a sandbox receipt. Bind 
 A text match or a model-suggested example creates a proposal only. Retain the original request. Show exact function regions, proposed behavior, executable regressions, selected provider, route and budgets before dispatch. Unrecognized reviewed clauses, ambiguous anchors or contradictory examples require revision. Free prose may contain requirements that examples cannot express. The operator must check coverage before approving.
 
 Freeze the request, session location, run identity, project snapshot, kernel, CLI, policy and generated task together. Rebuild this proposal from the private request on approval and continuation. Compare its digest and run against the validated private copy. An approval hash is a local consistency check, not authentication of a human. A session gets one initial checkpoint. An operator must use the existing checkpoint for continuation. The normal baseline, red regression, candidate, independent critic and recovery rules still apply. Ready is a proposal. No source write is authorized.
+
+## v0.17 • კოდის სტრუქტურა და მტკიცებულება
+
+- ფაილის გზას, ანაბეჭდსა და ბაიტების დიაპაზონს აქვს მნიშვნელობა კონკრეტულ ვერსიაში. ორ snapshot-ში მიღებული კავშირები ერთ გრაფში არ ერთიანდება.
+- სახელი, იმპორტი, გამოძახების კანდიდატი და ენობრივი სერვერის პასუხი მხოლოდ კონტექსტია. არცერთი მათგანი არ იძლევა ცვლილების უფლებას, არ აუქმებს კრიტიკოსს და არ ცვლის ტესტის შედეგს.
+- უცნობი, გამოტოვებული ან სიღრმით შეზღუდული კავშირი არ ამტკიცებს დამოკიდებულების არარსებობას. გაურკვეველი საწყისი სიმბოლო აჩერებს მიზნობრივ ძიებას. კოდის დამოკიდებულება ავტომატურად არ იქცევა აგენტების DAG-ის წიბოდ.
+- აღმოჩენისას პროექტის კოდი, plugin, build script და LSP არ ეშვება. გრაფის მონაცემები და ფაილის სახელები არასანდო შესატანი მონაცემებია.

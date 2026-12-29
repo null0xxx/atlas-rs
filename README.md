@@ -1,6 +1,8 @@
 # Atlas RS · გადაწყვეტილების ბირთვი
 
-v0.16.0 • Natural Language Task Compiler • Rust 2024 • Linux
+v0.17.0 • Semantic Code Intelligence & Universal Project Discovery • Rust 2024 • Linux
+
+[კოდის ინდექსი და ცვლილების გავლენა](docs/semantic-ka.md) · [Graphify-ს არქიტექტურის შეფასება](docs/graphify-ka.md)
 
 [მოთხოვნიდან მრავალაგენტიან შესრულებამდე](docs/intent-ka.md) · [სამი ცოცხალი დავალება](docs/intent-results.json)
 

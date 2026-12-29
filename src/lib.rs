@@ -21,6 +21,8 @@ pub mod recovery;
 #[cfg(target_os = "linux")]
 pub mod router;
 #[cfg(target_os = "linux")]
+pub mod semantic;
+#[cfg(target_os = "linux")]
 pub mod skills;
 #[cfg(target_os = "linux")]
 pub mod weave;
