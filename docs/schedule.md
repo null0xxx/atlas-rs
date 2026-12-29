@@ -102,13 +102,24 @@ The owner approved the change. Claude workers now start in `/run/user/UID/atlas-
 
 `PrivateTmp=yes` was rejected. On this host a user service accepted it without error and still saw the shared `/tmp`. `BindPaths` did not start in a user service here.
 
-Offline, all eight stand-in workers saw the same empty directory, and an altered directory stopped a run with no calls and no reserve. The real CLI has started there only for `--version`. A model call from the read-only directory and the saving on a full job are not yet confirmed.
+Offline, all eight stand-in workers saw the same empty directory, and an altered directory stopped a run with no calls and no reserve.
+
+One approved live run of the joint task then used the new kernel with parallel coders. [Results](workspace-live.json). All eight calls finished, the candidate passed 109 tests and the directory was still empty afterwards.
+
+| Joint task | Cache read | Cache write | Output | Estimated USD |
+| --- | ---: | ---: | ---: | ---: |
+| Six earlier runs, mean | 5,192 | 37,920 | 4,856 | 0.201 |
+| Constant directory, one run | 22,664 | 20,558 | 5,290 | 0.137 |
+
+The scout wrote the shared part once. Each of the other seven calls read 3,145 cached tokens. The estimated cost fell by 32%. The dollar figures apply the probe rates and are not a bill. The total token count barely changed, because cached tokens still count.
+
+This run took 58.2 seconds, against 42.4 to 45.1 for the earlier parallel runs. One run cannot tell whether that is response variation or an effect of the change. Do not claim a time benefit from the directory.
 
 **Known gap.** A coordinator killed by SIGKILL leaves its private project snapshots in `/tmp`. The change does not address this.
 
 ## Next steps
 
-1. Run one full joint job live, confirm that the CLI works in the read-only directory and compare cache use. This needs approval for live calls.
+1. Review the directory change independently, then release it.
 2. Clean up snapshots left by a killed coordinator.
 3. Consider concurrent critics through a design review, keeping every review mandatory and independent.
 

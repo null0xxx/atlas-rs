@@ -1,0 +1,111 @@
+{
+  "live": true,
+  "date": "2026-12-30",
+  "model": "claude-sonnet-5-6",
+  "cli": "2.1.358",
+  "source": "d66321e6041818658060c9a20f03aeaf040b6032",
+  "kernel": "87dfa6288ff2312f3a32dc76c862dc541c8b168af7385ec5c1ee38e942a8c7cf",
+  "estimated_usd": 0.1374,
+  "run": {
+    "engine": "rust",
+    "schedule": "parallel",
+    "registry": "63fabba61af396c889d1c8d9778c74ff47c105bd99707d181aaf3d6c4e03eeb7",
+    "policy": "b775a21ef370446b712959a6e26915aecfd7e54ae4486e4acc5aabb1a1104514",
+    "calls": 8,
+    "usage": {
+      "input": 16,
+      "output": 5290,
+      "cache_write": 20558,
+      "cache_read": 22664
+    },
+    "tokens": 48528,
+    "worker_peak_bytes": 121372672,
+    "worker_peaks": [
+      108679168,
+      115396608,
+      102240256,
+      121372672,
+      108187648,
+      116834304,
+      103665664,
+      109948928
+    ],
+    "trial_seconds": 58.173,
+    "concurrency": 2,
+    "overlap_seconds": 5.851,
+    "pool_sampled_bytes": 174239744,
+    "verifier_peak_bytes": 45199360,
+    "worker_ceilings_mib": [
+      3072,
+      3072,
+      3072,
+      3072,
+      3072,
+      3072,
+      3072
+    ],
+    "lines": 62,
+    "documented": true,
+    "verify_seconds": 0.2,
+    "active": 109,
+    "reason": "TestSignal",
+    "roles": [
+      {
+        "role": "context-scout",
+        "cache_read": 649,
+        "cache_write": 4158,
+        "input": 2,
+        "output": 13
+      },
+      {
+        "role": "planner",
+        "cache_read": 3145,
+        "cache_write": 1082,
+        "input": 2,
+        "output": 95
+      },
+      {
+        "role": "elite-coder",
+        "cache_read": 3145,
+        "cache_write": 1536,
+        "input": 2,
+        "output": 1333
+      },
+      {
+        "role": "elite-coder",
+        "cache_read": 3145,
+        "cache_write": 1219,
+        "input": 2,
+        "output": 627
+      },
+      {
+        "role": "correctness-critic",
+        "cache_read": 3145,
+        "cache_write": 3132,
+        "input": 2,
+        "output": 759
+      },
+      {
+        "role": "code-quality-critic",
+        "cache_read": 3145,
+        "cache_write": 3128,
+        "input": 2,
+        "output": 871
+      },
+      {
+        "role": "security-critic",
+        "cache_read": 3145,
+        "cache_write": 3131,
+        "input": 2,
+        "output": 939
+      },
+      {
+        "role": "integration-critic",
+        "cache_read": 3145,
+        "cache_write": 3172,
+        "input": 2,
+        "output": 653
+      }
+    ]
+  }
+}
