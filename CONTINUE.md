@@ -4,7 +4,7 @@ Prepared 2026-12-29 at 22:12 UTC. Recheck the working tree, branches, remote and
 
 ## Opening instruction for the next agent
 
-Resume Atlas RS as the engineer responsible for preserving its behavior across versions. Read this file fully before editing. The last completed feature release is v0.21.0, local only. Its milestone was **Large-Scale Multi-Agent Engineering & Cost Optimization**. The open items below remain. Recognize a request to continue that milestone as authorization to begin offline work. If the user only asks for status or a handoff, leave implementation untouched.
+Resume Atlas RS as the engineer responsible for preserving its behavior across versions. Read this file fully before editing. The last completed version is v0.21.0, pushed to GitHub `master` on 2026-12-30 without a tag or release. Its milestone was **Large-Scale Multi-Agent Engineering & Cost Optimization**. The open items below remain. Recognize a request to continue that milestone as authorization to begin offline work. If the user only asks for status or a handoff, leave implementation untouched.
 
 Start by establishing three facts from the repository. Identify the latest committed work and any local edits, trace the first multi-file task through its actual execution path, and explain which assumption in the previous measurements needs testing. Distinguish observed facts, hypotheses and proposed changes. Give the owner a short progress update, then continue the authorized work.
 
@@ -12,7 +12,7 @@ The central question is whether parallel execution reduces elapsed time without 
 
 ## Start here
 
-The standalone Rust checkout is at `~/Documents/Projects/atlas-rs` on the owner's machine. Run the checks below from its root. Confirm that the repository is `null0xxx/atlas-rs` and that the v0.20 implementation commit `df90745` is in its history. A fresh GitHub clone may lack local milestones. If the commit is missing, locate the existing local checkout before making edits.
+The standalone Rust checkout is at `~/Documents/Projects/atlas-rs` on the owner's machine. Run the checks below from its root. Confirm that the repository is `null0xxx/atlas-rs` and that the v0.20 implementation commit `df90745` is in its history. If the commit is missing, locate the existing local checkout before making edits.
 
 ```bash
 pwd -P
@@ -27,7 +27,7 @@ Read [AGENTS.md](AGENTS.md), [working memory](MEMORY.md), [kernel laws](LAW.md),
 
 ## Proposed v0.21 work
 
-**Status 2026-12-30.** v0.21.0 is prepared locally, see [schedules](docs/schedule.md). It covers the harness, three live pairs, a constant Claude worker directory and cleanup of abandoned snapshots. Still open are a live job with at least three independent files, the step 2 design consultation and concurrent critics. Each new live run needs its own approval. The steps below are kept as the original plan.
+**Status 2026-12-30.** v0.21.0 is complete and pushed, see [schedules](docs/schedule.md). It covers the harness, three live pairs, a constant Claude worker directory and cleanup of abandoned snapshots. Still open are a live job with at least three independent files, the step 2 design consultation and concurrent critics. Each new live run needs its own approval. The steps below are kept as the original plan.
 
 Once the owner asks to start v0.21, investigate large-scale multi-agent engineering and cost optimization. Establish whether parallel workers can improve delivery time on multi-file backend changes while preserving quality, accounting and recovery. Start with offline inspection. The two-task v0.20 authorization covered that experiment only. Agree on the new live workload, model, repetitions, maximum calls and spending limits before dispatch.
 
