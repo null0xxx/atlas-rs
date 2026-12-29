@@ -1,0 +1,199 @@
+{
+  "source": "d66321e6041818658060c9a20f03aeaf040b6032",
+  "model": "claude-sonnet-5-6",
+  "cli": "2.1.358",
+  "pilot_019": {
+    "kernel": "2532624b43613ff6bf40372ea2ca8aa931fb0c43033da424cc83f3f4062ded34",
+    "green": {
+      "original": {
+        "lines": 12,
+        "documented": true,
+        "verify_seconds": 0.422,
+        "active": null,
+        "reason": "TestFailure"
+      },
+      "legacy": {
+        "calls": 7,
+        "usage": {
+          "input": 14,
+          "output": 4106,
+          "cache_write": 55463,
+          "cache_read": 4606
+        },
+        "tokens": 64189,
+        "worker_peak_bytes": 153690112,
+        "trial_seconds": 41.439,
+        "lines": 22,
+        "documented": true,
+        "verify_seconds": 0.429,
+        "active": 93,
+        "reason": "TestSignal",
+        "patch_digest": "04235ffa333a96012f3245c4841ab48956fde9dacc4247f367df59df179fa8a6",
+        "seconds_with_verification": 41.868
+      },
+      "rust": {
+        "calls": 6,
+        "usage": {
+          "input": 12,
+          "output": 1162,
+          "cache_write": 23235,
+          "cache_read": 3894
+        },
+        "tokens": 28303,
+        "worker_peak_bytes": 112836608,
+        "trial_seconds": 22.425,
+        "lines": 27,
+        "documented": true,
+        "verify_seconds": 0.441,
+        "active": 93,
+        "reason": "TestSignal",
+        "patch_digest": "424ef86dfbdca379d4959d97856a04d65fa90ad3bab9aa3b3b18ac5c22c000ec",
+        "seconds_with_verification": 22.866
+      }
+    },
+    "tail": {
+      "original": {
+        "lines": 6,
+        "documented": true,
+        "verify_seconds": 0.446,
+        "active": null,
+        "reason": "TestFailure"
+      },
+      "legacy": {
+        "calls": 7,
+        "usage": {
+          "input": 14,
+          "output": 2717,
+          "cache_write": 18850,
+          "cache_read": 41451
+        },
+        "tokens": 63032,
+        "worker_peak_bytes": 121069568,
+        "trial_seconds": 34.719,
+        "lines": 6,
+        "documented": true,
+        "verify_seconds": 0.362,
+        "active": 92,
+        "reason": "TestSignal",
+        "patch_digest": "31fa9188ab9acc0f88dccd4ba08cec88f877cc51a63d345e1c974c83bb5404a9",
+        "seconds_with_verification": 35.081
+      },
+      "rust": {
+        "calls": 6,
+        "usage": {
+          "input": 12,
+          "output": 345,
+          "cache_write": 23125,
+          "cache_read": 3894
+        },
+        "tokens": 27376,
+        "worker_peak_bytes": 108646400,
+        "trial_seconds": 20.178,
+        "lines": 6,
+        "documented": true,
+        "verify_seconds": 0.282,
+        "active": 92,
+        "reason": "TestSignal",
+        "patch_digest": "31fa9188ab9acc0f88dccd4ba08cec88f877cc51a63d345e1c974c83bb5404a9",
+        "seconds_with_verification": 20.46
+      }
+    }
+  },
+  "final_020": {
+    "kernel": "1e482a1b59d2ae2f8e62a5880757c74268b28314e59ff03f5dce22357f6c9807",
+    "green": {
+      "original": {
+        "lines": 12,
+        "documented": true,
+        "verify_seconds": 0.214,
+        "active": null,
+        "reason": "TestFailure"
+      },
+      "legacy": {
+        "calls": 7,
+        "usage": {
+          "input": 14,
+          "output": 3864,
+          "cache_write": 17159,
+          "cache_read": 43168
+        },
+        "tokens": 64205,
+        "worker_peak_bytes": 145604608,
+        "trial_seconds": 39.219,
+        "lines": 23,
+        "documented": true,
+        "verify_seconds": 0.208,
+        "active": 93,
+        "reason": "TestSignal",
+        "patch_digest": "ca2ac355e7145a3eacc9ef4c4fb614dad5eb9843d2dbc5ba4698b835f61eb304",
+        "seconds_with_verification": 39.427
+      },
+      "rust": {
+        "calls": 6,
+        "usage": {
+          "input": 12,
+          "output": 1099,
+          "cache_write": 23198,
+          "cache_read": 3894
+        },
+        "tokens": 28203,
+        "worker_peak_bytes": 120520704,
+        "trial_seconds": 30.526,
+        "lines": 25,
+        "documented": true,
+        "verify_seconds": 0.203,
+        "active": 93,
+        "reason": "TestSignal",
+        "patch_digest": "10d267be19a0c5023bb200e6f68eed32ed0b797e3636030dd0655f7bfc639127",
+        "seconds_with_verification": 30.729
+      }
+    },
+    "tail": {
+      "original": {
+        "lines": 6,
+        "documented": true,
+        "verify_seconds": 0.217,
+        "active": null,
+        "reason": "TestFailure"
+      },
+      "legacy": {
+        "calls": 7,
+        "usage": {
+          "input": 14,
+          "output": 2943,
+          "cache_write": 17311,
+          "cache_read": 43302
+        },
+        "tokens": 63570,
+        "worker_peak_bytes": 141729792,
+        "trial_seconds": 32.67,
+        "lines": 6,
+        "documented": true,
+        "verify_seconds": 0.203,
+        "active": 92,
+        "reason": "TestSignal",
+        "patch_digest": "31fa9188ab9acc0f88dccd4ba08cec88f877cc51a63d345e1c974c83bb5404a9",
+        "seconds_with_verification": 32.873
+      },
+      "rust": {
+        "calls": 6,
+        "usage": {
+          "input": 12,
+          "output": 390,
+          "cache_write": 23123,
+          "cache_read": 3894
+        },
+        "tokens": 27419,
+        "worker_peak_bytes": 111431680,
+        "trial_seconds": 15.847,
+        "lines": 6,
+        "documented": true,
+        "verify_seconds": 0.218,
+        "active": 92,
+        "reason": "TestSignal",
+        "patch_digest": "31fa9188ab9acc0f88dccd4ba08cec88f877cc51a63d345e1c974c83bb5404a9",
+        "seconds_with_verification": 16.065
+      }
+    }
+  }
+}

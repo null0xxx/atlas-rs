@@ -11,6 +11,7 @@ trial="$bin/examples/agent_trial"
 kernel="$bin/atlas-kernel"
 python=${PYTHON:-python3}
 cargo fmt --check
+"$python" -IB tools/test_live.py
 cargo test --locked --offline -q
 cargo clippy --locked --offline --all-targets -- -D warnings
 cargo build --locked --offline --bins --examples

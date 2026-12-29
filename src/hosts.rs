@@ -106,7 +106,11 @@ fn parse(t: &Ticket, id: Id, bytes: &[u8]) -> Result<Answer, String> {
             let output = number(&u["output_tokens"])?;
             if t.host == Claude {
                 check(
-                    v["is_error"] == false && v["subtype"] == "success" && v["num_turns"] == 1,
+                    v["is_error"] == false
+                        && v["subtype"] == "success"
+                        && v["num_turns"] == 1
+                        && v.get("stop_reason")
+                            .is_none_or(|reason| reason == "end_turn"),
                     "Claude did not finish cleanly",
                 )?;
                 let models = v["modelUsage"].as_object().ok_or("missing model")?;
@@ -470,12 +474,18 @@ mod tests {
         parse(&ticket(host), Id::digest(b"x"), data.as_bytes())
     }
     #[test]
-    fn claude_rejects_substitution_or_multiple_models() {
+    fn claude_rejects_incomplete_turns_and_model_substitution() {
         let mut msg = json!({"is_error":false,"subtype":"success","num_turns":1,"session_id":"a","result":"{}","modelUsage":{"m":{}},"usage":{"input_tokens":1,"output_tokens":2,"cache_read_input_tokens":3,"cache_creation_input_tokens":4}});
         assert_eq!(
             read(Claude, &[msg.clone()]).unwrap().usage.unwrap().total(),
             Some(10)
         );
+        for stop in [json!("max_tokens"), json!("tool_use"), json!(null)] {
+            msg["stop_reason"] = stop;
+            assert!(read(Claude, &[msg.clone()]).is_err());
+        }
+        msg["stop_reason"] = json!("end_turn");
+        assert!(read(Claude, &[msg.clone()]).is_ok());
         msg["modelUsage"] = json!({"other":{}});
         assert!(read(Claude, &[msg.clone()]).is_err());
         msg["modelUsage"]["m"] = json!({});

@@ -1,11 +1,12 @@
 # Atlas RS
 
-**Rust 2024 · Linux x86-64 · v0.19.0**
+**Rust 2024 · Linux x86-64 · v0.20.0**
 
 Atlas RS coordinates seven software engineering roles on a single host or across configured hosts. It records decisions, checks evidence and tracks resource limits. The kernel makes deterministic decisions from recorded inputs. Model responses can vary. A candidate marked `Ready` still requires human review.
 
 ## Start here
 
+- [Live benchmark](docs/live.md) compares two real coding tasks and explains readiness limits.
 - [Paired validation](docs/validation.md) compares legacy and Rust verification on the same tasks and documents the limits of the evidence.
 - [Engineering handoff](HANDOFF.md) covers the transfer contents, acceptance checks and open work.
 - [Persistent graph and role context](docs/persistent.md) explains the new commands, cache boundaries and measured costs.

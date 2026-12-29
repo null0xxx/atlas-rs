@@ -1,6 +1,6 @@
 # Atlas RS engineering handoff
 
-The local v0.19.0 source includes [paired validation and evidence hardening](docs/validation.md). The archive names, checksums and acceptance record below apply to the v0.18.0 transfer only.
+The local v0.20.0 source includes the [live pilot](docs/live.md) and [paired validation and evidence hardening](docs/validation.md). The archive names, checksums and acceptance record below apply to the v0.18.0 transfer only.
 
 ## Archived v0.18.0 transfer
 

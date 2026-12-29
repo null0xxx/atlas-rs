@@ -171,3 +171,7 @@ The isolated adapter must enumerate a bounded, unique set of test IDs before exe
 The Rust worker reconciles the single ATLAS-TESTS-2 manifest with the unittest summary. A skipped parent reduces the active count once even if it emitted several skip events. Expected failures contribute no successes. A confirmed empty run yields NoTests. Exit code 5 alone proves nothing. Historical text without a manifest keeps the earlier interpretation.
 
 This protocol checks consistency within the Python process. Test code runs in that process and could subvert its reporting. Isolation limits side effects and cannot establish the honesty of a test.
+
+## Live Claude completion 0.20
+
+A successful single-turn Claude envelope with an explicit stop reason must report end_turn. A null, truncated, tool-use or unknown reason cannot authorize a response. Older envelopes without this field retain the previous validation rules. The live benchmark requires end_turn in every directly collected legacy response. Benchmark results have no approval authority.

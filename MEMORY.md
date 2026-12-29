@@ -3,7 +3,7 @@
 ## Current State
 
 - [null0xxx/atlas-rs](https://github.com/null0xxx/atlas-rs) is an independent Rust project. The main branch is `master`. The Git author name is `null3xxx`.
-- The latest local version is **v0.19.0**. The previous release was v0.18.0 (`797b7ff`). The initial history begins with v0.13.0 (`e99f626`). Resource management was added in v0.14.0 (`bd95e5a`) and extended in v0.14.1 (`dfeca44`).
+- The latest local version is **v0.20.0**. The previous milestone was v0.19.0 (`3d52763`). The initial history begins with v0.13.0 (`e99f626`). Resource management was added in v0.14.0 (`bd95e5a`) and extended in v0.14.1 (`dfeca44`).
 - The [old Atlas](https://github.com/null0xxx/atlas-orchestrator/tree/d66321e6041818658060c9a20f03aeaf040b6032) is used to check compatibility and real-world tasks. The architectural sources are [LENREK](https://github.com/null0xxx/lenrek), [WOW](https://github.com/GGNatroshvili/WOW) and [AIWorkHub](https://github.com/shrec/AIWorkHub).
 
 ## Decisions Made
@@ -52,3 +52,11 @@ The [study](docs/validation.md) covers the paired CLI comparison, separate recor
 Applied Matt Pocock's ask-matt, implement, tdd, diagnosing-bugs and code-review workflows from upstream checkout 558baad362af1352fb24c7998d758ba15ed8d581 because the installed plugin was unavailable. The owner approved the public CLI boundaries and the separation of recorded orchestration from paired verification. Claude challenged the comparison design and the early-stop case.
 
 Verification passed 101 Rust tests, formatting, Clippy with warnings denied, ten focused CLI checks, the paired study and the intent, execution, native, release and hardening scripts. The full historical audit was not run. An overlapping validation invocation caused one incomplete comparison. Its data was discarded and the paired verifier was rerun separately from the other supervisor clients.
+
+## v0.20 • Live agent benchmark and production readiness
+
+See the [study](docs/live.md) and [observations](docs/live-results.json). The owner approved two real repairs with Claude Sonnet, the seven legacy role bodies under a restricted driver, Rust local-start and independent verify. The interactive plugin and broad production readiness remain untested. Review base 3d52763. Claude advised separating cache, quality and worker measurements. The live pilot was repeated after tightening host completion and benchmark validation. No generated patch was applied to Atlas v5.
+
+Applied Matt Pocock's ask-matt, implement, tdd, diagnosing-bugs and code-review from the upstream checkout recorded under v0.19 because the plugin was absent from the host skill catalog. A synthetic truncated Claude envelope reproduced an incorrect acceptance. The fix passed the focused regression, 101 Rust tests, formatting and Clippy with warnings denied. Three offline benchmark tests exercise response completeness, role identity and accounting. Keep live calls out of automatic audits.
+
+Both final trials per workflow passed the independent suites. Offline host and intent checks passed. The paired pilot and repeat used 52 live task calls total. The complete historical audit was not run. Read the cache breakdown before estimating costs. The original checkout, GitHub repository and v0.18 transfer archives were left unchanged.
