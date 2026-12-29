@@ -372,7 +372,7 @@ impl Worker for Local {
             &unit,
             "--service-type=exec",
             "--expand-environment=no",
-            "--slice=app.slice",
+            crate::governor::SLICE_ARG,
             "-p",
             "MemoryMax=1024M",
             "-p",
@@ -394,7 +394,10 @@ impl Worker for Local {
             "--working-directory",
         ])
         .arg(tmp.path())
-        .arg("--");
+        .arg("--")
+        .arg(std::env::current_exe().map_err(|_| "missing supervisor")?)
+        .arg("__atlas_launch")
+        .arg(&unit);
         configure(&mut cmd, r, t, prompt)?;
         eprintln!("Atlas dispatch {index} {:?} {:?}", t.host, t.role);
         let mut child = cmd
@@ -423,10 +426,7 @@ impl Worker for Local {
                 .args(["8", "/usr/bin/systemctl", "--user", "stop", &unit])
                 .output();
         }
-        let uid = rustix::process::getuid().as_raw();
-        let slice = PathBuf::from(format!(
-            "/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service/app.slice"
-        ));
+        let slice = crate::governor::pool();
         let empty = match fs::read_to_string(slice.join(&unit).join("cgroup.events")) {
             Ok(events) => events.lines().any(|v| v == "populated 0"),
             Err(e) => e.kind() == std::io::ErrorKind::NotFound && slice.is_dir(),

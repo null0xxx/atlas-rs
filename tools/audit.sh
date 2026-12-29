@@ -39,6 +39,7 @@ done
 test -z "$(git -C "$atlas" status --porcelain)"
 test -z "$(git -C "$hub" status --porcelain)"
 cargo build --release --locked --offline --bin atlas-kernel
+audit_case governor "$bin/../release/atlas-kernel" "$atlas"
 audit_case hosts "$bin/../release/atlas-kernel" "$atlas"
 audit_case release "$bin/../release/atlas-kernel" "$atlas"
 echo "All checks passed"

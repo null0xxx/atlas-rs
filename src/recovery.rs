@@ -432,8 +432,21 @@ impl<B: Backend> Backend for Durable<'_, B> {
         self.pinned = true;
         Ok(())
     }
-    fn capacity(&self, n: usize) -> Result<Permit, String> {
-        self.inner.capacity(n)
+    fn capacity_at(&self, first: usize, n: usize) -> Result<Permit, String> {
+        // Replaying an answered prefix cannot consume RAM slots or quota.
+        // Pass one fresh ticket to reserve at zero allowance to persist the pause.
+        if self.allowance == 0
+            || self
+                .store
+                .frame
+                .state
+                .entries
+                .get(first)
+                .is_some_and(|e| e.answer.is_some())
+        {
+            return Ok(Permit::serial());
+        }
+        self.inner.capacity_at(first, n.min(self.allowance))
     }
     fn reserve(&mut self, first: usize, work: &[Invocation<'_>]) -> Result<(), String> {
         self.store.healthy()?;

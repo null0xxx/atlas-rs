@@ -297,6 +297,9 @@ pub trait Backend {
     fn parallel(&self) -> bool {
         false
     }
+    fn capacity_at(&self, _first: usize, ready: usize) -> Result<crate::weave::Permit, String> {
+        self.capacity(ready)
+    }
     fn capacity(&self, _ready: usize) -> Result<crate::weave::Permit, String> {
         Ok(crate::weave::Permit::serial())
     }
@@ -469,7 +472,9 @@ impl<B: Backend> Router<B> {
         let mut replies = Vec::new();
         while replies.len() < work.len() {
             let begin = replies.len();
-            let permit = self.backend.capacity(work.len() - begin)?;
+            let permit = self
+                .backend
+                .capacity_at(start + begin, work.len() - begin)?;
             let n = permit.width();
             if n == 0 || n > work.len() - begin {
                 return Err("bad admission".into());

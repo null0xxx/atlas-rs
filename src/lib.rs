@@ -12,6 +12,8 @@ pub mod evidence;
 #[cfg(target_os = "linux")]
 pub mod execution;
 #[cfg(target_os = "linux")]
+pub mod governor;
+#[cfg(target_os = "linux")]
 pub mod hosts;
 pub mod protection;
 #[cfg(target_os = "linux")]

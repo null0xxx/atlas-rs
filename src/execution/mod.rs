@@ -21,7 +21,7 @@ fn hex(data: &[u8]) -> String {
 fn uid() -> u32 {
     rustix::process::getuid().as_raw()
 }
-fn slice() -> PathBuf {
+pub(crate) fn slice() -> PathBuf {
     let id = uid();
     format!("/sys/fs/cgroup/user.slice/user-{id}.slice/user@{id}.service/app.slice").into()
 }
@@ -182,7 +182,7 @@ impl Plan {
             None
         };
         let guard = acquire()?;
-        if worker::headroom(&slice())? < ram + RESERVE {
+        if worker::headroom(&crate::governor::pool())? < ram + RESERVE {
             return Err("insufficient memory".into());
         }
         let snapshot = snapshot::take(path).map_err(|e| format!("snapshot refused: {e}"))?;
@@ -190,7 +190,7 @@ impl Plan {
             return Err("missing tests directory".into());
         }
         let policy = crate::commit(&(
-            "atlas-execution/v2",
+            "atlas-execution/v3",
             &bash,
             pattern,
             ram,
@@ -199,6 +199,7 @@ impl Plan {
             RESERVE,
             hex(include_bytes!("bootstrap.py")),
             hex(include_bytes!("worker.rs")),
+            hex(include_bytes!("../governor.rs")),
             hex(include_bytes!("mod.rs")),
             hex(include_bytes!("snapshot.rs")),
             hex(&fs::read("/usr/bin/git").map_err(|_| "git unavailable")?),
@@ -255,7 +256,7 @@ impl Plan {
                 .and_then(|f| f.to_str())
                 .ok_or("invalid temporary name")?
         );
-        let dir = slice().join(&unit);
+        let dir = crate::governor::pool().join(&unit);
         let exe = std::env::current_exe().map_err(|_| "missing supervisor binary")?;
         // A rebuild can unlink a running supervisor. Never relaunch a different
         // executable or misreport the missing worker as a test observation.
@@ -272,7 +273,7 @@ impl Plan {
                 "--pipe",
                 "--service-type=exec",
                 "--expand-environment=no",
-                "--slice=app.slice",
+                crate::governor::SLICE_ARG,
                 "--unit",
                 &unit,
                 "-p",
@@ -400,5 +401,6 @@ pub(crate) fn acquire() -> Result<fs::File, String> {
             return Err("resource busy".into());
         }
     }
+    crate::governor::ensure()?;
     Ok(guard)
 }

@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as tmp:
     store=folder/'run'
     job=folder/'task.json'
     job.write_bytes(subprocess.check_output([trial,'--export-job',src,'-']))
-    play('start',3,[1,2],3)
+    play('start',2,[1,2],3)
     paused=status()
     assert paused['answered']==2 and not paused['pending'] and paused['phase']=='paused' and paused['charged_tokens']==usage(2)
     assert 'owner mismatch' in invoke('status',store,code=2,ATLAS_RECOVERY_OWNER='foreign').stderr

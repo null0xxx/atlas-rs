@@ -127,3 +127,9 @@ Only an exact match between registered hosts and policy profiles is admissible. 
 Reserve each participating request before dispatch. A missing or ambiguous completion cannot justify a refund or automatic retry. Charge normalized usage once, including cache categories. A token window cannot enforce a remote billing ceiling.
 
 A host proposes a bounded response in its own session. It cannot grant approval. The kernel verifies the combined candidate and records findings. Replay can establish decision reproducibility for recorded responses only. It cannot establish deterministic generation, prove server identity or grant write access.
+
+## Shared worker resources 0.14
+
+The Linux service pool has one verified hard limit per user. Local model workers and test services share it. The supervisor stays outside. A host estimate, a quota reservation and a kernel limit are distinct facts. Verify group membership and limits in the service before running the task. Refuse new work if the pool is occupied, frozen, unavailable or configured differently.
+
+Acquire the per-user lock before sampling and hold it through the batch. Bound new work by the ready prefix, host and ancestor headroom, memory pressure, unused pool capacity and remaining call grant. Reserve worst-case worker limits, never average resident sizes. Reducing width changes grouping only. Preserve ticket order, mandatory checks and critics. Count confirmed replies once. An exhausted grant pauses before the next new dispatch. Insufficient memory admits no dispatch. Neither condition permits repeating an uncertain request.

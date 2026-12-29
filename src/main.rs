@@ -168,6 +168,14 @@ fn run() -> Result<(), String> {
     }
     #[cfg(target_os = "linux")]
     match &args[1..] {
+        [cmd, rest @ ..] if cmd == "__atlas_launch" => return atlas_kernel::governor::launch(rest),
+        [cmd] if cmd == "resources" => {
+            println!(
+                "{}",
+                serde_json::to_string(&atlas_kernel::governor::inspect()?).unwrap()
+            );
+            return Ok(());
+        }
         [cmd, root, policy, task, dir, grant, registry]
             if cmd == "local-start" || cmd == "local-resume" =>
         {

@@ -1,0 +1,179 @@
+{
+  "source": "d66321e6041818658060c9a20f03aeaf040b6032",
+  "binary_sha256": "5672942184c8f7d183c9e65f49c1dcca799d35b448d7c12767baeddfc5bacc1f",
+  "live": {
+    "phase": "Ready",
+    "applied": false,
+    "active": 101,
+    "tree": "80bb80e3eb8fa765fb169d1c0b127297508ad58f7a5dffd450894b226c900bc6",
+    "tokens": 114631,
+    "calls": [
+      {
+        "host": "agy",
+        "role": "context-scout",
+        "tokens": 14880
+      },
+      {
+        "host": "claude",
+        "role": "planner",
+        "tokens": 4309
+      },
+      {
+        "host": "codex",
+        "role": "elite-coder",
+        "tokens": 13137
+      },
+      {
+        "host": "agy",
+        "role": "elite-coder",
+        "tokens": 15957
+      },
+      {
+        "host": "claude",
+        "role": "correctness-critic",
+        "tokens": 6615
+      },
+      {
+        "host": "opencode",
+        "role": "code-quality-critic",
+        "tokens": 29586
+      },
+      {
+        "host": "agy",
+        "role": "security-critic",
+        "tokens": 16434
+      },
+      {
+        "host": "codex",
+        "role": "integration-critic",
+        "tokens": 13713
+      }
+    ],
+    "findings": [
+      [
+        "correctness-critic",
+        []
+      ],
+      [
+        "code-quality-critic",
+        []
+      ],
+      [
+        "security-critic",
+        []
+      ],
+      [
+        "integration-critic",
+        []
+      ]
+    ],
+    "sample_interval_ms": 50,
+    "pool_peak_bytes_through_live_including_smoke": 356261888,
+    "oom_kill_through_live": 0,
+    "stages": {
+      "start": {
+        "exit": 3,
+        "decisions": [
+          {
+            "ready": 1,
+            "headroom_mib": 20375,
+            "pool_used_mib": 2,
+            "admission_mib": 1536,
+            "hard_mib": 3072,
+            "full_psi_hundredths": 33,
+            "width": 1
+          },
+          {
+            "ready": 1,
+            "headroom_mib": 17060,
+            "pool_used_mib": 2,
+            "admission_mib": 1536,
+            "hard_mib": 3072,
+            "full_psi_hundredths": 30,
+            "width": 1
+          }
+        ],
+        "max_sample_bytes_by_cli_count": {
+          "0": 43040768,
+          "1": 342106112
+        }
+      },
+      "resume": {
+        "exit": 0,
+        "decisions": [
+          {
+            "ready": 2,
+            "headroom_mib": 17768,
+            "pool_used_mib": 3,
+            "admission_mib": 3072,
+            "hard_mib": 3072,
+            "full_psi_hundredths": 28,
+            "width": 2
+          },
+          {
+            "ready": 1,
+            "headroom_mib": 20227,
+            "pool_used_mib": 16,
+            "admission_mib": 3072,
+            "hard_mib": 3072,
+            "full_psi_hundredths": 23,
+            "width": 1
+          },
+          {
+            "ready": 1,
+            "headroom_mib": 19593,
+            "pool_used_mib": 16,
+            "admission_mib": 3072,
+            "hard_mib": 3072,
+            "full_psi_hundredths": 20,
+            "width": 1
+          },
+          {
+            "ready": 1,
+            "headroom_mib": 20741,
+            "pool_used_mib": 20,
+            "admission_mib": 3072,
+            "hard_mib": 3072,
+            "full_psi_hundredths": 8,
+            "width": 1
+          },
+          {
+            "ready": 1,
+            "headroom_mib": 20838,
+            "pool_used_mib": 20,
+            "admission_mib": 3072,
+            "hard_mib": 3072,
+            "full_psi_hundredths": 7,
+            "width": 1
+          }
+        ],
+        "max_sample_bytes_by_cli_count": {
+          "0": 58937344,
+          "1": 325509120,
+          "2": 352468992
+        }
+      }
+    }
+  },
+  "legacy_recording": {
+    "denied_tokens": 0,
+    "split": [
+      3,
+      0,
+      5
+    ],
+    "serial": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "active": 101,
+    "tree": "68df7124f629e55a239c2f9584a65f91c29fd691264dc1d6be80fcb4f2ee8e50",
+    "tokens": 97437
+  }
+}

@@ -49,6 +49,7 @@ pub(super) fn headroom(dir: &Path) -> Result<u64, String> {
     Ok(bytes / MIB)
 }
 fn validate(group: &Path, ram: u64) -> Result<(), String> {
+    crate::governor::validate(&crate::governor::pool())?;
     let actual = fs::read_to_string("/proc/self/cgroup").map_err(|_| "missing cgroup")?;
     let cpu = fs::read_to_string(group.join("cpu.max")).map_err(|_| "missing CPU quota")?;
     let quota: Vec<u64> = cpu
@@ -298,7 +299,7 @@ pub fn service(args: &[String]) -> Result<(), String> {
         Path::new(source),
         pattern,
         ram,
-        &slice().join(unit),
+        &crate::governor::pool().join(unit),
         profile,
     )?;
     println!(

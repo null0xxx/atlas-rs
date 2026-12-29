@@ -1,0 +1,122 @@
+[
+  {
+    "host": "agy",
+    "role": "context-scout",
+    "requested": "gemini-helium-low",
+    "session": "138805d59e7712c0ec0ae4386bdf473a007e5b37866164a19bb1dd8debf5f022",
+    "prompt": "1ed9066aa650f48f147da98dc04b729c74c4d61582f9841d9d565a317bcf2b75",
+    "response": "318504a928677ce42892acc34d5de9cdca62eff0f33b921636fd70a7a2e2e47e",
+    "body": "{\"selected\":[0,1]}",
+    "usage": {
+      "input": 14714,
+      "cache_read": 0,
+      "cache_write": 0,
+      "output": 166
+    }
+  },
+  {
+    "host": "claude",
+    "role": "planner",
+    "requested": "claude-sonnet-5-6",
+    "session": "94e8216876652f3258308f1d6a120399bb38252092b6cc70861b86f188f70169",
+    "prompt": "616a72a275141e22214174302fb410ff0e79ae93188a9ecc69279506aadff523",
+    "response": "1e1e1b70e52e580c4adfd9d12c803c516b5f3bc4f789f0e556659b9254bf60ca",
+    "body": "{\"nodes\":[{\"slot\":0,\"after\":[]},{\"slot\":1,\"after\":[]}]}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 3569,
+      "output": 89
+    }
+  },
+  {
+    "host": "codex",
+    "role": "elite-coder",
+    "requested": "gpt-6.3-astra",
+    "session": "5287547bac4cda46e4c9148eab9d01918a174c87bfa32fb524c303a7a4d315a1",
+    "prompt": "c8617d2318470b208deba04ed12c7926d9eac884790d1c56f8734d4a04fa0b46",
+    "response": "7d7aeda73d17eabff17285315ea79d815bf4910860fc82104fb1f7fe0106e464",
+    "body": "{\"replacement\":\"def _count_jest(output: str) -> tuple[int, int]:\\n    \\\"\\\"\\\"Count passed tests and failed tests plus failed suites for one Jest run.\\\"\\\"\\\"\\n    import re\\n\\n    tests = _JEST_TESTS_LINE_RE.finditer(output)\\n    tests_line = next(tests, None)\\n    if tests_line is None or next(tests, None) is not None:\\n        return (0, 0)\\n\\n    suites = _JEST_SUITES_LINE_RE.finditer(output)\\n    suites_line = next(suites, None)\\n    if next(suites, None) is not None:\\n        return (0, 0)\\n\\n    passed = fail = 0\\n    for line in (tests_line, suites_line):\\n        if line is None:\\n            continue\\n        text = line.group()\\n        if re.search(r'\\\\d{10,}', text):\\n            return (0, 0)\\n        for regex in (_PASSED_RE, _FAILED_RE):\\n            matches = regex.finditer(text)\\n            if next(matches, None) is not None and next(matches, None) is not None:\\n                return (0, 0)\\n        if line is tests_line:\\n            passed = _last_int(_PASSED_RE, text)\\n        fail += _last_int(_FAILED_RE, text)\\n    return (passed, fail)\"}",
+    "usage": {
+      "input": 3479,
+      "cache_read": 9344,
+      "cache_write": 0,
+      "output": 314
+    }
+  },
+  {
+    "host": "agy",
+    "role": "elite-coder",
+    "requested": "gemini-helium-low",
+    "session": "9f8e44c604af42f6dd3ffd01fb9ac71562c15c295ba0a506471c38cf0d2aae73",
+    "prompt": "8b74c775bfbc8e381118f789ac55364deddb80e1e195fe3d72c85c187267a346",
+    "response": "1ed13dbb4f465645f7adce2e5f0b336484b54f3d19c478b9f0a4a7cde41438e1",
+    "body": "{\"replacement\":\"def green(result: dict) -> bool:\\n    \\\"\\\"\\\"Return True iff a ``run`` result meets the V4 green bar.\\n\\n    Green requires ``ok`` (exit 0, no timeout) AND ``test_count > 0`` AND\\n    ``new_tests_collected`` \u2014 a clean build with an empty/uncollected suite is\\n    NOT green.\\n    \\\"\\\"\\\"\\n    if not isinstance(result, dict):\\n        return False\\n    if result.get(\\\"ok\\\") is not True:\\n        return False\\n    if result.get(\\\"new_tests_collected\\\") is not True:\\n        return False\\n    test_count = result.get(\\\"test_count\\\")\\n    if not (isinstance(test_count, int) and not isinstance(test_count, bool) and test_count > 0):\\n        return False\\n    if \\\"returncode\\\" in result:\\n        returncode = result[\\\"returncode\\\"]\\n        if not (type(returncode) is int and returncode == 0):\\n            return False\\n    if \\\"timed_out\\\" in result and result[\\\"timed_out\\\"] is not False:\\n        return False\\n    if \\\"cap_exceeded\\\" in result and result[\\\"cap_exceeded\\\"] is not None:\\n        return False\\n    return True\"}",
+    "usage": {
+      "input": 14405,
+      "cache_read": 0,
+      "cache_write": 0,
+      "output": 1552
+    }
+  },
+  {
+    "host": "claude",
+    "role": "correctness-critic",
+    "requested": "claude-sonnet-5-6",
+    "session": "dfe923803e99d6fcc464ffed96a8ef6851b8cfa99551cde51764df3d6d84fb42",
+    "prompt": "f73a26e149f1888c8f916c7abfe374685a55ee21a6f15e4ee45552eacadff02b",
+    "response": "2416835bf42d39341e3e3da9c24cf7ca614beea82cdd6f48aecf1ce606919b07",
+    "body": "{\"examined\":[0,1],\"issues\":[]}",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 5273,
+      "output": 691
+    }
+  },
+  {
+    "host": "opencode",
+    "role": "code-quality-critic",
+    "requested": "opencode-go/deepseek-v4.1-flash",
+    "session": "f8046d52ed807f5fbd167487e65fbf41240f6b87939fd0408542a74222712084",
+    "prompt": "25ddeceff377dae24ca2a51889f532bb7b7a85189c5cc0acd63b48e07a485982",
+    "response": "2416835bf42d39341e3e3da9c24cf7ca614beea82cdd6f48aecf1ce606919b07",
+    "body": "{\"examined\":[0,1],\"issues\":[]}",
+    "usage": {
+      "input": 2683,
+      "cache_read": 256,
+      "cache_write": 0,
+      "output": 26647
+    }
+  },
+  {
+    "host": "agy",
+    "role": "security-critic",
+    "requested": "gemini-helium-low",
+    "session": "0957305ac2e6c504201c0a2ed711b4cc5370b92802ec5dfcc8a3adf1556afc20",
+    "prompt": "cc33b2bf32db6f3a15404404b59449c12c7cd6d65d24ea058e4f87b3806a6b33",
+    "response": "2416835bf42d39341e3e3da9c24cf7ca614beea82cdd6f48aecf1ce606919b07",
+    "body": "{\"examined\":[0,1],\"issues\":[]}",
+    "usage": {
+      "input": 15509,
+      "cache_read": 0,
+      "cache_write": 0,
+      "output": 925
+    }
+  },
+  {
+    "host": "codex",
+    "role": "integration-critic",
+    "requested": "gpt-6.3-astra",
+    "session": "6dd2076fa49240dcac13fe825c55c73a07887c4dfb20d240e44232434397d347",
+    "prompt": "b42d721e3ed8e68a4cdbed8ae83890a9cd36c666a5f3d3142c9806c36221db74",
+    "response": "2416835bf42d39341e3e3da9c24cf7ca614beea82cdd6f48aecf1ce606919b07",
+    "body": "{\"examined\":[0,1],\"issues\":[]}",
+    "usage": {
+      "input": 4354,
+      "cache_read": 9344,
+      "cache_write": 0,
+      "output": 15
+    }
+  }
+]

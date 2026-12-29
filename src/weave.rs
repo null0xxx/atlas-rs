@@ -107,10 +107,14 @@ impl<W: Worker> Backend for Weave<W> {
 }
 pub(crate) fn admit(ready: usize) -> Result<Permit, String> {
     let lock = execution::acquire()?;
-    let n = width(
-        ready,
-        execution::available_mib().ok_or("no headroom measurement")?,
-    );
+    let decision = crate::governor::sample(ready)?;
+    let n = decision.width;
+    if std::env::var_os("ATLAS_RESOURCE_TRACE").is_some() {
+        eprintln!(
+            "Atlas resources {}",
+            serde_json::to_string(&decision).unwrap()
+        );
+    }
     if n == 0 {
         return Err("insufficient Weave headroom".into());
     }
