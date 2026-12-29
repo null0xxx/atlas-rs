@@ -27,6 +27,8 @@ Read [AGENTS.md](AGENTS.md), [working memory](MEMORY.md), [kernel laws](LAW.md),
 
 ## Proposed v0.21 work
 
+**Status 2026-12-30.** The owner started the offline part. Steps 1 and 4 and the offline portions of 3 and 6 are done, see [schedules](docs/schedule.md). Next, obtain approval for the proposed live workload, hold the step 2 consultation and select a real job with at least three independent files.
+
 Once the owner asks to start v0.21, investigate large-scale multi-agent engineering and cost optimization. Establish whether parallel workers can improve delivery time on multi-file backend changes while preserving quality, accounting and recovery. Start with offline inspection. The two-task v0.20 authorization covered that experiment only. Agree on the new live workload, model, repetitions, maximum calls and spending limits before dispatch.
 
 1. **Map the current implementation.** Trace one multi-region job from [joint task](fixtures/hosts/joint.task.json) through routing, [Weave](docs/weave.md), [resource limits](docs/flex.md), isolated verification and [recovery](docs/recovery.md). Inspect `src/router.rs`, `src/weave.rs`, `src/governor.rs`, `src/hosts.rs` and `src/execution/`. Identify the exact points that reserve tokens, grant parallel work, join edits and invalidate approval.

@@ -1,0 +1,34 @@
+{
+  "mode": {
+    "only": "claude"
+  },
+  "profiles": [
+    {
+      "host": "claude",
+      "model": "claude-sonnet-5-6",
+      "family": "claude",
+      "grants": [
+        "context-scout",
+        "planner",
+        "elite-coder",
+        "correctness-critic",
+        "code-quality-critic",
+        "security-critic",
+        "integration-critic"
+      ],
+      "calls": 12,
+      "weight": 1
+    }
+  ],
+  "max_calls": 12,
+  "max_tokens": 384000,
+  "windows": {
+    "context-scout": 32000,
+    "planner": 32000,
+    "elite-coder": 32000,
+    "correctness-critic": 32000,
+    "code-quality-critic": 32000,
+    "security-critic": 32000,
+    "integration-critic": 32000
+  }
+}

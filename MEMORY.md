@@ -2,7 +2,7 @@
 
 ## Resume from here
 
-Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.20.0** at `df90745`. The next proposed milestone is **v0.21 Large-Scale Multi-Agent Engineering & Cost Optimization**. No v0.21 implementation or live campaign has started. There is no pending step to resume in the completed pilot.
+Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.20.0** at `df90745`. The next proposed milestone is **v0.21 Large-Scale Multi-Agent Engineering & Cost Optimization**. The offline harness for v0.21 is complete, see [schedules](docs/schedule.md). No live campaign has started. It needs the owner's approval of the proposed workload.
 
 At handoff on 2026-12-29, GitHub master resolved to `797b7ff` (v0.18). Local master contains v0.19 and v0.20 plus the continuation documentation. Use the local checkout for the latest work. Recheck Git before acting. The [transfer archives](HANDOFF.md) still describe v0.18. No newer archive, publication or deployment is implied.
 
@@ -100,3 +100,13 @@ See the [study](docs/live.md) and [observations](docs/live-results.json). The ow
 Applied Matt Pocock's ask-matt, implement, tdd, diagnosing-bugs and code-review from the upstream checkout recorded under v0.19 because the plugin was absent from the host skill catalog. A synthetic truncated Claude envelope reproduced an incorrect acceptance. The fix passed the focused regression, 101 Rust tests, formatting and Clippy with warnings denied. Three offline benchmark tests exercise response completeness, role identity and accounting. Keep live calls out of automatic audits.
 
 Both final trials per workflow passed the independent suites. Offline host and intent checks passed. The paired pilot and repeat used 52 live task calls total. The complete historical audit was not run. Read the cache breakdown before estimating costs. The original checkout, GitHub repository and v0.18 transfer archives were left unchanged.
+
+## v0.21 in progress • Offline schedule harness
+
+[Study](docs/schedule.md) and [results](docs/schedule-results.json). The live driver and scorer now support several regions with fixed serial and parallel schedules. The kernel is unchanged and the version stays at 0.20.0. Review base ae48787.
+
+Only coders overlap, so the recorded two-file trial could have saved at most about 6 seconds. That is within the variation seen between the v0.20 rounds. Approve repeated pairs before any live run. The joint task is a coupled control, not independent work.
+
+Used ask-matt, implement and to-spec guidance from the upstream checkout at 558baad, plus tdd and code-review from the installed plugin. Independent standards and specification reviews led to fixes for a replaced operator memory cap, undercounted short overlaps, a looser baseline check, unbound registry and policy, and an interruption check that could pass early. No tracker issues were published. The Claude design consultation from step 2 has not been held.
+
+Passed 26 harness tests, the full schedule check, 101 Rust tests, formatting and Clippy with warnings denied. The complete historical audit was not run.

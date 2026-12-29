@@ -1,0 +1,377 @@
+{
+  "offline": true,
+  "graphs": {
+    "two": {
+      "parallel": {
+        "calls": 8,
+        "trial_seconds": 2.583,
+        "concurrency": 2,
+        "overlap_seconds": 1.017,
+        "worker_ceilings_mib": [
+          3072,
+          3072,
+          3072,
+          3072,
+          3072,
+          3072,
+          3072
+        ],
+        "pool_sampled_bytes": 17039360,
+        "worker_peak_bytes": 7213056,
+        "verifier_peak_bytes": 11640832
+      },
+      "serial": {
+        "calls": 8,
+        "trial_seconds": 3.647,
+        "concurrency": 1,
+        "overlap_seconds": 0,
+        "worker_ceilings_mib": [
+          1277,
+          1276,
+          1276,
+          1276,
+          1277,
+          1276,
+          1277,
+          1276
+        ],
+        "pool_sampled_bytes": 14376960,
+        "worker_peak_bytes": 6828032,
+        "verifier_peak_bytes": 11309056
+      }
+    },
+    "three": {
+      "serial": {
+        "calls": 9,
+        "trial_seconds": 4.845,
+        "concurrency": 1,
+        "overlap_seconds": 0,
+        "worker_ceilings_mib": [
+          1276,
+          1275,
+          1276,
+          1276,
+          1276,
+          1277,
+          1276,
+          1276,
+          1276
+        ],
+        "pool_sampled_bytes": 14778368,
+        "worker_peak_bytes": 7008256,
+        "verifier_peak_bytes": 11542528
+      },
+      "parallel": {
+        "calls": 9,
+        "trial_seconds": 2.712,
+        "concurrency": 3,
+        "overlap_seconds": 0.994,
+        "worker_ceilings_mib": [
+          3072,
+          3072,
+          2302,
+          3072,
+          3072,
+          3072,
+          3072
+        ],
+        "pool_sampled_bytes": 23171072,
+        "worker_peak_bytes": 7254016,
+        "verifier_peak_bytes": 11923456
+      }
+    },
+    "six": {
+      "parallel": {
+        "calls": 12,
+        "trial_seconds": 4.454,
+        "concurrency": 3,
+        "overlap_seconds": 2.004,
+        "worker_ceilings_mib": [
+          3072,
+          3072,
+          2302,
+          2302,
+          3072,
+          3072,
+          3072,
+          3072
+        ],
+        "pool_sampled_bytes": 23396352,
+        "worker_peak_bytes": 7536640,
+        "verifier_peak_bytes": 11825152
+      },
+      "serial": {
+        "calls": 12,
+        "trial_seconds": 8.646,
+        "concurrency": 1,
+        "overlap_seconds": 0,
+        "worker_ceilings_mib": [
+          1276,
+          1276,
+          1276,
+          1275,
+          1276,
+          1276,
+          1276,
+          1276,
+          1276,
+          1275,
+          1275,
+          1276
+        ],
+        "pool_sampled_bytes": 15454208,
+        "worker_peak_bytes": 7200768,
+        "verifier_peak_bytes": 12062720
+      }
+    },
+    "chain": {
+      "serial": {
+        "calls": 8,
+        "trial_seconds": 3.648,
+        "concurrency": 1,
+        "overlap_seconds": 0,
+        "worker_ceilings_mib": [
+          1276,
+          1275,
+          1275,
+          1276,
+          1276,
+          1276,
+          1276,
+          1276
+        ],
+        "pool_sampled_bytes": 13324288,
+        "worker_peak_bytes": 7139328,
+        "verifier_peak_bytes": 9744384
+      },
+      "parallel": {
+        "calls": 8,
+        "trial_seconds": 3.596,
+        "concurrency": 1,
+        "overlap_seconds": 0,
+        "worker_ceilings_mib": [
+          3072,
+          3072,
+          3072,
+          3072,
+          3072,
+          3072,
+          3072,
+          3072
+        ],
+        "pool_sampled_bytes": 15028224,
+        "worker_peak_bytes": 7196672,
+        "verifier_peak_bytes": 11554816
+      }
+    },
+    "diamond": {
+      "parallel": {
+        "calls": 10,
+        "trial_seconds": 5.12,
+        "concurrency": 2,
+        "overlap_seconds": 1.017,
+        "worker_ceilings_mib": [
+          3072,
+          3072,
+          3072,
+          3072,
+          3072,
+          3072,
+          3072,
+          3072,
+          3072
+        ],
+        "pool_sampled_bytes": 17608704,
+        "worker_peak_bytes": 7319552,
+        "verifier_peak_bytes": 11546624
+      },
+      "serial": {
+        "calls": 10,
+        "trial_seconds": 6.132,
+        "concurrency": 1,
+        "overlap_seconds": 0,
+        "worker_ceilings_mib": [
+          1276,
+          1276,
+          1276,
+          1276,
+          1276,
+          1275,
+          1276,
+          1275,
+          1276,
+          1276
+        ],
+        "pool_sampled_bytes": 15499264,
+        "worker_peak_bytes": 7155712,
+        "verifier_peak_bytes": 11931648
+      }
+    }
+  },
+  "conflict": {
+    "serial": {
+      "verdict": "Blocked",
+      "phase": "finished",
+      "answered": 4,
+      "uncertain": 0,
+      "confirmed_tokens": 12,
+      "reserved_tokens": 0
+    },
+    "parallel": {
+      "verdict": "Blocked",
+      "phase": "finished",
+      "answered": 4,
+      "uncertain": 0,
+      "confirmed_tokens": 12,
+      "reserved_tokens": 0
+    }
+  },
+  "interrupt": {
+    "phase": "uncertain",
+    "answered": 3,
+    "uncertain": 1,
+    "confirmed_tokens": 9,
+    "reserved_tokens": 32000,
+    "sibling_survived": true,
+    "reply_recovered": true,
+    "total_calls": 8
+  },
+  "single": {
+    "engine": "rust",
+    "schedule": null,
+    "registry": "69fd8d0dd74b11cc42a1e92ed11dadc67f2b5808ff2c7d627af06f6d6ac2a76e",
+    "policy": "51523259d16315d747ee1faf81e237ab124a9add445bdb0902cb1b7173d60d64",
+    "calls": 6,
+    "usage": {
+      "input": 12,
+      "output": 1362,
+      "cache_write": 23037,
+      "cache_read": 3894
+    },
+    "tokens": 28305,
+    "worker_peak_bytes": 6905856,
+    "worker_peaks": [
+      6721536,
+      6340608,
+      6840320,
+      6905856,
+      6455296,
+      6565888
+    ],
+    "trial_seconds": 1.671,
+    "lines": 25,
+    "documented": true,
+    "verify_seconds": 0.203,
+    "active": 93,
+    "reason": "TestSignal"
+  },
+  "joint": {
+    "original": {
+      "lines": 30,
+      "documented": true,
+      "verify_seconds": 0.198,
+      "active": null,
+      "reason": "TestFailure"
+    },
+    "parallel": {
+      "engine": "rust",
+      "schedule": "parallel",
+      "registry": "439a55379bacb51743dc2da9edd1667583ad5e1b7a31856fef26ab4b56e27ece",
+      "policy": "b775a21ef370446b712959a6e26915aecfd7e54ae4486e4acc5aabb1a1104514",
+      "calls": 8,
+      "usage": {
+        "input": 55212,
+        "output": 13099,
+        "cache_write": 8884,
+        "cache_read": 20242
+      },
+      "tokens": 97437,
+      "worker_peak_bytes": 7290880,
+      "worker_peaks": [
+        6463488,
+        6795264,
+        6463488,
+        7024640,
+        6758400,
+        6664192,
+        7290880,
+        6062080
+      ],
+      "trial_seconds": 2.555,
+      "concurrency": 2,
+      "overlap_seconds": 0.61,
+      "pool_sampled_bytes": 47599616,
+      "verifier_peak_bytes": 46014464,
+      "worker_ceilings_mib": [
+        3072,
+        3072,
+        3072,
+        3072,
+        3072,
+        3072,
+        3072
+      ],
+      "lines": 55,
+      "documented": true,
+      "verify_seconds": 0.204,
+      "active": 109,
+      "reason": "TestSignal"
+    },
+    "serial": {
+      "engine": "rust",
+      "schedule": "serial",
+      "registry": "439a55379bacb51743dc2da9edd1667583ad5e1b7a31856fef26ab4b56e27ece",
+      "policy": "b775a21ef370446b712959a6e26915aecfd7e54ae4486e4acc5aabb1a1104514",
+      "calls": 8,
+      "usage": {
+        "input": 55212,
+        "output": 13099,
+        "cache_write": 8884,
+        "cache_read": 20242
+      },
+      "tokens": 97437,
+      "worker_peak_bytes": 7127040,
+      "worker_peaks": [
+        6512640,
+        7127040,
+        6602752,
+        7045120,
+        7049216,
+        7077888,
+        6631424,
+        6705152
+      ],
+      "trial_seconds": 3.211,
+      "concurrency": 1,
+      "overlap_seconds": 0,
+      "pool_sampled_bytes": 49340416,
+      "verifier_peak_bytes": 45723648,
+      "worker_ceilings_mib": [
+        1276,
+        1275,
+        1275,
+        1276,
+        1276,
+        1275,
+        1275,
+        1275
+      ],
+      "lines": 55,
+      "documented": true,
+      "verify_seconds": 0.195,
+      "active": 109,
+      "reason": "TestSignal"
+    },
+    "failed": {
+      "outcome": "incomplete",
+      "seconds": 0.607,
+      "phase": "uncertain",
+      "answered": 0,
+      "uncertain": 1,
+      "confirmed_tokens": 0,
+      "reserved_tokens": 32000
+    },
+    "only_runsignal.py": "TestFailure",
+    "only_runcheck.py": "TestFailure"
+  }
+}
