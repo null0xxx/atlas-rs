@@ -6,6 +6,7 @@ use std::{
     io::{self, Read, Write},
     os::unix::fs::{MetadataExt, PermissionsExt},
     path::Path,
+    time::Duration,
 };
 
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
@@ -19,8 +20,51 @@ const SKIP: [&str; 7] = [
     ".venv",
     "node_modules",
 ];
+/// Earlier versions used a six-character random suffix, so their copies never match.
+const PREFIX: &str = "atlas-rs-snapshot";
+/// A private copy. The lock marks it as in use until its process exits.
+pub struct Private {
+    dir: tempfile::TempDir,
+    _lock: File,
+}
+impl Private {
+    pub fn path(&self) -> &Path {
+        self.dir.path()
+    }
+}
+/// Remove copies abandoned by a killed process. Skip anything locked, recent or
+/// not created by this scheme. Cleanup is best effort and never blocks a run.
+pub(crate) fn sweep(base: &Path, age: Duration) -> usize {
+    let mut removed = 0;
+    let Ok(items) = fs::read_dir(base) else {
+        return 0;
+    };
+    for item in items.flatten() {
+        if !item.file_name().to_string_lossy().starts_with(PREFIX) {
+            continue;
+        }
+        let path = item.path();
+        let Ok(lock) = rustix::fs::open(
+            &path,
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        ) else {
+            continue;
+        };
+        let lock = File::from(lock);
+        let abandoned = lock.metadata().is_ok_and(|m| {
+            m.uid() == rustix::process::getuid().as_raw()
+                && m.modified()
+                    .is_ok_and(|t| t.elapsed().is_ok_and(|e| e >= age))
+        }) && lock.try_lock().is_ok();
+        if abandoned && fs::remove_dir_all(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
 pub(crate) struct Snapshot {
-    pub dir: tempfile::TempDir,
+    pub dir: Private,
     pub tree: Id,
 }
 struct CopyState {
@@ -127,9 +171,11 @@ pub(crate) fn take(path: &Path) -> io::Result<Snapshot> {
         ResolveFlags::NO_SYMLINKS,
     )?);
     let dir = tempfile::Builder::new()
-        .prefix("atlas-rs-")
+        .prefix(PREFIX)
         .permissions(fs::Permissions::from_mode(0o700))
         .tempdir_in("/tmp")?;
+    let lock = File::open(dir.path())?;
+    lock.try_lock().map_err(|_| err())?;
     if dir.path().starts_with(path.canonicalize()?) {
         return Err(err());
     }
@@ -163,7 +209,7 @@ pub(crate) fn take(path: &Path) -> io::Result<Snapshot> {
         std::os::unix::fs::symlink(target, dest)?;
     }
     Ok(Snapshot {
-        dir,
+        dir: Private { dir, _lock: lock },
         tree: Id(state.hash.finalize().into()),
     })
 }
@@ -185,6 +231,44 @@ mod tests {
         let path = s.dir.path().to_owned();
         drop(s);
         assert!(!path.exists());
+    }
+    #[test]
+    fn sweep_removes_only_abandoned_snapshots() {
+        let base = tempfile::tempdir().unwrap();
+        let make = |name: &str| {
+            let p = base.path().join(name);
+            fs::create_dir(&p).unwrap();
+            fs::write(p.join("copy"), "x").unwrap();
+            p
+        };
+        let dead = make("atlas-rs-snapshotdead");
+        let live = make("atlas-rs-snapshotlive");
+        let legacy = make("atlas-rs-legacy");
+        let target = make("elsewhere");
+        let link = base.path().join("atlas-rs-snapshotlink");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        let file = base.path().join("atlas-rs-snapshotfile");
+        fs::write(&file, "x").unwrap();
+        let guard = File::open(&live).unwrap();
+        guard.try_lock().unwrap();
+        // A snapshot being created may not hold its lock yet.
+        assert_eq!(sweep(base.path(), Duration::from_secs(60)), 0);
+        assert!(dead.exists());
+        assert_eq!(sweep(base.path(), Duration::ZERO), 1);
+        assert!(!dead.exists());
+        for kept in [&live, &legacy, &target.join("copy"), &link, &file] {
+            assert!(kept.symlink_metadata().is_ok());
+        }
+        drop(guard);
+        assert_eq!(sweep(base.path(), Duration::ZERO), 1);
+    }
+    #[test]
+    fn snapshot_stays_locked_while_in_use() {
+        let d = tempfile::tempdir().unwrap();
+        let s = take(d.path()).unwrap();
+        let name = s.dir.path().file_name().unwrap().to_str().unwrap();
+        assert!(name.starts_with(PREFIX));
+        assert!(File::open(s.dir.path()).unwrap().try_lock().is_err());
     }
     #[test]
     fn no_aliases_or_oversize() {

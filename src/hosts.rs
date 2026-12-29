@@ -24,8 +24,9 @@ pub struct Registration {
     #[serde(default)]
     allow_requested_only: bool,
 }
-use std::sync::atomic::{AtomicU64, Ordering};
-pub struct Local(BTreeMap<Host, Registration>, AtomicU64);
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+/// Registry, worker memory limit and whether a call changed the Claude directory.
+pub struct Local(BTreeMap<Host, Registration>, AtomicU64, AtomicBool);
 fn check(ok: bool, reason: &str) -> Result<(), String> {
     if ok { Ok(()) } else { Err(reason.into()) }
 }
@@ -71,7 +72,7 @@ impl Local {
                 )?;
             }
         }
-        Ok(Self(items, AtomicU64::new(0)))
+        Ok(Self(items, AtomicU64::new(0), AtomicBool::new(false)))
     }
     pub fn identity(&self) -> Result<Id, String> {
         crate::commit(&("local/v1", &self.0)).map_err(|_| "registry encoding".into())
@@ -358,14 +359,17 @@ fn workspace() -> PathBuf {
     .into()
 }
 /// Create the directory if missing. Never repair or empty an existing one.
-fn vacant(dir: &Path) -> Result<(), String> {
-    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+fn prepare(dir: &Path) -> Result<(), String> {
+    use std::os::unix::fs::DirBuilderExt;
     match fs::DirBuilder::new().mode(0o500).create(dir) {
         Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => {
-            return Err("worker directory unavailable".into());
+            Err("worker directory unavailable".into())
         }
-        _ => {}
+        _ => vacant(dir),
     }
+}
+fn vacant(dir: &Path) -> Result<(), String> {
+    use std::os::unix::fs::MetadataExt;
     let m = fs::symlink_metadata(dir).map_err(|_| "worker directory unavailable")?;
     check(
         m.is_dir()
@@ -378,7 +382,8 @@ fn vacant(dir: &Path) -> Result<(), String> {
 impl Worker for Local {
     fn ready(&self) -> Result<(), String> {
         if self.0.contains_key(&Claude) {
-            vacant(&workspace())?;
+            check(!self.2.load(Ordering::Acquire), "worker directory altered")?;
+            prepare(&workspace())?;
         }
         Ok(())
     }
@@ -394,12 +399,12 @@ impl Worker for Local {
         check(mib > 0, "missing worker budget")?;
         let r = self.0.get(&t.host).ok_or("host disabled")?;
         r.verify()?;
-        let tmp = tempfile::tempdir().map_err(|_| "scratch unavailable")?;
-        let cwd = if t.host == Claude {
-            workspace()
-        } else {
-            tmp.path().into()
-        };
+        // Hold the scratch directory of the other hosts until the call ends.
+        let scratch = (t.host != Claude)
+            .then(tempfile::tempdir)
+            .transpose()
+            .map_err(|_| "scratch unavailable")?;
+        let cwd = scratch.as_ref().map_or_else(workspace, |d| d.path().into());
         let unit = format!(
             "atlas-rs-weave-{}.service",
             id.0.iter().map(|b| format!("{b:02x}")).collect::<String>()
@@ -482,7 +487,8 @@ impl Worker for Local {
         };
         check(empty, "unconfirmed CLI teardown")?;
         // Keep a paid reply. The next admission refuses before reserving calls.
-        if self.ready().is_err() {
+        if t.host == Claude && vacant(&workspace()).is_err() {
+            self.2.store(true, Ordering::Release);
             eprintln!("Atlas worker directory altered. The next dispatch will stop");
         }
         check(
@@ -578,7 +584,9 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let mode = |p: &Path, m| fs::set_permissions(p, fs::Permissions::from_mode(m)).unwrap();
         let dir = tmp.path().join("work");
-        vacant(&dir).unwrap();
+        assert!(vacant(&dir).is_err());
+        assert!(!dir.exists());
+        prepare(&dir).unwrap();
         assert_eq!(
             fs::metadata(&dir).unwrap().permissions().mode() & 0o7777,
             0o500
@@ -595,10 +603,10 @@ mod tests {
         vacant(&dir).unwrap();
         let link = tmp.path().join("link");
         symlink(&dir, &link).unwrap();
-        assert!(vacant(&link).is_err());
+        assert!(prepare(&link).is_err());
         let file = tmp.path().join("file");
         fs::write(&file, b"").unwrap();
-        assert!(vacant(&file).is_err());
+        assert!(prepare(&file).is_err());
     }
     #[test]
     fn pinned_cli_change_refused_before_launch() {

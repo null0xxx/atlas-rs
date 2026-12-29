@@ -4,6 +4,7 @@ mod worker;
 use crate::{Action, Actor, Check, Cost, Event, Finding, Id, Kernel};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+pub use snapshot::Private;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -402,11 +403,16 @@ pub(crate) fn acquire() -> Result<fs::File, String> {
         }
     }
     crate::governor::ensure()?;
+    // No unit is left that could still read an abandoned copy.
+    let removed = snapshot::sweep(Path::new("/tmp"), std::time::Duration::from_secs(60));
+    if removed > 0 {
+        eprintln!("Atlas removed {removed} abandoned snapshots");
+    }
     Ok(guard)
 }
 
 /// Give the compiler a private, validated copy. Keep it alive through dispatch.
-pub fn frozen_project(root: &Path) -> Result<(tempfile::TempDir, Id), String> {
+pub fn frozen_project(root: &Path) -> Result<(snapshot::Private, Id), String> {
     let s = snapshot::take(root).map_err(|e| format!("snapshot refused: {e}"))?;
     Ok((s.dir, s.tree))
 }

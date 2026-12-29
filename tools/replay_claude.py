@@ -15,6 +15,7 @@ import uuid
 here = Path(__file__).resolve().parent
 script = json.loads((here/'replay.json').read_bytes())
 start = time.time()
+seen = dict(cwd=os.getcwd(), mode=os.stat('.').st_mode & 0o7777, found=os.listdir())
 prompt = sys.stdin.read()
 role = prompt.split('.', 1)[0].removeprefix('Atlas role ')
 data = json.loads(prompt.split('\nDATA\n', 1)[1])
@@ -28,11 +29,18 @@ if 'recorded' in script:
 else:
     body = json.dumps(script['bodies'][name])
 time.sleep(script['delay'].get(name, script['delay'].get(role, script['delay']['default'])))
+if name == script.get('alter'):
+    # Misbehave on purpose: leave a file behind in the read-only directory.
+    os.chmod('.', 0o700)
+    Path('left').touch()
+    os.chmod('.', 0o500)
+if name == script.get('remove'):
+    os.rmdir(os.getcwd())
 session = str(uuid.uuid4())
 with (here/'calls').open('a') as log:
     fcntl.flock(log, fcntl.LOCK_EX)
     print(json.dumps(dict(name=name, prompt=key, session=session, usage=usage, body=body,
-                          cwd=os.getcwd(), mode=os.stat('.').st_mode & 0o7777, found=os.listdir(),
+                          **seen,
                           start=start, end=time.time())), file=log)
 model = sys.argv[sys.argv.index('--model')+1]
 print(json.dumps(dict(is_error=False, subtype='success', num_turns=1, stop_reason='end_turn',

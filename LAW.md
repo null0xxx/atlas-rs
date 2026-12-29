@@ -178,4 +178,8 @@ A successful single-turn Claude envelope with an explicit stop reason must repor
 
 ## Constant Claude worker directory 0.21
 
-Claude workers share one constant working directory in the user's runtime directory. It must be a real directory, owned by the user, with mode 0500 and no entries. Create it if missing. Never repair, empty or replace an existing one. Check it under the admission lock before reserving calls, so a refusal costs nothing. A change seen after a call keeps the confirmed reply and stops the next dispatch. The mode prevents accidental writes. It is not isolation from other processes of the same user. Other hosts keep a fresh temporary directory per call.
+Claude workers share one constant working directory in the user's runtime directory. It must be a real directory, owned by the user, with mode 0500 and no entries. Create it if missing. Never repair, empty or replace an existing one. Check it under the admission lock before reserving calls, so a refusal costs nothing. A change seen after a call, including removal, keeps the confirmed reply and stops the next dispatch of that run, even if the change is undone. A new process checks the directory again. The mode prevents accidental writes. It is not isolation from other processes of the same user. Other hosts keep a fresh temporary directory per call.
+
+## Abandoned snapshots 0.21
+
+Every private project copy holds a lock for the life of its process. Before a batch or verification, under the admission lock and with no Atlas unit left, remove copies that are unlocked, owned by the user and unchanged for at least 60 seconds. Match only the current name scheme. Copies from earlier versions stay. Cleanup never blocks a run and never touches a checkpoint.

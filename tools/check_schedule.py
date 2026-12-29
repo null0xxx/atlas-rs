@@ -188,6 +188,7 @@ def interrupt(kernel, tmp):
     def status():
         return account(json.loads(subprocess.check_output([kernel, 'status', state])))
 
+    before = set(Path('/tmp').glob('atlas-rs-snapshot*'))
     with (out/'first').open('wb') as sink:
         child = subprocess.Popen([kernel, 'local-start', *args], stdout=sink, stderr=sink)
         try:
@@ -198,6 +199,10 @@ def interrupt(kernel, tmp):
         finally:
             child.kill()
             child.wait()
+    left = [p for p in Path('/tmp').glob('atlas-rs-snapshot*') if p not in before]
+    assert left, 'expected abandoned snapshots'
+    for path in left:
+        os.utime(path, (0, 0))
     stopped = status()
     assert (stopped['phase'], stopped['answered'], stopped['uncertain']) == ('uncertain', 3, 1)
     assert stopped['confirmed_tokens'] == 9 and stopped['reserved_tokens'] == 32000
@@ -224,6 +229,7 @@ def interrupt(kernel, tmp):
     assert status()['uncertain'] == 0 and status()['confirmed_tokens'] == 12
     final = resume()
     assert final.returncode == 0, final.stderr[-400:]
+    assert not [p for p in left if p.exists()], 'abandoned snapshots kept'
     card = json.loads(final.stdout)
     log = calls(cli)
     assert card['result']['phase'] == 'Ready' and len(log) == len({c['prompt'] for c in log}) == 8
@@ -232,7 +238,8 @@ def interrupt(kernel, tmp):
         f'unit{i}.py': f'def amount():\n    return {i+1}' for i in range(2)}
     joined = card['result']['checks'][3]['observation']
     assert (joined['reason'], joined['active']) == ('TestSignal', 3)
-    return dict(stopped, sibling_survived=survived, reply_recovered=True, total_calls=8)
+    return dict(stopped, sibling_survived=survived, reply_recovered=True, total_calls=8,
+                snapshots_removed=len(left))
 
 
 def recorded(atlas, tmp, name, delay):
@@ -274,24 +281,36 @@ def workspace(kernel, tmp):
     rust(kernel, source, task, out, 'parallel')
     seen = {(c['cwd'], c['mode'], tuple(c['found'])) for c in calls(folder/'cli')}
     assert seen == {(str(path), 0o500, ())}, seen
-    folder, source, task, job, out = graph(kernel, tmp, 'altered', [[], []], dict(default=.1), 'parallel')
-    path.chmod(0o700)
-    try:
-        (path/'left').touch()
-        path.chmod(0o500)
+    def clear():
+        if path.is_dir():
+            path.chmod(0o700)
+            (path/'left').unlink(missing_ok=True)
+            path.chmod(0o500)
+
+    report = dict(directories=1)
+    # Before the run nothing is charged. During the scout call its paid reply is kept.
+    for name, answered in (('before', 0), ('alter', 1), ('remove', 1)):
+        folder, source, task, job, out = graph(kernel, tmp, name, [[], []], dict(default=.1), 'parallel')
+        replay = folder/'cli/replay.json'
+        replay.write_text(json.dumps(dict(load(replay), **{name: 'ContextScout'})))
         try:
+            if name == 'before':
+                path.chmod(0o700)
+                (path/'left').touch()
+                path.chmod(0o500)
             rust(kernel, source, task, out, 'parallel')
         except RuntimeError:
             stopped = account(json.loads((out/'status').read_bytes()))
         else:
-            raise AssertionError('altered directory accepted')
-    finally:
-        path.chmod(0o700)
-        (path/'left').unlink(missing_ok=True)
-        path.chmod(0o500)
-    assert b'worker directory altered' in (out/'rust.json.log').read_bytes()
-    assert not calls(folder/'cli') and stopped['confirmed_tokens'] == stopped['reserved_tokens'] == 0
-    return dict(directories=1, altered=stopped)
+            raise AssertionError(f'directory change accepted: {name}')
+        finally:
+            clear()
+        assert b'worker directory altered' in (out/'rust.json.log').read_bytes()
+        assert len(calls(folder/'cli')) == stopped['answered'] == answered, (name, stopped)
+        assert stopped['uncertain'] == stopped['reserved_tokens'] == 0
+        assert stopped['confirmed_tokens'] == 3*answered
+        report[name] = stopped
+    return report
 
 
 def joint(kernel, atlas, tmp):

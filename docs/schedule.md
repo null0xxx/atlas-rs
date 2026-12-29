@@ -4,7 +4,7 @@
 
 ## Scope
 
-The first part is offline. It prepares the harness for multi-file comparisons and tests scheduling, merging and recovery through the real kernel. A [local stand-in](../tools/replay_claude.py) replaces the Claude CLI. The offline check contacts no provider. Its delays are artificial, so the times describe scheduling only. The live comparison below used the v0.20 kernel. The offline results were refreshed after the worker directory change.
+The first part is offline. It prepares the harness for multi-file comparisons and tests scheduling, merging and recovery through the real kernel. A [local stand-in](../tools/replay_claude.py) replaces the Claude CLI. The offline check contacts no provider. Its delays are artificial, so the times describe scheduling only. The live comparison below used the v0.20 kernel. The offline results come from the v0.21.0 audit.
 
 ## What runs in parallel
 
@@ -14,11 +14,11 @@ The stand-in waits 1 second per coder and 0.1 seconds for every other role. One 
 
 | Graph | Calls | Serial seconds | Parallel seconds | Peak coders |
 | --- | ---: | ---: | ---: | ---: |
-| Two independent files | 8 | 3.671 | 2.609 | 2 |
-| Three independent files | 9 | 4.940 | 2.789 | 3 |
-| Six independent files | 12 | 9.926 | 4.534 | 3 |
-| Chain of two | 8 | 4.164 | 3.649 | 1 |
-| Diamond of four | 10 | 6.124 | 5.086 | 2 |
+| Two independent files | 8 | 3.649 | 2.609 | 2 |
+| Three independent files | 9 | 4.916 | 2.814 | 3 |
+| Six independent files | 12 | 8.772 | 4.459 | 3 |
+| Chain of two | 8 | 3.724 | 3.652 | 1 |
+| Diamond of four | 10 | 6.112 | 5.076 | 2 |
 
 Both schedules produced the same candidate tree for every graph. Dependent coders started only after their prerequisites had finished.
 
@@ -95,7 +95,7 @@ If seven of eight calls reuse that part, a two-file job would cost about 34% les
 The owner approved the change. Claude workers now start in `/run/user/UID/atlas-rs-workspace`, one empty directory with mode 0500. The [law](../LAW.md) records the rule.
 
 - The kernel creates the directory if missing and never repairs or empties an existing one. Owner, mode, type and emptiness are checked under the admission lock before any call is reserved. A refusal leaves no charge.
-- If a call changes the directory, its paid reply is kept and the next dispatch stops.
+- If a call changes or removes the directory, its paid reply is kept and the next dispatch of that run stops. A change during the last call is reported on stderr and the result stands.
 - If the check refuses, inspect the directory. Remove it only after deciding that its content is not needed. The next run recreates it.
 - Codex, AGY and OpenCode keep a temporary directory per call. Their cache behavior was not tested.
 - The mode guards against accidental writes. It is not isolation from other processes of the same user, and neither was the random directory.
@@ -115,13 +115,16 @@ The scout wrote the shared part once. Each of the other seven calls read 3,145 c
 
 This run took 58.2 seconds, against 42.4 to 45.1 for the earlier parallel runs. One run cannot tell whether that is response variation or an effect of the change. Do not claim a time benefit from the directory.
 
-**Known gap.** A coordinator killed by SIGKILL leaves its private project snapshots in `/tmp`. The change does not address this.
+The live run used the first version of this change (`2d5cb84`). Review then led to the stricter check after each call. That revision is verified offline only.
+
+## Abandoned snapshots
+
+A coordinator killed by SIGKILL used to leave private project copies in `/tmp`. Copies now carry a lock. The next admission removes unlocked ones older than 60 seconds. The interruption check kills a coordinator and confirms that both of its copies disappear on resume. Copies left by v0.20 or earlier, named `/tmp/atlas-rs-` plus six characters, are not removed automatically.
 
 ## Next steps
 
-1. Review the directory change independently, then release it.
-2. Clean up snapshots left by a killed coordinator.
-3. Consider concurrent critics through a design review, keeping every review mandatory and independent.
+1. Select a real job with at least three independent files and measure it live after approval.
+2. Consider concurrent critics through a design review, keeping every review mandatory and independent.
 
 ## Reproduction
 

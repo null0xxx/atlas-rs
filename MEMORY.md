@@ -2,7 +2,7 @@
 
 ## Resume from here
 
-Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.20.0** at `df90745`. The next proposed milestone is **v0.21 Large-Scale Multi-Agent Engineering & Cost Optimization**. The offline harness for v0.21 is complete, see [schedules](docs/schedule.md). The approved 48-call live comparison is complete. No live calls are pending or authorized.
+Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.21.0**, prepared locally on 2026-12-30 and not published. See [schedules](docs/schedule.md). All approved live calls have been used. No live calls are pending or authorized.
 
 At handoff on 2026-12-29, GitHub master resolved to `797b7ff` (v0.18). Local master contains v0.19 and v0.20 plus the continuation documentation. Use the local checkout for the latest work. Recheck Git before acting. The [transfer archives](HANDOFF.md) still describe v0.18. No newer archive, publication or deployment is implied.
 
@@ -43,7 +43,7 @@ This documentation update used Matt Pocock’s ask-matt, handoff and writing-for
 ## Current State
 
 - [null0xxx/atlas-rs](https://github.com/null0xxx/atlas-rs) is an independent Rust project. The main branch is `master`. The Git author name is `null3xxx`.
-- The latest local version is **v0.20.0**. The previous milestone was v0.19.0 (`3d52763`). The initial history begins with v0.13.0 (`e99f626`). Resource management was added in v0.14.0 (`bd95e5a`) and extended in v0.14.1 (`dfeca44`).
+- The latest local version is **v0.21.0**. The previous milestones were v0.20.0 (`df90745`) and v0.19.0 (`3d52763`). The initial history begins with v0.13.0 (`e99f626`). Resource management was added in v0.14.0 (`bd95e5a`) and extended in v0.14.1 (`dfeca44`).
 - The [old Atlas](https://github.com/null0xxx/atlas-orchestrator/tree/d66321e6041818658060c9a20f03aeaf040b6032) is used to check compatibility and real-world tasks. The architectural sources are [LENREK](https://github.com/null0xxx/lenrek), [WOW](https://github.com/GGNatroshvili/WOW) and [AIWorkHub](https://github.com/shrec/AIWorkHub).
 
 ## Decisions Made
@@ -101,9 +101,9 @@ Applied Matt Pocock's ask-matt, implement, tdd, diagnosing-bugs and code-review 
 
 Both final trials per workflow passed the independent suites. Offline host and intent checks passed. The paired pilot and repeat used 52 live task calls total. The complete historical audit was not run. Read the cache breakdown before estimating costs. The original checkout, GitHub repository and v0.18 transfer archives were left unchanged.
 
-## v0.21 in progress • Schedule comparison
+## v0.21 • Schedules, cache reuse and cleanup
 
-[Study](docs/schedule.md) and [results](docs/schedule-results.json). The live driver and scorer now support several regions with fixed serial and parallel schedules. The version stays at 0.20.0 until the kernel change has been reviewed. Review base ae48787.
+[Study](docs/schedule.md) and [results](docs/schedule-results.json). The live driver and scorer now support several regions with fixed serial and parallel schedules. Review base ae48787.
 
 Only coders overlap, so the recorded two-file trial could have saved at most about 6 seconds. That is within the variation seen between the v0.20 rounds. The joint task is a coupled control, not independent work.
 
@@ -113,4 +113,4 @@ Passed 26 harness tests, the full schedule check, 101 Rust tests, formatting and
 
 The [live comparison](docs/schedule-live.json) ran three alternating pairs of the joint task on 2026-12-30, 48 calls and 287,903 tokens. Parallel coders were faster in each pair, 6.7 seconds or 13% on average with 4.8 seconds of overlap. Tokens did not change. All six candidates passed 109 tests. Cache reads stayed at 649 tokens per call even for identical prompts. A six-call [probe](docs/cache-probe.json) confirmed that the random worker directory prevents reuse of identical prompts. From one directory, different roles share 2,494 more tokens. The projected saving is about 34% of a two-file job. Claude workers now share one constant, empty, read-only directory. One [live job](docs/workspace-live.json) confirmed it, with an estimated cost of 0.137 against 0.201 USD. That run was slower than the earlier ones, cause unknown. `PrivateTmp` does not isolate user services on this host. Private traces are in `$ATLAS_WORK/v21`.
 
-The directory change passed 102 Rust tests, Clippy, the host, governor, recovery and weave replays and the full schedule check. Run code-review on it against 6e15497 before release. A killed coordinator leaves snapshots in `/tmp`, which is still open.
+Two independent reviews of 6e15497..2d5cb84 found no serious defect. Both noted that a directory removed during a call went unnoticed. The kernel now records such a change and stops the run. It also removes project copies left in `/tmp` by a killed coordinator. The complete offline audit passed on v0.21.0. It needs tiktoken, so run it with `PYTHON="$ATLAS_WORK/venv/bin/python"`.

@@ -1,10 +1,10 @@
-# Continue Atlas RS from v0.20.0
+# Continue Atlas RS from v0.21.0
 
 Prepared 2026-12-29 at 22:12 UTC. Recheck the working tree, branches, remote and issue state before acting. Use this file as the opening prompt for a new engineering session.
 
 ## Opening instruction for the next agent
 
-Resume Atlas RS as the engineer responsible for preserving its behavior across versions. Read this file fully before editing. The last completed feature release is v0.20.0. The proposed next milestone is **v0.21 — Large-Scale Multi-Agent Engineering & Cost Optimization**. Recognize a request to continue that milestone as authorization to begin offline work. If the user only asks for status or a handoff, leave implementation untouched.
+Resume Atlas RS as the engineer responsible for preserving its behavior across versions. Read this file fully before editing. The last completed feature release is v0.21.0, local only. Its milestone was **Large-Scale Multi-Agent Engineering & Cost Optimization**. The open items below remain. Recognize a request to continue that milestone as authorization to begin offline work. If the user only asks for status or a handoff, leave implementation untouched.
 
 Start by establishing three facts from the repository. Identify the latest committed work and any local edits, trace the first multi-file task through its actual execution path, and explain which assumption in the previous measurements needs testing. Distinguish observed facts, hypotheses and proposed changes. Give the owner a short progress update, then continue the authorized work.
 
@@ -27,7 +27,7 @@ Read [AGENTS.md](AGENTS.md), [working memory](MEMORY.md), [kernel laws](LAW.md),
 
 ## Proposed v0.21 work
 
-**Status 2026-12-30.** The owner started the offline part. Steps 1 and 4 and the offline portions of 3 and 6 are done, see [schedules](docs/schedule.md). The approved live comparison of the joint task is also done. Next, review and release the constant worker directory, which one live job has confirmed, hold the step 2 consultation and select a real job with at least three independent files.
+**Status 2026-12-30.** v0.21.0 is prepared locally, see [schedules](docs/schedule.md). It covers the harness, three live pairs, a constant Claude worker directory and cleanup of abandoned snapshots. Still open are a live job with at least three independent files, the step 2 design consultation and concurrent critics. Each new live run needs its own approval. The steps below are kept as the original plan.
 
 Once the owner asks to start v0.21, investigate large-scale multi-agent engineering and cost optimization. Establish whether parallel workers can improve delivery time on multi-file backend changes while preserving quality, accounting and recovery. Start with offline inspection. The two-task v0.20 authorization covered that experiment only. Agree on the new live workload, model, repetitions, maximum calls and spending limits before dispatch.
 

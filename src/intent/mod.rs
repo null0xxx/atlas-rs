@@ -42,7 +42,7 @@ struct Proposal {
     input: Input,
     policy: router::Policy,
     local: Local,
-    copy: tempfile::TempDir,
+    copy: execution::Private,
     preview: Value,
     approval: String,
 }
