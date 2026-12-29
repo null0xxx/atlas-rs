@@ -1,10 +1,10 @@
-# Serial and parallel schedules, offline
+# Serial and parallel schedules
 
-[Check](../tools/check_schedule.py) · [Results](schedule-results.json) · [Driver](../tools/live_trial.py) · [Scorer](../tools/score_live.py)
+[Live results](schedule-live.json) · [Check](../tools/check_schedule.py) · [Results](schedule-results.json) · [Driver](../tools/live_trial.py) · [Scorer](../tools/score_live.py)
 
 ## Scope
 
-This is the offline part of v0.21. It prepares the harness for multi-file comparisons and tests scheduling, merging and recovery through the real kernel. A [local stand-in](../tools/replay_claude.py) replaces the Claude CLI. No provider was contacted. Delays are artificial, so the times describe scheduling only. The Rust kernel is unchanged.
+The first part is offline. It prepares the harness for multi-file comparisons and tests scheduling, merging and recovery through the real kernel. A [local stand-in](../tools/replay_claude.py) replaces the Claude CLI. The offline check contacts no provider. Its delays are artificial, so the times describe scheduling only. The Rust kernel is unchanged.
 
 ## What runs in parallel
 
@@ -22,7 +22,7 @@ The stand-in waits 1 second per coder and 0.1 seconds for every other role. One 
 
 Both schedules produced the same candidate tree for every graph. Dependent coders started only after their prerequisites had finished.
 
-## What this implies for a live comparison
+## Expectations before the live comparison
 
 In the recorded [two-file trial](weave-live.json) the coders overlapped for about 6.0 seconds. That is the most parallel dispatch could have saved there. The two v0.20 pilot rounds repeated the same Rust tasks with differences of 8.1 and 4.3 seconds on slightly different kernel builds. A single pair of two-file runs cannot separate the saving from that variation. Use repeated pairs, or jobs with three or more independent files.
 
@@ -49,11 +49,35 @@ The interruption result has a practical limit. The stand-in keeps a log of its r
 
 ## Not covered
 
-No live timing, provider cost, cache behavior or CLI memory was measured. Recorded usage replayed through the stand-in is historical. A coordinator killed with no pending request, provider timeouts and retry charges were not exercised here. A blocked or failed run reports total tokens without categories.
+Provider cost, broader tasks and jobs with three or more independent files were not measured live. Recorded usage replayed through the stand-in is historical. A coordinator killed with no pending request, provider timeouts and retry charges were not exercised here. A blocked or failed run reports total tokens without categories.
 
-## Proposed live workload, awaiting approval
+## Live comparison, 2026-12-30
 
-Repeat the joint task three times per schedule with `claude-sonnet-5-6`, alternating the order. That is 6 runs and 48 calls. The recorded run used 47,768 tokens, so expect roughly 290,000 tokens. The CLI cap of 0.75 USD per call bounds the total at 36 USD. Stop on the first uncertain request. Extend to a real job with at least three independent files only if the paired differences are consistent. That job still has to be selected and its withheld tests written.
+The owner approved 48 calls. The joint task ran three times per schedule with `claude-sonnet-5-6`, in alternating order, on one kernel, CLI, registry and policy. Every run was Ready and passed 109 tests, including the withheld ones. There were no failures, retries or uncertain requests.
+
+| Pair | Order | Serial seconds | Parallel seconds | Difference | Coder overlap |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | parallel first | 46.820 | 45.129 | 1.691 | 5.186 |
+| 2 | serial first | 52.935 | 42.366 | 10.569 | 3.862 |
+| 3 | parallel first | 52.113 | 44.380 | 7.733 | 5.328 |
+
+Parallel was faster in all three pairs, by 6.7 seconds or 13% on average. Mean overlap was 4.8 seconds, which is the part that parallel dispatch can explain. The rest is variation between model responses. Three pairs do not support a precise estimate.
+
+Token use was equal in practice: 144,207 serial and 143,696 parallel. Parallel dispatch saved time only. Sampled pool memory peaked at 108 to 124 MiB for serial and 212 to 224 MiB for parallel. One parallel worker reached 220 MiB. The others stayed near 110 MiB.
+
+Two serial candidates each drew one Low finding. No finding was High or Critical. This sample cannot compare quality between schedules.
+
+**Cache.** Every call read exactly 649 cached tokens and wrote the rest again, even though the scout prompt was identical in all six runs, minutes apart. Cache writes were 227,520 of 287,903 tokens. One untested explanation is the random working directory that the kernel creates for each worker. The CLI may include that path near the start of its context, which would prevent reuse. The legacy benchmark driver used a fixed directory and did read large amounts from cache.
+
+**Remaining serial time.** The critics produced 59% of all output tokens and run one at a time. They are a larger target than the coders, but the kernel currently holds one review lease at a time. Changing that is a design decision.
+
+The kernel discards the cost field of the CLI, so no dollar amount was recorded.
+
+## Next steps
+
+1. Test the cache explanation with a few calls that differ only in the working directory. This needs approval for live calls.
+2. If it holds, decide on a stable, empty and private directory per worker slot, and check isolation before changing the kernel.
+3. Consider concurrent critics through a design review, keeping every review mandatory and independent.
 
 ## Reproduction
 

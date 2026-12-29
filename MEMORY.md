@@ -2,7 +2,7 @@
 
 ## Resume from here
 
-Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.20.0** at `df90745`. The next proposed milestone is **v0.21 Large-Scale Multi-Agent Engineering & Cost Optimization**. The offline harness for v0.21 is complete, see [schedules](docs/schedule.md). No live campaign has started. It needs the owner's approval of the proposed workload.
+Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.20.0** at `df90745`. The next proposed milestone is **v0.21 Large-Scale Multi-Agent Engineering & Cost Optimization**. The offline harness for v0.21 is complete, see [schedules](docs/schedule.md). The approved 48-call live comparison is complete. No live calls are pending or authorized.
 
 At handoff on 2026-12-29, GitHub master resolved to `797b7ff` (v0.18). Local master contains v0.19 and v0.20 plus the continuation documentation. Use the local checkout for the latest work. Recheck Git before acting. The [transfer archives](HANDOFF.md) still describe v0.18. No newer archive, publication or deployment is implied.
 
@@ -101,12 +101,14 @@ Applied Matt Pocock's ask-matt, implement, tdd, diagnosing-bugs and code-review 
 
 Both final trials per workflow passed the independent suites. Offline host and intent checks passed. The paired pilot and repeat used 52 live task calls total. The complete historical audit was not run. Read the cache breakdown before estimating costs. The original checkout, GitHub repository and v0.18 transfer archives were left unchanged.
 
-## v0.21 in progress • Offline schedule harness
+## v0.21 in progress • Schedule comparison
 
 [Study](docs/schedule.md) and [results](docs/schedule-results.json). The live driver and scorer now support several regions with fixed serial and parallel schedules. The kernel is unchanged and the version stays at 0.20.0. Review base ae48787.
 
-Only coders overlap, so the recorded two-file trial could have saved at most about 6 seconds. That is within the variation seen between the v0.20 rounds. Approve repeated pairs before any live run. The joint task is a coupled control, not independent work.
+Only coders overlap, so the recorded two-file trial could have saved at most about 6 seconds. That is within the variation seen between the v0.20 rounds. The joint task is a coupled control, not independent work.
 
 Used ask-matt, implement and to-spec guidance from the upstream checkout at 558baad, plus tdd and code-review from the installed plugin. Independent standards and specification reviews led to fixes for a replaced operator memory cap, undercounted short overlaps, a looser baseline check, unbound registry and policy, and an interruption check that could pass early. No tracker issues were published. The Claude design consultation from step 2 has not been held.
 
 Passed 26 harness tests, the full schedule check, 101 Rust tests, formatting and Clippy with warnings denied. The complete historical audit was not run.
+
+The [live comparison](docs/schedule-live.json) ran three alternating pairs of the joint task on 2026-12-30, 48 calls and 287,903 tokens. Parallel coders were faster in each pair, 6.7 seconds or 13% on average with 4.8 seconds of overlap. Tokens did not change. All six candidates passed 109 tests. Cache reads stayed at 649 tokens per call even for identical prompts. The leading hypothesis is the random worker directory, still untested. Private traces are in `$ATLAS_WORK/v21`.
