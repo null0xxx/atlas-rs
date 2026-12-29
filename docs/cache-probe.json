@@ -3,7 +3,7 @@
   "date": "2026-12-30",
   "model": "claude-sonnet-5-6",
   "cli": "2.1.358",
-  "note": "Each pair repeats one prompt. Pairs use different prompts.",
+  "note": "fixed and random pairs repeat one prompt each. role1 and role2 send different role prompts from one directory.",
   "calls": [
     {
       "name": "fixed1",
@@ -40,6 +40,24 @@
       "cache_read": 649,
       "cache_write": 3871,
       "reported_cost_usd": 0.0156829
+    },
+    {
+      "name": "role1",
+      "stop_reason": "end_turn",
+      "input": 2,
+      "output": 42,
+      "cache_read": 649,
+      "cache_write": 3878,
+      "reported_cost_usd": 0.0160009
+    },
+    {
+      "name": "role2",
+      "stop_reason": "end_turn",
+      "input": 2,
+      "output": 37,
+      "cache_read": 3143,
+      "cache_write": 1105,
+      "reported_cost_usd": 0.0051083000000000005
     }
   ]
 }

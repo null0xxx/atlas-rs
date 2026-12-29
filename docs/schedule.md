@@ -71,11 +71,11 @@ Two serial candidates each drew one Low finding. No finding was High or Critical
 
 **Remaining serial time.** The critics produced 59% of all output tokens and run one at a time. They are a larger target than the coders, but the kernel currently holds one review lease at a time. Changing that is a design decision.
 
-The kernel discards the cost field of the CLI. The four probe calls below reported costs that match fixed rates per token exactly. Applying those rates gives about 1.20 USD for the 48 calls, of which 0.91 USD is cache writes. This is an estimate, not a bill.
+The kernel discards the cost field of the CLI. The first four probe calls below reported costs that match fixed rates per token exactly. Applying those rates gives about 1.20 USD for the 48 calls, of which 0.91 USD is cache writes. This is an estimate, not a bill.
 
 ## Cache probe
 
-Four approved calls used the same CLI options as the kernel. Each pair repeated one prompt. [Results](cache-probe.json).
+The first four approved calls used the same CLI options as the kernel. Each pair repeated one prompt. [Results](cache-probe.json).
 
 | Working directory | Call | Cache read | Cache write | Reported USD |
 | --- | --- | ---: | ---: | ---: |
@@ -86,12 +86,23 @@ Four approved calls used the same CLI options as the kernel. Each pair repeated 
 
 An identical prompt is reused only when the directory stays the same. This was one repeat per condition, with a clear difference.
 
-The saving for a real job is not established. Roles send different prompts, so only the part of the context before the role prompt could be shared. A linear fit over the 48 calls puts the fixed part at about 3,676 tokens per call, of which 649 are already cached. If the remaining 3,027 were reused by seven of eight calls, a two-file job would cost about 41% less. That is an upper bound. It requires the CLI to place a cache boundary before the role prompt, which was not tested.
+Two further approved calls sent a scout prompt and then a planner prompt from one new directory. The planner read 3,143 cached tokens and wrote 1,105, so 2,494 tokens beyond the usual 649 are shared between roles.
+
+If seven of eight calls reuse that part, a two-file job would cost about 34% less at the rates above. This is a projection. It has not been measured on a full job, and it changes cost only.
+
+## Proposed worker directory, awaiting a decision
+
+The path must be the same for every call. Isolation between workers must not get weaker.
+
+- `PrivateTmp=yes` is unsuitable. On this host a user service accepted it without error and still saw the shared `/tmp`, including a file from a concurrent service.
+- `BindPaths` did not start in a user service here.
+- A directory per worker slot keeps workers apart, but only calls in the same slot share a cached prefix.
+- **Recommended:** one empty, owner-only, read-only directory (mode 0500) under the user's runtime directory, shared by all workers. Check owner, mode and emptiness before and after each call, and refuse to continue on any difference. Workers run without tools and have no reason to write there. The mode guards against accidental writes. It does not stop a hostile process of the same user, and neither does the current random directory.
 
 ## Next steps
 
-1. Send two different role prompts from one directory and see whether the second reads the fixed part. This needs approval for live calls.
-2. If it does, design a stable, empty and private worker directory. Parallel workers must not see each other's files, and leftovers must not reach a later call. Change the kernel only after that review.
+1. Agree on the directory design, then implement it test-first in the kernel.
+2. Confirm that the CLI runs in a read-only directory and measure one full job. This needs approval for live calls.
 3. Consider concurrent critics through a design review, keeping every review mandatory and independent.
 
 ## Reproduction
