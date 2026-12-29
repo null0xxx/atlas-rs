@@ -1,34 +1,46 @@
-# Atlas RS • სამუშაო მეხსიერება
+# Atlas RS • Working Memory
 
-## მიმდინარე მდგომარეობა
+## Current State
 
-- [null0xxx/atlas-rs](https://github.com/null0xxx/atlas-rs) არის Rust-ის დამოუკიდებელი პროექტი. ძირითადი ტოტია `master`. Git-ის ავტორის სახელია `null3xxx`.
-- ბოლო ფუნქციური ვერსიაა **v0.17.0**. წინა გამოშვება იყო v0.16.0 (`f207989`). საწყისი ისტორია იწყება v0.13.0-ით (`e99f626`). რესურსების მართვა დაემატა v0.14.0-ში (`bd95e5a`) და გაფართოვდა v0.14.1-ში (`dfeca44`).
-- [ძველი Atlas](https://github.com/null0xxx/atlas-orchestrator/tree/d66321e6041818658060c9a20f03aeaf040b6032) გამოიყენება თავსებადობისა და რეალური ამოცანების შესამოწმებლად. არქიტექტურული წყაროებია [LENREK](https://github.com/null0xxx/lenrek), [WOW](https://github.com/GGNatroshvili/WOW) და [AIWorkHub](https://github.com/shrec/AIWorkHub).
+- [null0xxx/atlas-rs](https://github.com/null0xxx/atlas-rs) is an independent Rust project. The main branch is `master`. The Git author name is `null3xxx`.
+- The latest functional version is **v0.18.0**. The previous release was v0.17.0 (`0a7add7`). The initial history begins with v0.13.0 (`e99f626`). Resource management was added in v0.14.0 (`bd95e5a`) and extended in v0.14.1 (`dfeca44`).
+- The [old Atlas](https://github.com/null0xxx/atlas-orchestrator/tree/d66321e6041818658060c9a20f03aeaf040b6032) is used to check compatibility and real-world tasks. The architectural sources are [LENREK](https://github.com/null0xxx/lenrek), [WOW](https://github.com/GGNatroshvili/WOW) and [AIWorkHub](https://github.com/shrec/AIWorkHub).
 
-## მიღებული გადაწყვეტილებები
+## Decisions Made
 
-Rust-ის ბირთვი განსაზღვრავს უფლებებს, დამოკიდებულებებს, ხარჯის აღრიცხვას, მტკიცებულების შეფასებასა და აღდგენას. შვიდი როლია Context Scout, Planner, Elite Coder, Correctness Critic, Code Quality Critic, Security Critic და Integration Critic. ერთ ჰოსტსაც შეუძლია მათი შესრულება. Atlas სხვა პროვაიდერზე თვითნებურად არ გადადის.
+The Rust core determines permissions, dependencies, cost accounting, evidence evaluation and recovery. The seven roles are Context Scout, Planner, Elite Coder, Correctness Critic, Code Quality Critic, Security Critic and Integration Critic. A single host can also perform them. Atlas does not switch to another provider on its own.
 
-ხარისხსა და სამუშაოს უწყვეტობას უპირატესობა აქვს. რესურსების ეკონომიისთვის სავალდებულო შემოწმებები არ უნდა გამოტოვდეს. [რესურსების პოლიტიკა](docs/flex-ka.md) უშვებს მაქსიმუმ სამ ადგილობრივ CLI-ს, თითოეულზე 1–3 GiB-ით და საერთო 7 GiB ზღვრით. დადასტურებული პასუხები აღდგენისას ხელახლა გამოიყენება. გაურკვეველი ხარჯი ავტომატურად არ მეორდება.
+Quality and continuity of work take priority. Mandatory checks must not be skipped to save resources. The [resource policy](docs/flex.md) allows at most three local CLIs, with 1–3 GiB each and a combined limit of 7 GiB. Confirmed responses are reused during recovery. Uncertain spending is not automatically repeated.
 
-## რა დადასტურდა
+## What Was Verified
 
-- v0.15.0-ზე გავიდა 83 Rust ტესტი, ფორმატისა და Clippy-ის შემოწმებები.
-- [ოთხი დამოუკიდებელი ცოცხალი ცდა](docs/native-results.json) შესრულდა პროექტის Skill-ებით. Claude-მა გაიარა 37 ტესტი, Codex-მა 38, AGY-მ 52 და OpenCode-მა 85. თითოეული შედეგი ბირთვიდან მეორედ შემოწმდა.
-- [დაყენება](docs/native-ka.md) მოიცავს პროექტის Skill-ს, სამი ჰოსტის დამატებით plugin ფორმატებს და OpenCode-ის ადგილობრივ Skill-ს. Claude, Codex და OpenCode შემოწმებისთვის იყენებენ შეზღუდულ MCP-ს, AGY პირდაპირ CLI-ს. AGY-ის პირველ ცდაზე ბინარი არ ჩანდა. Codex exec-ის სესიას კონკრეტული MCP ხელსაწყოს ნებართვა დასჭირდა.
-- [მრავალაგენტიანი ცდები](docs/hosts-ka.md) იყენებს სტრუქტურირებულ ამოცანას და local-start/local-resume-ს. Ready შედეგი პროექტის ავტომატურ შეცვლას არ ნიშნავს. ტესტების ძირითადი პროფილია Linux და Python unittest.
+- On v0.15.0, 83 Rust tests and the formatting and Clippy checks passed.
+- [Four independent live trials](docs/native-results.json) were run with project Skills. Claude passed 37 tests, Codex 38, AGY 52 and OpenCode 85. Each result was verified a second time by the core.
+- The [installation](docs/native.md) includes the project Skill, additional plugin formats for three hosts and a local Skill for OpenCode. Claude, Codex and OpenCode use a restricted MCP for verification, while AGY uses the CLI directly. The binary was not visible on AGY's first attempt. The Codex exec session required permission for a specific MCP tool.
+- [Multi-agent trials](docs/hosts.md) use a structured task and local-start/local-resume. A Ready result does not mean the project is changed automatically. The main test profile is Linux and Python unittest.
 
-## v0.16 • დავალების კომპილატორი
+## v0.16 • Task Compiler
 
-[ინსტრუქცია](docs/intent-ka.md) და [რეალური შედეგები](docs/intent-results.json). ask ამუშავებს ცნობილ ქართულ და ინგლისურ ფრაზებს ან მომხმარებლის მაგალითებს. draft იღებს მთელ თავისუფალ მოთხოვნას და ცალკე შეთავაზებულ მაგალითებს. approve და continue ამოწმებენ ჰეშს, იყენებენ კერძო ასლს და არსებულ აღდგენის ჟურნალს. მოდელს დამტკიცების უფლება არ აქვს.
+[Instructions](docs/intent.md) and [real results](docs/intent-results.json). ask processes known Georgian and English phrases or user examples. draft accepts the entire free-form request and separately proposed examples. approve and continue check the hash and use a private copy and the existing recovery journal. The model has no authority to approve.
 
-88 Rust ტესტი. Claude-თან სამ ცოცხალ ცდაში კანდიდატებმა გაიარეს 101, 89 და 88 ტესტი. პროფილის საზღვარია scripts/ მოდულების მარტივი Python ფუნქციები. ახალი CLI-ის ოთხივე ჰოსტზე გეგმის შედგენა შემოწმდა ოფლაინ. ამ ეტაპზე ცოცხალი მრავალაგენტიანი შესრულება შემოწმდა Claude-ით.
+88 Rust tests. In three live trials with Claude, the candidates passed 101, 89 and 88 tests. The profile is limited to simple Python functions in scripts/ modules. Plan creation with the new CLI was checked offline on all four hosts. At this stage, live multi-agent execution was verified with Claude.
 
-## v0.17 • კოდის ინდექსი და ცვლილების გავლენა
+## v0.17 • Code Index and Change Impact
 
-[გამოყენება და გაზომვები](docs/semantic-ka.md) · [Graphify-ს ანალიზი](docs/graphify-ka.md). discover და impact რვა ენის ფაილებს ამუშავებს. affected ქმნის Python-ის უკუგრაფს იზოლირებულ ასლზე. ask და draft რეგიონის ასარჩევად Tree-sitter-ს იყენებს. პარსერის და გრამატიკების აგებას C/C++ ხელსაწყოები სჭირდება. ახალ ბინარს ჰოსტში არსებული ასლი ავტომატურად არ ჩაუნაცვლებია.
+[Usage and measurements](docs/semantic.md) · [Graphify analysis](docs/graphify.md). discover and impact process files in eight languages. affected builds a Python reverse graph on an isolated copy. ask and draft use Tree-sitter to select a region. Building the parser and grammars requires C/C++ tools. The new binary did not automatically replace the existing copy in the host.
 
-93 Rust ტესტი, fmt და Clippy წარმატებით დასრულდა. ხუთ პროექტზე შევადარეთ ინდექსები. ძველ Atlas-ზე ხელახლა გაეშვა 273 აქტიური ტესტი, მათგან 61 Bash პროფილით. ოთხი ჰოსტის ინტეგრაცია ოფლაინ შემოწმდა. სამ ამოცანაზე ხელახლა გამოვიყენეთ ჩაწერილი მოდელის პასუხები და კანდიდატებზე გავუშვით 101, 89 და 88 ტესტი. Claude-თან ცოცხალი კონსულტაცია ეხებოდა დიზაინსა და კონტრმაგალითებს.
+93 Rust tests, fmt and Clippy completed successfully. We compared indexes on five projects. On the old Atlas, 273 active tests were rerun, 61 of them with the Bash profile. The integration of four hosts was checked offline. On three tasks, we reused recorded model responses and ran 101, 89 and 88 tests on the candidates. The live consultation with Claude concerned design and counterexamples.
 
-ღია სამუშაოა პარსერის პროცესის იზოლაცია, კონფიგურაციაზე მიბმული ენობრივი სერვერის ადაპტერი, C++ მაკროების მხარდაჭერა და ფაილებს შორის კავშირების განახლება ინდექსის სრული ხელახალი აგების გარეშე.
+Open work includes parser process isolation, a language server adapter bound to configuration, support for C++ macros and updating cross-file links without fully rebuilding the index.
+
+## v0.18 • Persistent graph and role context
+
+Read [the handoff](HANDOFF.md), [operating guide](docs/persistent.md), [measurements](docs/persistent-results.json) and [decision record](docs/adr/0001-semantic-cache.md). GitHub Issues holds the [specification](https://github.com/null0xxx/atlas-rs/issues/1) and three implementation tickets. Recheck repository state before publishing anything.
+
+The review baseline was v0.17. Independent standards and specification reviews identified staging-file cleanup, stale or incomplete role packets, an untyped graph projection, and missing controlled-edit comparisons. Regression tests and the typed projection cover these findings. A forced termination during a cache write preserved the last complete generation. The next run reclaimed the partial file.
+
+The release check passed 101 Rust tests and 273 Atlas v5 tests. Native host integrations and three intent cases used offline replays. Claude reviewed the design and challenged the token baseline. No new live provider trial measured the effect of the policy on task quality.
+
+The repository uses the Matt Pocock workflow in [AGENTS.md](AGENTS.md). This milestone used setup-matt-pocock-skills, ask-matt, wayfinder for scope assessment, grill-with-docs, grilling, domain-modeling, codebase-design, to-spec, to-tickets, implement, tdd, diagnosing-bugs, code-review, writing-for-agents and handoff. The agreed scope fit one implementation cycle. No separate Wayfinder map was needed.
+
+All project documentation and issue text are in English. The parser still supports Georgian. In the intent results, translated requests are for readers. The original inputs remain available for replay.

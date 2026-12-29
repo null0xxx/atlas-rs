@@ -196,6 +196,33 @@ fn run() -> Result<(), String> {
         }
         [cmd, rest @ ..] if cmd == "native" => return native::run(rest),
         [cmd, rest @ ..] if cmd == "__atlas_launch" => return atlas_kernel::governor::launch(rest),
+        [cmd, root, cache, file, name, depth, bytes] if cmd == "focus" => {
+            println!(
+                "{}",
+                atlas_kernel::semantic::focus(
+                    root.as_ref(),
+                    cache.as_ref(),
+                    file,
+                    name,
+                    depth.parse().map_err(|_| "depth 1..4")?,
+                    bytes.parse().map_err(|_| "invalid context budget")?
+                )?
+            );
+            return Ok(());
+        }
+        [cmd, root, cache, file, name, depth] if cmd == "graph" => {
+            println!(
+                "{}",
+                atlas_kernel::semantic::persistent(
+                    root.as_ref(),
+                    cache.as_ref(),
+                    file,
+                    name,
+                    depth.parse().map_err(|_| "depth 1..4")?
+                )?
+            );
+            return Ok(());
+        }
         [cmd, root, file, name, depth] if cmd == "affected" => {
             println!(
                 "{}",

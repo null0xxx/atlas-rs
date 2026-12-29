@@ -240,9 +240,7 @@ fn main() {
         return;
     }
     let [_, mode, project, dir] = args.as_slice() else {
-        panic!(
-            "agent_trial MODE ATLAS_V5 RESPONSE_DIR (see docs/skills-ka.md and docs/context-ka.md)"
-        )
+        panic!("agent_trial MODE ATLAS_V5 RESPONSE_DIR (see docs/skills.md and docs/context.md)")
     };
     let root = Path::new(project);
     let durable = matches!(mode.as_str(), "--live-save" | "--live-resume");

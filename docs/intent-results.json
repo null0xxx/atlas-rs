@@ -4,7 +4,7 @@
   "runs": {
     "multi": {
       "kernel": "b9c24c9af59eec509e2d227427614e4ac8e34763fefd279ad79880fd445d95ec",
-      "request": "უარყავი Jest-ის დუბლირებული შეჯამებები და გაასწორე runcheck.green-ის ცრუ წარმატება",
+      "request": "Reject duplicate Jest summaries and fix false positives in runcheck.green",
       "examples": null,
       "workflow": "atlas-weave",
       "paths": [
@@ -61,7 +61,8 @@
           "integration-critic",
           []
         ]
-      ]
+      ],
+      "original_request": "\u10e3\u10d0\u10e0\u10e7\u10d0\u10d5\u10d8 Jest-\u10d8\u10e1 \u10d3\u10e3\u10d1\u10da\u10d8\u10e0\u10d4\u10d1\u10e3\u10da\u10d8 \u10e8\u10d4\u10ef\u10d0\u10db\u10d4\u10d1\u10d4\u10d1\u10d8 \u10d3\u10d0 \u10d2\u10d0\u10d0\u10e1\u10ec\u10dd\u10e0\u10d4 runcheck.green-\u10d8\u10e1 \u10ea\u10e0\u10e3 \u10ec\u10d0\u10e0\u10db\u10d0\u10e2\u10d4\u10d1\u10d0"
     },
     "tail": {
       "kernel": "b9c24c9af59eec509e2d227427614e4ac8e34763fefd279ad79880fd445d95ec",
@@ -115,7 +116,7 @@
     },
     "natural": {
       "kernel": "bf30fe7d0a047d38e3b907a6816d0b3c8d3f205b73f1a146454e7a25deea0985",
-      "request": "როცა runcheck.green-ში ok და new_tests_collected ორივე true არის, test_count-ის მნიშვნელობა true არ უნდა ჩაითვალოს ერთ ტესტად. წარმატებისთვის აუცილებელია დადებითი მთელი რიცხვი. შეინარჩუნე სწორი ჩანაწერების მხარდაჭერა.",
+      "request": "When runcheck.green receives true for both ok and new_tests_collected, a test_count of true must not count as one test. Require a positive integer for success. Preserve support for valid records.",
       "examples": [
         "runcheck.green({\"ok\": true, \"new_tests_collected\": true, \"test_count\": true}) -> false",
         "runcheck.green({\"ok\": true, \"new_tests_collected\": true, \"test_count\": 1}) -> true",
@@ -166,7 +167,8 @@
           "security-critic",
           []
         ]
-      ]
+      ],
+      "original_request": "\u10e0\u10dd\u10ea\u10d0 runcheck.green-\u10e8\u10d8 ok \u10d3\u10d0 new_tests_collected \u10dd\u10e0\u10d8\u10d5\u10d4 true \u10d0\u10e0\u10d8\u10e1, test_count-\u10d8\u10e1 \u10db\u10dc\u10d8\u10e8\u10d5\u10dc\u10d4\u10da\u10dd\u10d1\u10d0 true \u10d0\u10e0 \u10e3\u10dc\u10d3\u10d0 \u10e9\u10d0\u10d8\u10d7\u10d5\u10d0\u10da\u10dd\u10e1 \u10d4\u10e0\u10d7 \u10e2\u10d4\u10e1\u10e2\u10d0\u10d3. \u10ec\u10d0\u10e0\u10db\u10d0\u10e2\u10d4\u10d1\u10d8\u10e1\u10d7\u10d5\u10d8\u10e1 \u10d0\u10e3\u10ea\u10d8\u10da\u10d4\u10d1\u10d4\u10da\u10d8\u10d0 \u10d3\u10d0\u10d3\u10d4\u10d1\u10d8\u10d7\u10d8 \u10db\u10d7\u10d4\u10da\u10d8 \u10e0\u10d8\u10ea\u10ee\u10d5\u10d8. \u10e8\u10d4\u10d8\u10dc\u10d0\u10e0\u10e9\u10e3\u10dc\u10d4 \u10e1\u10ec\u10dd\u10e0\u10d8 \u10e9\u10d0\u10dc\u10d0\u10ec\u10d4\u10e0\u10d4\u10d1\u10d8\u10e1 \u10db\u10ee\u10d0\u10e0\u10d3\u10d0\u10ed\u10d4\u10e0\u10d0."
     }
   },
   "separate_draft_usage": {

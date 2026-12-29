@@ -1,0 +1,161 @@
+[
+  {
+    "project": "atlas-orchestrator",
+    "revision": "d66321e6041818658060c9a20f03aeaf040b6032",
+    "file": "scripts/runcheck.py",
+    "symbol": "green",
+    "cold": {
+      "parsed": 255,
+      "reused": 0,
+      "uncached": 0
+    },
+    "warm": {
+      "parsed": 0,
+      "reused": 255,
+      "uncached": 0
+    },
+    "changed": {
+      "parsed": 1,
+      "reused": 254,
+      "uncached": 0
+    },
+    "update_ms": 36,
+    "edited_and_restored_equal": true,
+    "provider_usage": "unmeasured",
+    "graph_equal": true,
+    "nodes": 60,
+    "edges": 65,
+    "uncached_ms": 472,
+    "cold_ms": 489,
+    "warm_ms": 40,
+    "focus_ms": 36,
+    "tokenizer": "o200k_base",
+    "full_once": 7136,
+    "hypothetical_full_seven": 49952,
+    "selected_seven": 2856,
+    "role_tokens": {
+      "code-quality-critic": 417,
+      "context-scout": 429,
+      "correctness-critic": 399,
+      "elite-coder": 404,
+      "integration-critic": 399,
+      "planner": 402,
+      "security-critic": 406
+    },
+    "selected_callers": {
+      "code-quality-critic": 7,
+      "context-scout": 7,
+      "correctness-critic": 6,
+      "elite-coder": 7,
+      "integration-critic": 6,
+      "planner": 7,
+      "security-critic": 7
+    }
+  },
+  {
+    "project": "graphify",
+    "revision": "e235b99993c606bdf8af904784fb4562b80e2d79",
+    "file": "graphify/affected.py",
+    "symbol": "affected_nodes",
+    "cold": {
+      "parsed": 939,
+      "reused": 0,
+      "uncached": 0
+    },
+    "warm": {
+      "parsed": 0,
+      "reused": 939,
+      "uncached": 0
+    },
+    "changed": {
+      "parsed": 1,
+      "reused": 938,
+      "uncached": 0
+    },
+    "update_ms": 100,
+    "edited_and_restored_equal": true,
+    "provider_usage": "unmeasured",
+    "graph_equal": true,
+    "nodes": 67,
+    "edges": 73,
+    "uncached_ms": 1394,
+    "cold_ms": 1394,
+    "warm_ms": 97,
+    "focus_ms": 96,
+    "tokenizer": "o200k_base",
+    "full_once": 8118,
+    "hypothetical_full_seven": 56826,
+    "selected_seven": 2960,
+    "role_tokens": {
+      "code-quality-critic": 431,
+      "context-scout": 403,
+      "correctness-critic": 410,
+      "elite-coder": 434,
+      "integration-critic": 410,
+      "planner": 438,
+      "security-critic": 434
+    },
+    "selected_callers": {
+      "code-quality-critic": 6,
+      "context-scout": 6,
+      "correctness-critic": 6,
+      "elite-coder": 7,
+      "integration-critic": 6,
+      "planner": 7,
+      "security-critic": 7
+    }
+  },
+  {
+    "project": "WOW",
+    "revision": "7012fbf1a67f27679cbb8725ed3456fe51b13ffc",
+    "file": "src/wow/twin/code_verifier.py",
+    "symbol": "_require_int",
+    "cold": {
+      "parsed": 199,
+      "reused": 0,
+      "uncached": 0
+    },
+    "warm": {
+      "parsed": 0,
+      "reused": 199,
+      "uncached": 0
+    },
+    "changed": {
+      "parsed": 1,
+      "reused": 198,
+      "uncached": 0
+    },
+    "update_ms": 100,
+    "edited_and_restored_equal": true,
+    "provider_usage": "unmeasured",
+    "graph_equal": true,
+    "nodes": 8,
+    "edges": 16,
+    "uncached_ms": 1299,
+    "cold_ms": 1270,
+    "warm_ms": 60,
+    "focus_ms": 58,
+    "tokenizer": "o200k_base",
+    "full_once": 1266,
+    "hypothetical_full_seven": 8862,
+    "selected_seven": 3290,
+    "role_tokens": {
+      "code-quality-critic": 470,
+      "context-scout": 470,
+      "correctness-critic": 470,
+      "elite-coder": 470,
+      "integration-critic": 470,
+      "planner": 470,
+      "security-critic": 470
+    },
+    "selected_callers": {
+      "code-quality-critic": 7,
+      "context-scout": 7,
+      "correctness-critic": 7,
+      "elite-coder": 7,
+      "integration-critic": 7,
+      "planner": 7,
+      "security-critic": 7
+    }
+  }
+]

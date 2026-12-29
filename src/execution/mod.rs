@@ -1,4 +1,4 @@
-//! Linux, verifier-only profile. See docs/execution-ka.md for trust boundaries.
+//! Linux, verifier-only profile. See docs/execution.md for trust boundaries.
 pub(crate) mod snapshot;
 mod worker;
 use crate::{Action, Actor, Check, Cost, Event, Finding, Id, Kernel};

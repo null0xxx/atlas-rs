@@ -22,6 +22,8 @@ pub struct Span {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Policy {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub semantic: Option<crate::semantic::Focus>,
     pub spans: Vec<Span>,
     pub queries: BTreeMap<Role, String>,
     pub cache_bytes: usize,
@@ -72,7 +74,7 @@ impl<'a> Memory<'a> {
     /// Offline packet inspection. No transport or evidence authority.
     pub fn preview(project: &Path, policy: &'a Policy) -> Result<Self, String> {
         let copy = crate::execution::snapshot::take(project).map_err(|e| e.to_string())?;
-        Self::open(copy.dir.path(), copy.tree, policy)
+        Self::for_tree(copy.dir.path(), copy.tree, copy.tree, policy)
     }
     pub fn inspect(&mut self, role: Role, prefix: &str, data: Value) -> Result<Packet, String> {
         self.pack(self.scope, role, prefix, data, 32768)
@@ -82,7 +84,20 @@ impl<'a> Memory<'a> {
     }
 
     /// Called on the host's private snapshot, before adding hidden tests.
+    #[cfg(test)]
     pub(crate) fn open(root: &Path, scope: Id, p: &'a Policy) -> Result<Self, String> {
+        Self::for_tree(root, scope, scope, p)
+    }
+    pub(crate) fn for_tree(
+        root: &Path,
+        scope: Id,
+        tree: Id,
+        p: &'a Policy,
+    ) -> Result<Self, String> {
+        check(
+            p.semantic.as_ref().is_none_or(|s| s.valid(tree)),
+            "invalid or stale semantic context",
+        )?;
         check(
             scope.0 != [0; 32]
                 && p.spans.len() <= 128
@@ -193,14 +208,30 @@ impl<'a> Memory<'a> {
     ) -> Result<Packet, String> {
         check(scope == self.scope, "wrong context scope")?;
         check(
-            data.is_object() && data.get("public_source").is_none(),
+            data.is_object()
+                && data.get("public_source").is_none()
+                && data.get("semantic_context").is_none(),
             "invalid envelope",
         )?;
         let mut prompt = format!("{prefix}{data}");
         let base = prompt.len();
         check(base <= limit, "dispatch budget exhausted")?;
+        let cap = limit.min(
+            base + self
+                .policy
+                .extra_per_call
+                .min(self.policy.extra_total - self.stats.extra_bytes),
+        );
+        if let Some(focus) = &self.policy.semantic {
+            let overhead =
+                r#""semantic_context":"#.len() + usize::from(!data.as_object().unwrap().is_empty());
+            data["semantic_context"] = focus.packet(role, cap.saturating_sub(base + overhead))?;
+            prompt = format!("{prefix}{data}");
+            check(prompt.len() <= cap, "semantic context budget exhausted")?;
+        }
         let mut decisions = vec![];
         let Some(query) = self.policy.queries.get(&role) else {
+            self.stats.extra_bytes += prompt.len() - base;
             return Ok(Packet { prompt, decisions });
         };
         let terms = words(query);
@@ -213,12 +244,6 @@ impl<'a> Memory<'a> {
             ranked.push((std::cmp::Reverse(score), &s.file, s.start, s.end, i));
         }
         ranked.sort();
-        let cap = limit.min(
-            base + self
-                .policy
-                .extra_per_call
-                .min(self.policy.extra_total - self.stats.extra_bytes),
-        );
         let mut included = BTreeSet::new();
         data["public_source"] = json!([]);
         for (std::cmp::Reverse(score), _, _, _, i) in ranked {

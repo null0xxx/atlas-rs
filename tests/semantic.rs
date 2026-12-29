@@ -151,3 +151,24 @@ fn graph_keeps_sites_stops_at_shadowing_and_bounds_cycles() {
     assert_ne!(changed["tree"], long["tree"]);
     assert_eq!(changed["nodes"].as_object().unwrap().len(), 2);
 }
+
+#[test]
+fn closure_uses_enclosing_binding_not_global_export() {
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("a.py");
+    for (body, count) in [
+        ("def outer(save):\n    def nested(): save()", 0),
+        (
+            "def outer():\n    def nested(): save()\n    save = other",
+            0,
+        ),
+        ("def outer():\n    def nested(): save()", 1),
+    ] {
+        fs::write(&file, format!("def save(): pass\n{body}\n")).unwrap();
+        let g: Value = serde_json::from_str(
+            &atlas_kernel::semantic::affected(tmp.path(), "a.py", "save", 2).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(g["edges"].as_array().unwrap().len(), count);
+    }
+}

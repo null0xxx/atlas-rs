@@ -150,9 +150,16 @@ A text match or a model-suggested example creates a proposal only. Retain the or
 
 Freeze the request, session location, run identity, project snapshot, kernel, CLI, policy and generated task together. Rebuild this proposal from the private request on approval and continuation. Compare its digest and run against the validated private copy. An approval hash is a local consistency check, not authentication of a human. A session gets one initial checkpoint. An operator must use the existing checkpoint for continuation. The normal baseline, red regression, candidate, independent critic and recovery rules still apply. Ready is a proposal. No source write is authorized.
 
-## v0.17 • კოდის სტრუქტურა და მტკიცებულება
+## Code structure and evidence 0.17
 
-- ფაილის გზას, ანაბეჭდსა და ბაიტების დიაპაზონს აქვს მნიშვნელობა კონკრეტულ ვერსიაში. ორ snapshot-ში მიღებული კავშირები ერთ გრაფში არ ერთიანდება.
-- სახელი, იმპორტი, გამოძახების კანდიდატი და ენობრივი სერვერის პასუხი მხოლოდ კონტექსტია. არცერთი მათგანი არ იძლევა ცვლილების უფლებას, არ აუქმებს კრიტიკოსს და არ ცვლის ტესტის შედეგს.
-- უცნობი, გამოტოვებული ან სიღრმით შეზღუდული კავშირი არ ამტკიცებს დამოკიდებულების არარსებობას. გაურკვეველი საწყისი სიმბოლო აჩერებს მიზნობრივ ძიებას. კოდის დამოკიდებულება ავტომატურად არ იქცევა აგენტების DAG-ის წიბოდ.
-- აღმოჩენისას პროექტის კოდი, plugin, build script და LSP არ ეშვება. გრაფის მონაცემები და ფაილის სახელები არასანდო შესატანი მონაცემებია.
+- Interpret paths, hashes and byte ranges in their original snapshot. Keep edges from different snapshots separate.
+- Names, imports, candidate calls and language server responses provide context. They cannot authorize edits, waive review or establish a test result.
+- Unknown, excluded and depth-limited relationships leave dependencies unresolved. An ambiguous seed stops the query. Code dependencies do not automatically become scheduling dependencies.
+- Discovery treats graph data and file names as untrusted input. It executes no project code, plugins, build scripts or language servers.
+
+## Persistent graph and role context 0.18
+
+- Enumerate the current snapshot before reusing facts. Bind every call against this snapshot's exports. Cache hits never confer evidence authority.
+- Publish a complete cache generation atomically. An invalid record requires fresh extraction. Reject unsafe cache paths.
+- Bind a context policy to one snapshot and one target. All seven roles must agree on the target and coverage limits. Optional callers yield to the available budget. If required fields cannot fit, stop before dispatch.
+- Account for the serialized packet in both the call and job budgets. A reduction in context bytes alone cannot establish a reduction in billed tokens or an improvement in task quality.

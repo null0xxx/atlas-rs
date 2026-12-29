@@ -1,7 +1,10 @@
 //! Bounded source observations. No repository tools or configuration are loaded.
+mod cache;
+mod focus;
 mod graph;
+pub use focus::{Focus, focus};
 mod syntax;
-pub use graph::affected;
+pub use graph::{affected, persistent};
 use rustix::fs::{CWD, Dir, Mode, OFlags, ResolveFlags, openat2};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -137,6 +140,8 @@ struct Report {
     rows: usize,
     #[serde(skip)]
     graph: Option<graph::Graph>,
+    #[serde(skip)]
+    cache: Option<cache::Cache>,
 }
 impl Report {
     fn issue(&mut self, path: String, reason: &'static str) {
@@ -248,13 +253,6 @@ impl Report {
                     continue;
                 }
             };
-            let tree = match parse(lang, &text) {
-                Ok(t) => t,
-                Err(e) => {
-                    self.issue(path, e);
-                    continue;
-                }
-            };
             let test_candidate = path
                 .split('/')
                 .any(|p| matches!(p, "tests" | "test" | "__tests__" | "spec"))
@@ -271,8 +269,29 @@ impl Report {
                 symbols: vec![],
                 calls: vec![],
             };
+            if let Some(cache) = self.cache.as_mut() {
+                if let Some(local) = cache.lookup(&unit) {
+                    cache.record(&unit, &local)?;
+                    self.graph.as_mut().unwrap().merge(local)?;
+                    *self.languages.entry(lang).or_default() += 1;
+                    continue;
+                }
+                cache.stats.parsed += 1;
+            }
+            let tree = match parse(lang, &text) {
+                Ok(t) => t,
+                Err(e) => {
+                    self.issue(unit.path, e);
+                    continue;
+                }
+            };
             if let Some(g) = self.graph.as_mut() {
-                g.collect(&tree, &text, &unit)?;
+                let mut local = graph::Graph::default();
+                local.collect(&tree, &text, &unit)?;
+                if let Some(cache) = self.cache.as_mut() {
+                    cache.record(&unit, &local)?
+                }
+                g.merge(local)?;
                 *self.languages.entry(lang).or_default() += 1;
                 continue;
             }

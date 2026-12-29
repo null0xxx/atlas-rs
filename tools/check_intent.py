@@ -25,9 +25,10 @@ for case, live in report['runs'].items():
             cmd.append(folder/'examples')
         if case != 'multi':
             cmd.append('test_runsignal*.py')
-        result = json.loads(subprocess.check_output(cmd, input=live['request'].encode(), timeout=30))
+        request = live.get('original_request', live['request'])
+        result = json.loads(subprocess.check_output(cmd, input=request.encode(), timeout=30))
         p = result['preview']
-        assert p['task']['job']['goal'] == live['request']
+        assert p['task']['job']['goal'] == request
         assert p['task']['facts']['approved_paths'] == live['paths']
         assert p['skills']['workflow'] == live['workflow']
         assert p['policy']['max_calls'] == live['calls']

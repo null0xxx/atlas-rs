@@ -1,66 +1,92 @@
-# Atlas RS · გადაწყვეტილების ბირთვი
+# Atlas RS
 
-v0.17.0 • Semantic Code Intelligence & Universal Project Discovery • Rust 2024 • Linux
+**Rust 2024 · Linux x86-64 · v0.18.0**
 
-[კოდის ინდექსი და ცვლილების გავლენა](docs/semantic-ka.md) · [Graphify-ს არქიტექტურის შეფასება](docs/graphify-ka.md)
+Atlas RS coordinates seven software engineering roles on a single host or across configured hosts. It records decisions, checks evidence and tracks resource limits. The kernel makes deterministic decisions from recorded inputs. Model responses can vary. A candidate marked `Ready` still requires human review.
 
-[მოთხოვნიდან მრავალაგენტიან შესრულებამდე](docs/intent-ka.md) · [სამი ცოცხალი დავალება](docs/intent-results.json)
+## Start here
 
-[ჰოსტში დაყენება და გამოყენება](docs/native-ka.md) · [ოთხი ცოცხალი ცდა](docs/native-results.json)
+- [Engineering handoff](HANDOFF.md) covers the transfer contents, acceptance checks and open work.
+- [Persistent graph and role context](docs/persistent.md) explains the new commands, cache boundaries and measured costs.
+- [Decision rules](LAW.md) define what can authorize a transition.
+- [Host integration](docs/native.md) covers Claude, Codex, AGY and OpenCode. One configured provider is sufficient.
 
-[ცვალებადი RAM-ის ლიმიტები და სამუშაოს გაგრძელება](docs/flex-ka.md)
+## Build and inspect
 
-[საერთო RAM და პარალელიზმი](docs/governor-ka.md) · [ცდების შედეგები](docs/governor-results.json) · [შემოწმების სკრიპტი](tools/check_governor.py)
+Use a current stable Rust toolchain with Cargo and C/C++ build tools. These local commands require no model account.
 
-[ოთხი CLI-ის გამოყენება და შეზღუდვები](docs/hosts-ka.md) · [რეალური გაშვებების შედეგები](docs/hosts-results.json)
+```sh
+cargo build --release --locked
+KERNEL="${CARGO_TARGET_DIR:-target}/release/atlas-kernel"
+"$KERNEL" replay "$(cat fixtures/head.txt)" < fixtures/history.jsonl
+"$KERNEL" discover .
+```
 
-[სისტემური აუდიტი და თავსებადობის საზღვრები](docs/audit-ka.md) · [შედეგები](docs/audit-results.json) · [შემოწმების სკრიპტი](tools/audit.sh)
+Source discovery supports eight language families. Persistent call graphs currently cover Python. The verified execution profile targets Python unittest projects on Linux. See the [execution requirements](docs/execution.md) before running project tests.
 
-[გადაგეგმვა, DAG და ბიუჯეტი](docs/replanning-ka.md) · [ცდების შედეგები](docs/replanning-results.json)
+## Engineering guides
 
-[შეცდომების გამოსწორება და ლიმიტები](docs/remediation-ka.md) · [ცდების შედეგები](docs/remediation-results.json)
+The reports below describe the versions in which each capability was introduced. Historical live trials and offline replays are identified separately.
 
-[აღდგენის წესები, CLI და რეალური ცდები](docs/recovery-ka.md) · [ტესტის შედეგები](docs/recovery-results.json)
+[Code index and change impact](docs/semantic.md) · [Assessment of the Graphify architecture](docs/graphify.md)
 
-ბირთვი პასუხობს ერთ კითხვას — კონკრეტული ცვლილების შესახებ ამ დრომდე მიღებული მტკიცებულებებით რომელი გადაწყვეტილებაა დასაშვები?
+[From request to multi-agent execution](docs/intent.md) · [Three live tasks](docs/intent-results.json)
 
-[კანონები](LAW.md) · [კრიტიკა და კითხვები](docs/review-ka.md) · [თავსებადობის გეგმა](docs/parity-ka.md) · [ტესტები](tests/laws.rs)
+[Installation and use in a host](docs/native.md) · [Four live trials](docs/native-results.json)
+
+[Variable RAM limits and resuming work](docs/flex.md)
+
+[Shared RAM and parallelism](docs/governor.md) · [Trial results](docs/governor-results.json) · [Check script](tools/check_governor.py)
+
+[Using the four CLIs and their limitations](docs/hosts.md) · [Results of real runs](docs/hosts-results.json)
+
+[System audit and compatibility boundaries](docs/audit.md) · [Results](docs/audit-results.json) · [Check script](tools/audit.sh)
+
+[Replanning, DAG, and budget](docs/replanning.md) · [Trial results](docs/replanning-results.json)
+
+[Error remediation and limits](docs/remediation.md) · [Trial results](docs/remediation-results.json)
+
+[Recovery rules, CLI, and real trials](docs/recovery.md) · [Test results](docs/recovery-results.json)
+
+The kernel answers one question. Given the evidence obtained so far about a specific change, which decision is permissible?
+
+[Laws](LAW.md) · [Critique and questions](docs/review.md) · [Compatibility plan](docs/parity.md) · [Tests](tests/laws.rs)
 
 ## Atlas Weave
 
-[პარალელიზმი, მეხსიერება, გაერთიანება და შეზღუდვები](docs/weave-ka.md) · [Claude-ის ცოცხალი ცდა](docs/weave-live.json) · [შედეგები](docs/weave-results.json)
+[Parallelism, memory, merging, and limitations](docs/weave.md) · [Live Claude trial](docs/weave-live.json) · [Results](docs/weave-results.json)
 
-`atlas-kernel weave-host PROJECT POLICY TASK` დამოუკიდებელი კოდერების მოთხოვნებს ჯგუფებად აწვდის თავსებად მშობელ პროგრამას. `host` ინარჩუნებს ძველ თანმიმდევრულ პროტოკოლს. `agent_trial --weave` იმეორებს ჩაწერილ პასუხებს. `--live-weave` იყენებს რეალურ Claude CLI-ს. წინა ვერსიების ანგარიშები აღწერს იმ ვერსიების მდგომარეობას.
+`atlas-kernel weave-host PROJECT POLICY TASK` delivers requests for independent coders in batches to a compatible parent program. `host` keeps the old sequential protocol. `agent_trial --weave` replays recorded responses. `--live-weave` uses the real Claude CLI. Reports for earlier versions describe the state of those versions.
 
 ## Model Router & Budget Engine
 
-[ერთი ჰოსტი, გაზიარება, Weave და ლიმიტები](docs/router-ka.md) · [ცოცხალი ბარათი](docs/router-live.json) · [შემოწმებები](docs/router-results.json)
+[Single host, sharing, Weave, and limits](docs/router.md) · [Live card](docs/router-live.json) · [Checks](docs/router-results.json)
 
-`atlas-kernel route POLICY SLOTS` ადგილობრივად ითვლის განაწილებას. `atlas-kernel host PROJECT POLICY TASK` უკავშირდება მშობელ პროგრამას სტანდარტული ნაკადებით. მხოლოდ მითითებული ჰოსტებია დაშვებული. ეს ინტერფეისი პლაგინს არ აყენებს. Claude-ის რეალური გამოძახების მაგალითია `--live-router`, ჩაწერილი პასუხებით გამეორებაა `--router`.
+`atlas-kernel route POLICY SLOTS` computes the allocation locally. `atlas-kernel host PROJECT POLICY TASK` communicates with a parent program over standard streams. Only the specified hosts are allowed. This interface does not install a plugin. `--live-router` is an example of a real Claude invocation, and `--router` is a replay with recorded responses.
 
 ## Skill Selection Engine
 
-[ათივე სქილის შეფასება](docs/skills-ka.md) · [ინვენტარი და შედარება](docs/skills-results.json) · [მეორე ცოცხალი ცდა](docs/skills-fixed.json)
+[Assessment of all ten skills](docs/skills.md) · [Inventory and comparison](docs/skills-results.json) · [Second live trial](docs/skills-fixed.json)
 
-ახალი პროფილია `agents::run_with_skills`. მმართველი გადასცემს ტიპიზებულ ფაქტებს, სქილებს Rust ირჩევს. წინა პროფილები შენარჩუნებულია ძველი ჩანაწერებისთვის. `--skills`, `--skills-challenge` და `--skills-fixed` მოდელს არ იძახებს. ახალი ფასიანი ცდის რეჟიმია `--live-skills`.
+The new profile is `agents::run_with_skills`. The controller passes typed facts, and Rust selects the skills. Earlier profiles are retained for old records. `--skills`, `--skills-challenge`, and `--skills-fixed` do not call a model. The new paid trial mode is `--live-skills`.
 
 ## Context & Memory Engine
 
-[შერჩევა, მეხსიერება და კრიტიკული შეფასება](docs/context-ka.md) · [შედარება](docs/context-results.json) · [Claude-ის ცოცხალი ცდა](docs/context-live.json)
+[Selection, memory, and critical assessment](docs/context.md) · [Comparison](docs/context-results.json) · [Live Claude trial](docs/context-live.json)
 
-`agents::run` იყენებს კომპაქტურ ფორმატს. `agents::run_with_context` იღებს მმართველის მიერ დაშვებულ დამატებით წყაროებს. `--simulate` წინა ვერსიის ჩანაწერს იმეორებს, `--simulate-compact` ახალს. `--challenge` ამოწმებს ახალ კანდიდატს დამატებითი სავალდებულო ტესტით. ახალი ცოცხალი გაშვებაც ამ ტესტს მოიცავს.
+`agents::run` uses the compact format. `agents::run_with_context` accepts additional sources admitted by the controller. `--simulate` replays the record from the previous version, and `--simulate-compact` replays the new one. `--challenge` checks the new candidate with an additional mandatory test. The new live run also includes this test.
 
 ## Agent Runtime
 
-[შვიდი როლი, უფლებები, Claude-ის კრიტიკა და რეალური ცდა](docs/agents-ka.md) · [ცოცხალი გაშვება](docs/agent-live.json) · [უარყოფითი სცენარები](docs/agent-scenarios.json)
+[Seven roles, permissions, Claude's critique, and a real trial](docs/agents.md) · [Live run](docs/agent-live.json) · [Negative scenarios](docs/agent-scenarios.json)
 
-Linux-ზე `agents::run` ქმნის კანდიდატს დროებით ასლში. `agent_trial` ამოწმებს Atlas-ის ორ Python ფუნქციას. `--simulate` იყენებს ჩაწერილ პასუხებს და ტესტებს რეალურად უშვებს. ცოცხალი რეჟიმი ცალკე ირთვება. `Ready` მხოლოდ ადამიანის განხილვისთვის მზადყოფნას ნიშნავს.
+On Linux, `agents::run` creates a candidate in a temporary copy. `agent_trial` checks two Python functions from Atlas. `--simulate` uses recorded responses and actually runs the tests. Live mode is enabled separately. `Ready` means only that the candidate is ready for human review.
 
 ## Execution Engine
 
-[კანონები, არქიტექტურის კრიტიკა, AIWorkHub-ის შეფასება და შედეგები](docs/execution-ka.md) · [რეალური ცდები JSON-ში](docs/execution-results.json)
+[Laws, architecture critique, AIWorkHub assessment, and results](docs/execution.md) · [Real trials in JSON](docs/execution-results.json)
 
-Linux-ზე ფიქსირებული Python unittest პროფილის გასაშვებად საჭიროა cgroup v2, systemd-ის მომხმარებლის სესია, busctl, მეხსიერების PSI, bubblewrap, ხელმისაწვდომი user namespaces, /usr/bin/python3 და Git. ჯერ გაეცანი იზოლაციის საზღვრებს. გამოიყენე მხოლოდ დასაშვები, საიდუმლოებებისგან გაწმენდილი პროექტი.
+Running the fixed Python unittest profile on Linux requires cgroup v2, a systemd user session, busctl, memory PSI, bubblewrap, available user namespaces, /usr/bin/python3, and Git. First read about the isolation boundaries. Use only a permitted project that has been cleared of secrets.
 
 ```sh
 cargo build --release --locked
@@ -68,23 +94,23 @@ cargo run --release --locked -- verify "$PROJECT" 'test*.py' 256 20
 cargo run --release --locked --example lease_probe
 ```
 
-არგუმენტებია პროექტის დირექტორია, tests/ საქაღალდეში მოსაძებნი ფაილების შაბლონი, მეხსიერება MiB-ში და დრო წამებში. გასაშვები ბრძანება ფიქსირებულია. კოდი 0 ნიშნავს მხოლოდ ამ ტესტის დადებით სიგნალს, 1 ნიშნავს, რომ დადებითი სიგნალი ვერ მივიღეთ, 2 კი გაშვების ან მართვის შეცდომას. `verify` არ ცვლის პროექტს და არ ადასტურებს მთლიან ცვლილებას.
+The arguments are the project directory, the pattern for files to discover in the tests/ folder, memory in MiB, and time in seconds. The command being run is fixed. Exit code 0 means only a positive signal from this test, 1 means that no positive signal was obtained, and 2 means a launch or control error. `verify` does not modify the project and does not validate the change as a whole.
 
 ## Evidence Engine
 
-[მტკიცებულებების კანონები, კრიტიკა და რეალური ცდები](docs/evidence-ka.md) · [12 გაშვების შედეგი](docs/atlas-recordings.json) · [მოქმედი Atlas-ის შედეგები](docs/atlas-live.txt)
+[Evidence laws, critique, and real trials](docs/evidence.md) · [Results of 12 runs](docs/atlas-recordings.json) · [Results for the Atlas in service](docs/atlas-live.txt)
 
-v0.2.0 ამატებს ორი განსხვავებული წყაროს შემოწმებას. `audit` ძველ დირექტორიას მხოლოდ კითხულობს. `TestRequest` სანდო მასპინძელთან ერთად ამოწმებს მიმდინარე Python unittest-ის შედეგს. გამოცდილია Linux-ზე. ფაილების უსაფრთხოდ გასახსნელად საჭიროა Unix-ის rustix.
+v0.2.0 adds checking of two different sources. `audit` only reads an old directory. `TestRequest`, together with a trusted host, checks the result of a current Python unittest. It has been tested on Linux. Opening files safely requires the Unix rustix.
 
 ```sh
 cargo run --locked --quiet -- audit "$RUN_DIR"
 ```
 
-ისტორიული აუდიტის შედეგი მხოლოდ საინფორმაციოა. დეტალური გამეორების ინსტრუქცია მოცემულია ანგარიშში.
+The result of a historical audit is informational only. Detailed reproduction instructions are given in the report.
 
-## გაშვება
+## Running
 
-საჭიროა Rust და Cargo. გამოცდილია Rust 1.100.1-ზე. Python გამოიყენება მხოლოდ ძველი ვერსიის სატესტო მონაცემების თავიდან მისაღებად.
+Rust and Cargo are required. Tested on Rust 1.100.1. Python is used only to regenerate test data from the old version.
 
 ```sh
 cargo test --locked
@@ -92,42 +118,42 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo run --locked --quiet -- replay "$(cat fixtures/head.txt)" < fixtures/history.jsonl
 ```
 
-სადემონსტრაციო ისტორიაში 25 მოვლენაა. სინთეზურ მაგალითში ყველა საჭირო შემოწმება შესრულდა, ადამიანური თანხმობა ჩაიწერა და დარჩა 8 800 პირობითი ტოკენი. პასუხი იქნება
+The demonstration history contains 25 events. In the synthetic example, all required checks were performed, human approval was recorded, and 8,800 notional tokens remained. The response will be
 
 ```json
 {"applied":false,"events":25,"phase":"Approved","tokens_left":8800}
 ```
 
-`Approved` აღწერს ისტორიაში დაფიქსირებულ გადაწყვეტილებას. პროგრამას პროექტის ფაილების შეცვლის უფლება ამით არ ეძლევა. სატესტო ჟურნალში ყველა პირი სიმულირებულია. რეალურ ისტორიაში საყრდენი ჰეში ჟურნალისგან დამოუკიდებელი სანდო საცავიდან უნდა მოდიოდეს. ამავე დირექტორიაში მოთავსებული ორი ფაილი მხოლოდ მაგალითია.
+`Approved` describes the decision recorded in the history. It does not give the program permission to modify project files. All persons in the test journal are simulated. In a real history, the anchor hash must come from a trusted store independent of the journal. The two files placed in the same directory are only an example.
 
-## ექვსი კანონი
+## Six laws
 
-1. **იდენტობა.** წინასწარ განისაზღვროს დავალება, წესები, საწყისი ხე, გარემო და ლიმიტები. თითოეულ მცდელობას საკუთარი იდენტობა აქვს.
-2. **მტკიცებულება.** განაცხადი კონკრეტული შემოწმების უფლებამოსილი წყაროდან უნდა მოდიოდეს. გამოტოვებული პასუხი წარმატებას ვერ ნიშნავს.
-3. **წინააღმდეგობა.** ჩავარდნილი შედეგი იმავე ხეზე წარმატებით ვერ გადაიწერება. უცნობი შედეგი აჩერებს პროცესს. ინფრასტრუქტურულ შეფერხებას ცალკე შეზღუდული განმეორება აქვს.
-4. **რესურსი.** გაშვებამდე ფასდება თავისუფალი მეხსიერება და იხარჯება დაგეგმილი ზედა ზღვარი. სამუშაოს დაწყებას გადამოწმებისთვის განკუთვნილი რეზერვი ვერ შეეწირება.
-5. **თანხმობა.** ადამიანი კონკრეტული მტკიცებულებების საფუძველზე იღებს გადაწყვეტილებას. ცვლილების გაუქმება შესაძლებელია თანხმობის შემდეგაც. გარე ჩამწერმა თავიდან უნდა შეამოწმოს აქტუალურობა.
-6. **აღდგენა.** იგივე დალაგებული ჩანაწერები იმავე გადაწყვეტილებას იძლევა. გამოტოვებული ან გაწყვეტილი ისტორია ცნობილ საბოლოო ჰეშს ვერ დააკმაყოფილებს.
+1. **Identity.** The task, rules, initial tree, environment, and limits must be defined in advance. Each attempt has its own identity.
+2. **Evidence.** A claim must come from a source authorized for the specific check. A missing response cannot mean success.
+3. **Contradiction.** A failed result cannot be overwritten with success on the same tree. An unknown result stops the process. An infrastructure disruption has a separate, limited retry.
+4. **Resources.** Free memory is assessed before launch, and the planned upper bound is spent. The reserve set aside for verification cannot be sacrificed to start work.
+5. **Approval.** A human makes the decision on the basis of specific evidence. A change can be revoked even after approval. An external writer must recheck that it is still current.
+6. **Recovery.** The same ordered records yield the same decision. A history with omissions or truncation cannot satisfy the known final hash.
 
-## მდგომარეობა
+## State
 
 ```text
 Frozen → Drafting → Checking → Ready → Approved
              ↑          ↓
              └────── Blocked
 
-ნებისმიერი აქტიური ფაზა → Suspended ან Invalidated
+Any active phase → Suspended or Invalidated
 ```
 
-დაშვებულია საწყისი ხისგან განსხვავებული სამი კანდიდატი და მთელ გაშვებაზე ორი დამატებითი ინფრასტრუქტურული მცდელობა. ეს საწყისი პოლიტიკაა. ტექნიკური ჩავარდნის ზედა ზღვარი მუშაობის უსასრულოდ გაგრძელებას უშლის ხელს. ამოწურული ლიმიტი იძლევა Refusal-ს. მართვის ფენამ უნდა შეწყვიტოს მცდელობები. ერთი კანდიდატის განხილვა მოითხოვს 8 შემოწმებას. ერთიან ხეს ემატება დიფერენციალური ტესტი და ინტეგრაციის განხილვა, დაცულ პროექტს კი დაცული ხის შეფასება.
+Three candidates that differ from the initial tree are allowed, as are two additional infrastructure attempts for the entire run. This is the initial policy. The upper bound on technical failures prevents work from continuing indefinitely. An exhausted limit yields a Refusal. The control layer must stop further attempts. Reviewing one candidate requires 8 checks. A unified tree additionally requires a differential test and an integration review, and a protected project requires a protected-tree assessment.
 
-## გამოყენების კონტრაქტი
+## Usage contract
 
-- `Kernel::freeze` ქმნის მდგომარეობას. `apply` იღებს მხოლოდ მიმდინარე head-ზე მიბმულ მოვლენას. უარყოფა მდგომარეობას არ ცვლის. `StartDraft` ან `StartCheck` აბრუნებს კონკრეტული სამუშაოს პასუხისთვის აუცილებელ იდენტობას.
-- პარალელური შემოწმებები სხვადასხვა ნებართვით მუშაობენ. თუ უფრო ადრე სხვა მოვლენა ჩაიწერა, სანდო მიმღები ხელახლა ამოწმებს ნებართვას. ადამიანის თანხმობის ძველ head-ს ავტომატურად არასოდეს ცვლის.
-- ყოველი სტრიქონი სრულდება LF-ით და მაქსიმუმ 8 192 ბაიტია. პირველი სტრიქონი Contract-ია. დანარჩენი Event-ებია. head გამოითვლება ტიპიზებული მონაცემიდან და წინა head-იდან. ველის რიგის შეცვლა საწყის JSON-ში არ ცვლის მნიშვნელობას. Rust-ის სერიალიზაციის ფორმატი v1-ის ნაწილია. ფორმატის ცვლილება მოითხოვს ახალ ვერსიას.
-- მეხსიერებაში ინახება მაქსიმუმ სამი ხის იდენტობა და თერთმეტი შემოწმების სტატუსი. სრული მასალა უნდა ინახებოდეს გარეთ. ბირთვი არ იღებს მოდელის დიალოგს, ძიების ტექსტს ან ლოგის სრულ შინაარსს.
-- `available_mib` სანდო ზედამხედველის მიერ უკვე დაჯავშნილი რესურსების გათვალისწინებით გადმოცემული მაჩვენებელია. ბირთვი არც RAM-ს ზომავს და არც პროცესებს უშვებს. `Actor` არის სანდო ადაპტერის განცხადება. JSON-ის გამოგზავნა პირის ვინაობას ვერ ადასტურებს.
-- `ProtectedTree` იღებს დამოწმებულ აგრეგატებს უცვლელი შემოწმებების სიმრავლიდან. `still_passing` უნდა იყოს საწყისი და ახალი წარმატებული ტესტების **თანაკვეთის** ზომა. ორი ჯამური მაჩვენებლის შედარება ამისთვის არასაკმარისია.
+- `Kernel::freeze` creates the state. `apply` accepts only an event bound to the current head. A rejection does not change the state. `StartDraft` or `StartCheck` returns the identity required for the response to a specific piece of work.
+- Parallel checks operate under different permits. If another event was recorded earlier, the trusted receiver rechecks the permit. It never automatically replaces the old head of a human approval.
+- Every line ends with LF and is at most 8,192 bytes. The first line is the Contract. The rest are Events. The head is computed from the typed data and the previous head. Changing the field order in the source JSON does not change the value. The Rust serialization format is part of v1. Changing the format requires a new version.
+- Memory holds at most three tree identities and the statuses of eleven checks. The full material must be stored externally. The kernel does not accept model dialogue, search text, or full log contents.
+- `available_mib` is a figure supplied by a trusted supervisor that accounts for resources already reserved. The kernel neither measures RAM nor launches processes. `Actor` is a statement by a trusted adapter. Sending JSON does not prove a person's identity.
+- `ProtectedTree` accepts attested aggregates from an unchanged set of checks. `still_passing` must be the size of the **intersection** of the initial and new passing tests. Comparing two total counts is not sufficient for this.
 
-Claude-ის საცდელი ადაპტერი ხელმისაწვდომია მაგალითში. აღდგენისთვის გამოიყენება ადგილობრივი ჟურნალი. ხელმოწერის შემოწმება და სამუშაო ხეში ცვლილების შეტანა ჯერ არ არის დანერგილი. არსებული Atlas რჩება სამუშაო ვერსიად.
+A trial Claude adapter is available in the example. A local journal is used for recovery. Signature verification and applying changes to the working tree are not yet implemented. The existing Atlas remains the working version.

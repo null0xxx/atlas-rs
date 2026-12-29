@@ -129,6 +129,7 @@ fn optional_context_reaches_only_authorized_dispatch() {
     fs::write(dir.path().join("scripts/a.py"), body).unwrap();
     let role = Role::IntegrationCritic;
     let policy = context::Policy {
+        semantic: None,
         spans: vec![context::Span {
             file: "a.py".into(),
             start: 0,

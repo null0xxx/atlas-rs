@@ -527,7 +527,7 @@ fn dispatch<T: Transport>(
     let shadow = snapshot::take(source).map_err(|e| e.to_string())?;
     let root = shadow.dir.path();
     let scope = digest(&(job.run, shadow.tree, policy_input))?;
-    let memory = context::Memory::open(root, scope, policy_input)?;
+    let memory = context::Memory::for_tree(root, scope, shadow.tree, policy_input)?;
     let mut receipts = vec![];
     let mut frozen_files = vec![];
     let mut catalogue = vec![];

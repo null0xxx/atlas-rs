@@ -2,7 +2,7 @@
 use super::*;
 use atlas_kernel::agents::{Job, Region};
 use std::collections::BTreeSet;
-const HELP: &str = "რომელი ფუნქციაა შესასწორებელი და რა შედეგს ელით? დაწერეთ Fix ან გაასწორე, აღწერა და ცალკე ხაზზე მაგალითი prices.total(3, 4) -> 7. Which function and expected result?";
+const HELP: &str = "Which function and expected result? Start with Fix and a description. Put each example on a new line, such as prices.total(3, 4) -> 7.";
 fn identifier(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 80

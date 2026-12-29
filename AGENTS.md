@@ -4,6 +4,26 @@ Start with [MEMORY.md](MEMORY.md) for the current handoff and [LAW.md](LAW.md) f
 
 - Keep the original Atlas v5 checkout separate. Use disposable copies for installation tests.
 - Preserve independent single-host operation, mandatory critics, evidence checks and durable accounting. A model response alone cannot establish a test verdict.
-- Prefer Georgian for user-facing explanations and documentation. The project owner prioritizes correctness and continuity over minimizing usage.
+- Write all documentation, issues, handoffs, CLI guidance and engineering reports in English. Preserve exact multilingual parser inputs and replay fixtures when behavior depends on them. The project owner prioritizes correctness and continuity over minimizing usage.
 - Run `cargo fmt --check`, `cargo test --locked` and `cargo clippy --locked --all-targets -- -D warnings` for Rust changes. See `tools/audit.sh` for the extended Linux audit. Distinguish recorded replays from live model calls.
 - Keep credentials, account configuration, private host traces and working checkpoints outside Git. Record completed milestones as separate commits.
+
+## Agent skills
+
+For every Atlas engineering task, use the installed Matt Pocock plugin. Start with `ask-matt`, read the relevant SKILL.md files and apply their workflows. Record the chosen skills and verification in the issue or handoff. If a required skill is unavailable, identify the gap explicitly.
+
+- Design changes use `grilling` via `grill-with-docs`, `domain-modeling` and `codebase-design`. Use `wayfinder` to map unresolved multi-session decisions.
+- For scoped milestones use `to-spec` then `to-tickets`. Agree on public test seams and blockers before implementation.
+- Build with `implement` and `tdd`. Reproduce failures with `diagnosing-bugs`. Use `code-review` against the agreed base and spec before release. Apply other task-specific skills as needed.
+
+### Issue tracker
+
+GitHub Issues in null0xxx/atlas-rs. See [tracker](docs/agents/issue-tracker.md) for specs, tickets, dependencies and Wayfinder maps.
+
+### Triage labels
+
+Use the [five default roles](docs/agents/triage-labels.md) for incoming issues.
+
+### Domain docs
+
+Read the [single-context rules](docs/agents/domain.md) before exploration.

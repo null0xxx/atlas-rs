@@ -1,6 +1,6 @@
 //! Snapshot-local Python reverse call candidates. No global bare-name fallback.
 use super::{Report, Unit, directory, syntax};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -9,7 +9,7 @@ use std::{
 };
 use tree_sitter::Tree;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Scope {
     bindings: BTreeMap<String, Option<String>>,
     calls: Vec<(String, usize, usize)>,
@@ -26,25 +26,70 @@ impl Scope {
             .or_insert(to);
     }
 }
-#[derive(Serialize)]
-struct Symbol {
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Symbol {
     file: usize,
-    name: String,
-    line: usize,
+    pub name: String,
+    pub line: usize,
     byte: usize,
     #[serde(skip)]
     scope: Scope,
 }
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub(super) struct Graph {
     files: Vec<(String, String, bool)>,
     symbols: Vec<Symbol>,
     exports: BTreeMap<String, Option<usize>>,
-    pending: Vec<(usize, String, usize, usize, &'static str)>,
+    pending: Vec<(usize, String, usize, usize, String)>,
     unresolved: usize,
     observations: usize,
 }
 impl Graph {
+    pub(super) fn valid(&self, u: &Unit) -> bool {
+        self.files.len() == 1
+            && self.files[0].0 == u.path
+            && self.files[0].1 == u.sha256
+            && self.files[0].2 == u.test_candidate
+            && self.observations <= 300000
+            && self.unresolved <= self.observations
+            && self
+                .symbols
+                .iter()
+                .all(|s| s.file == 0 && s.name.len() <= 256)
+            && self
+                .exports
+                .values()
+                .flatten()
+                .all(|&i| i < self.symbols.len())
+            && self.pending.iter().all(|(i, _, _, _, basis)| {
+                *i < self.symbols.len() && matches!(basis.as_str(), "same_file" | "import_spelling")
+            })
+    }
+    pub(super) fn merge(&mut self, mut local: Graph) -> io::Result<()> {
+        self.observations += local.observations;
+        if self.observations > 300000 {
+            return Err(io::Error::other("Python graph limit"));
+        }
+        self.unresolved += local.unresolved;
+        let offset = self.symbols.len();
+        for s in &mut local.symbols {
+            s.file = self.files.len()
+        }
+        for (name, id) in local.exports {
+            self.exports
+                .entry(name)
+                .and_modify(|v| *v = None)
+                .or_insert(id.map(|i| i + offset));
+        }
+        for p in &mut local.pending {
+            p.0 += offset
+        }
+        self.files.extend(local.files);
+        self.symbols.extend(local.symbols);
+        self.pending.extend(local.pending);
+        Ok(())
+    }
+
     pub(super) fn collect(&mut self, tree: &Tree, text: &str, u: &Unit) -> io::Result<()> {
         let stem = u.path.strip_suffix(".py").unwrap();
         let module = stem
@@ -57,6 +102,7 @@ impl Graph {
         let first = self.symbols.len();
         let mut stack: Vec<(usize, usize)> = vec![];
         let mut global = Scope::default();
+        let mut parents = Vec::new();
         let get = |n: tree_sitter::Node| &text[n.byte_range()];
         let ok = syntax::walk(tree, |n| {
             while stack.last().is_some_and(|(_, end)| n.start_byte() >= *end) {
@@ -96,6 +142,7 @@ impl Graph {
                         {
                             inner.bind(token, None)
                         }
+                        parents.push(stack.last().map(|(id, _)| *id));
                         self.symbols.push(Symbol {
                             file,
                             name: name.into(),
@@ -159,8 +206,8 @@ impl Graph {
             }
         }
         for id in first..self.symbols.len() {
-            let local = std::mem::take(&mut self.symbols[id].scope);
-            for (expr, line, byte) in local.calls {
+            let calls = std::mem::take(&mut self.symbols[id].scope.calls);
+            for (expr, line, byte) in calls {
                 let (base, tail) = expr.split_once('.').unwrap_or((&expr, ""));
                 if !expr
                     .chars()
@@ -169,11 +216,10 @@ impl Graph {
                     self.unresolved += 1;
                     continue;
                 }
-                let (key, basis) = match local
-                    .bindings
-                    .get(base)
-                    .or_else(|| global.bindings.get(base))
-                {
+                let binding = std::iter::successors(Some(id), |i| parents[*i - first])
+                    .find_map(|scope| self.symbols[scope].scope.bindings.get(base))
+                    .or_else(|| global.bindings.get(base));
+                let (key, basis) = match binding {
                     Some(Some(import)) if import.len() <= 512 && !import.starts_with('.') => (
                         if tail.is_empty() {
                             import.clone()
@@ -188,26 +234,86 @@ impl Graph {
                         continue;
                     }
                 };
-                self.pending.push((id, key, line, byte, basis));
+                self.pending.push((id, key, line, byte, basis.into()));
             }
+        }
+        for symbol in &mut self.symbols[first..] {
+            symbol.scope = Scope::default()
         }
         Ok(())
     }
 }
+#[derive(Serialize)]
+pub(super) struct Impact {
+    pub scan: Report,
+    pub tree: crate::Id,
+    pub seed: usize,
+    max_depth: usize,
+    pub depth_limited: bool,
+    pub unresolved_calls_in_scan: usize,
+    pub nodes: BTreeMap<usize, Node>,
+    pub edges: Vec<Edge>,
+}
+#[derive(Serialize)]
+pub(super) struct Node {
+    pub path: String,
+    pub sha256: String,
+    pub test_candidate: bool,
+    pub symbol: Symbol,
+    pub distance: usize,
+}
+#[derive(Serialize)]
+pub(super) struct Edge {
+    pub caller: usize,
+    pub callee: usize,
+    pub line: usize,
+    byte: usize,
+    pub basis: String,
+}
 pub fn affected(root: &Path, path: &str, name: &str, depth: usize) -> Result<String, String> {
+    Ok(json!(build(root, None, path, name, depth)?.0).to_string())
+}
+pub fn persistent(
+    root: &Path,
+    cache: &Path,
+    path: &str,
+    name: &str,
+    depth: usize,
+) -> Result<serde_json::Value, String> {
+    let (graph, stats) = build(root, Some(cache), path, name, depth)?;
+    Ok(json!({"graph":graph,"cache":stats}))
+}
+pub(super) fn build(
+    root: &Path,
+    cache: Option<&Path>,
+    path: &str,
+    name: &str,
+    depth: usize,
+) -> Result<(Impact, Option<super::cache::Stats>), String> {
     if !(1..=4).contains(&depth) {
         return Err("depth 1..4".into());
     }
+    let cache = cache
+        .map(|dir| super::cache::Cache::start(root, dir))
+        .transpose()
+        .map_err(|e| e.to_string())?;
     let (snapshot, hash) = crate::execution::frozen_project(root)?;
     let mut report = Report {
         authority: "syntax_candidates_only",
         coverage: "python_function_syntax",
         remaining: 64 * super::MAX_FILE,
         graph: Some(Graph::default()),
+        cache,
         ..Default::default()
     };
     directory(snapshot.path())
         .and_then(|d| report.scan(d, "", 0, None))
+        .map_err(|e| e.to_string())?;
+    let stats = report
+        .cache
+        .take()
+        .map(|c| c.publish())
+        .transpose()
         .map_err(|e| e.to_string())?;
     let mut g = report.graph.take().unwrap();
     let seeds: Vec<_> = g
@@ -245,9 +351,15 @@ pub fn affected(root: &Path, path: &str, name: &str, depth: usize) -> Result<Str
         let (file, sha, test) = &g.files[s.file];
         nodes.insert(
             to,
-            json!({"path":file,"sha256":sha,"test_candidate":test,"symbol":s,"distance":d}),
+            Node {
+                path: file.clone(),
+                sha256: sha.clone(),
+                test_candidate: *test,
+                symbol: s.clone(),
+                distance: d,
+            },
         );
-        for &(from, line, byte, basis) in incoming.get(&to).into_iter().flatten() {
+        for &(from, line, byte, ref basis) in incoming.get(&to).into_iter().flatten() {
             if d == depth {
                 truncated = true;
                 continue;
@@ -255,9 +367,27 @@ pub fn affected(root: &Path, path: &str, name: &str, depth: usize) -> Result<Str
             if edges.len() == 10000 {
                 return Err("More than 10000 sites, narrow the query".into());
             }
-            edges.push(json!({"caller":from,"callee":to,"line":line,"byte":byte,"basis":basis}));
+            edges.push(Edge {
+                caller: from,
+                callee: to,
+                line,
+                byte,
+                basis: basis.clone(),
+            });
             queue.push_back((from, d + 1))
         }
     }
-    Ok(json!({"scan":report,"tree":hash,"seed":seed,"max_depth":depth,"depth_limited":truncated,"unresolved_calls_in_scan":g.unresolved,"nodes":nodes,"edges":edges}).to_string())
+    Ok((
+        Impact {
+            scan: report,
+            tree: hash,
+            seed,
+            max_depth: depth,
+            depth_limited: truncated,
+            unresolved_calls_in_scan: g.unresolved,
+            nodes,
+            edges,
+        },
+        stats,
+    ))
 }
