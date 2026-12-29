@@ -1,6 +1,8 @@
 # Atlas RS · გადაწყვეტილების ბირთვი
 
-v0.14.1 • Adaptive worker memory • Rust 2024 • Linux
+v0.15.0 • Native Plugin & Distribution • Rust 2024 • Linux
+
+[ჰოსტში დაყენება და გამოყენება](docs/native-ka.md) · [ოთხი ცოცხალი ცდა](docs/native-results.json)
 
 [ცვალებადი RAM-ის ლიმიტები და სამუშაოს გაგრძელება](docs/flex-ka.md)
 

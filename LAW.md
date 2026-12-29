@@ -137,3 +137,9 @@ Acquire the per-user lock before sampling and hold it through the batch. Bound n
 ## Adaptive worker limits 0.14.1
 
 A memory limit is a ceiling. Compute it from the measured headroom and the actual batch width. The sum of all admitted worker ceilings must fit both the host allowance and the unused pool budget after reserves. Verify each ceiling inside the service. During temporary memory pressure, release the lock and sample again before reserving any calls. Never rerun a dispatched request on the assumption that it failed. An explicit operator cap still takes precedence. Resource policy cannot omit critics, checks or evidence.
+
+## Project extensions 0.15
+
+Installation is local to the selected host and project. Do not overwrite third-party files or change user trust settings. Check the generated skill against the current absolute project and kernel paths, kernel digest and selected host. A copied or edited skill cannot authorize verification. Registration of a model provider remains a separate operator action.
+
+A host may request evidence. Only the kernel classifies a sandbox receipt. Bind the stdio tool to one project and pattern before startup and consume its one call even on a verification error. Neither a successful host exit nor a model message establishes a test result. Reports are local observations, not signed attestations. Never turn a host verification into recursive paid orchestration or project write access.

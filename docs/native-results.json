@@ -1,0 +1,84 @@
+{
+  "source": "d66321e6041818658060c9a20f03aeaf040b6032",
+  "mode": "project skill",
+  "versions": {
+    "claude": "2.1.358",
+    "codex": "0.179.0",
+    "agy": "1.6.5",
+    "opencode": "2.7.0"
+  },
+  "runs": {
+    "claude": {
+      "host_tool": {
+        "active": 37,
+        "applied": false,
+        "group_empty": true,
+        "host": "claude",
+        "kernel": "5ef1f4d50dd0832e0da1d117a7c8bf07129b67b0ef92f9bb8d7a9729793f6e2c",
+        "pattern": "test_verdict.py",
+        "policy": "bf4c2b922da353ef622103c71822f9f06ec2ad6841dcddb2e67b6ced4fe83e76",
+        "reason": "TestSignal",
+        "tree": "2e84cd6754ee2de13a94f1e045e44c6da2b6847ed6f1912f4f6da21f23b83e04",
+        "type": "atlas.native.v1",
+        "unit": "atlas-rs-Iv2gUO.service",
+        "verdict": "TestSignal"
+      },
+      "second_probe_unit": "atlas-rs-lkW8zr.service",
+      "transport": "stdio MCP"
+    },
+    "codex": {
+      "host_tool": {
+        "active": 38,
+        "applied": false,
+        "group_empty": true,
+        "host": "codex",
+        "kernel": "5ef1f4d50dd0832e0da1d117a7c8bf07129b67b0ef92f9bb8d7a9729793f6e2c",
+        "pattern": "test_resume.py",
+        "policy": "195f69abfd05ef1227f0a186e2c3a5f3c356fb4e0ae03427bd32d8e25f42b94e",
+        "reason": "TestSignal",
+        "tree": "8f4bec4e4be2362895108304eae6953fa1b0f3d4813047ff94c0998fe622f13f",
+        "type": "atlas.native.v1",
+        "unit": "atlas-rs-soyXzh.service",
+        "verdict": "TestSignal"
+      },
+      "second_probe_unit": "atlas-rs-9WIcOv.service",
+      "transport": "stdio MCP"
+    },
+    "opencode": {
+      "host_tool": {
+        "active": 85,
+        "applied": false,
+        "group_empty": true,
+        "host": "opencode",
+        "kernel": "5ef1f4d50dd0832e0da1d117a7c8bf07129b67b0ef92f9bb8d7a9729793f6e2c",
+        "pattern": "test_runsignal*.py",
+        "policy": "c71b7f328b3d195a2e7dd7eafdd4e3cc32c2454ea276a9eace00d4e6c6ce6d8b",
+        "reason": "TestSignal",
+        "tree": "5eefac7db35e2c13212437d22baa87fa14769700a37f86ef282697c4bfdebe9a",
+        "type": "atlas.native.v1",
+        "unit": "atlas-rs-WtLvXY.service",
+        "verdict": "TestSignal"
+      },
+      "second_probe_unit": "atlas-rs-Pce9fq.service",
+      "transport": "stdio MCP"
+    },
+    "agy": {
+      "host_tool": {
+        "active": 52,
+        "applied": false,
+        "group_empty": true,
+        "host": "agy",
+        "kernel": "5ef1f4d50dd0832e0da1d117a7c8bf07129b67b0ef92f9bb8d7a9729793f6e2c",
+        "pattern": "test_plandag.py",
+        "policy": "3e7aee327afd3add74bfd7bef7480245afbd149bf8919b95989b41fdd9189b35",
+        "reason": "TestSignal",
+        "tree": "15220d8921b21ed3d844aea40210c0dde838af58e1e378d85efe5764c29ad0e9",
+        "type": "atlas.native.v1",
+        "unit": "atlas-rs-hdCC5P.service",
+        "verdict": "TestSignal"
+      },
+      "second_probe_unit": "atlas-rs-PHknT8.service",
+      "transport": "direct CLI"
+    }
+  }
+}

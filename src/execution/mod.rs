@@ -25,7 +25,7 @@ pub(crate) fn slice() -> PathBuf {
     let id = uid();
     format!("/sys/fs/cgroup/user.slice/user-{id}.slice/user@{id}.service/app.slice").into()
 }
-fn check(pattern: &str, ram: u64, secs: u64) -> Result<(), String> {
+pub fn check(pattern: &str, ram: u64, secs: u64) -> Result<(), String> {
     if pattern.len() > 128
         || !pattern.ends_with(".py")
         || !pattern.starts_with("test")

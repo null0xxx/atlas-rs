@@ -1,5 +1,7 @@
 //! Replay newline-delimited typed events. Require a separately supplied final head.
 #![forbid(unsafe_code)]
+#[cfg(target_os = "linux")]
+mod native;
 use atlas_kernel::{Contract, Event, Id, Kernel};
 use std::io::{self, BufRead, Read};
 
@@ -168,6 +170,7 @@ fn run() -> Result<(), String> {
     }
     #[cfg(target_os = "linux")]
     match &args[1..] {
+        [cmd, rest @ ..] if cmd == "native" => return native::run(rest),
         [cmd, rest @ ..] if cmd == "__atlas_launch" => return atlas_kernel::governor::launch(rest),
         [cmd] if cmd == "resources" => {
             println!(
