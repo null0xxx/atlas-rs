@@ -7,19 +7,24 @@ use std::{fs::File, thread};
 pub const WORKER_MIB: u64 = 1024;
 pub const KEEP_FREE_MIB: u64 = 3072;
 pub const MAX_WIDTH: usize = 3;
+pub(crate) fn usable(available_mib: u64) -> u64 {
+    available_mib.saturating_sub((available_mib / 4).clamp(512, KEEP_FREE_MIB))
+}
 pub fn width(ready: usize, available_mib: u64) -> usize {
     ready
         .min(MAX_WIDTH)
-        .min((available_mib.saturating_sub(KEEP_FREE_MIB) / WORKER_MIB) as usize)
+        .min((usable(available_mib) / WORKER_MIB) as usize)
 }
 pub struct Permit {
     width: usize,
+    worker_mib: u64,
     _lock: Option<File>,
 }
 impl Permit {
     pub(crate) fn serial() -> Self {
         Self {
             width: 1,
+            worker_mib: 0,
             _lock: None,
         }
     }
@@ -28,6 +33,7 @@ impl Permit {
     }
 }
 pub trait Worker: Sync {
+    fn allocate(&self, _mib: u64) {}
     fn run(&self, index: usize, t: &Ticket, id: Id, prompt: &str) -> Result<Answer, String>;
 }
 pub struct Weave<W>(pub W);
@@ -36,7 +42,9 @@ impl<W: Worker> Backend for Weave<W> {
         true
     }
     fn capacity(&self, ready: usize) -> Result<Permit, String> {
-        admit(ready)
+        let permit = admit(ready)?;
+        self.0.allocate(permit.worker_mib);
+        Ok(permit)
     }
     fn call(&mut self, _: &Ticket, _: Id, _: &str) -> Result<Answer, String> {
         Err("use routed Weave batches".into())
@@ -106,22 +114,42 @@ impl<W: Worker> Backend for Weave<W> {
     }
 }
 pub(crate) fn admit(ready: usize) -> Result<Permit, String> {
-    let lock = execution::acquire()?;
-    let decision = crate::governor::sample(ready)?;
-    let n = decision.width;
-    if std::env::var_os("ATLAS_RESOURCE_TRACE").is_some() {
-        eprintln!(
-            "Atlas resources {}",
-            serde_json::to_string(&decision).unwrap()
-        );
+    wait_for_slot(
+        || Ok((execution::acquire()?, crate::governor::sample(ready)?)),
+        || thread::sleep(std::time::Duration::from_secs(1)),
+        60,
+    )
+}
+fn wait_for_slot(
+    mut sample: impl FnMut() -> Result<(File, crate::governor::Decision), String>,
+    mut wait: impl FnMut(),
+    retries: usize,
+) -> Result<Permit, String> {
+    for attempt in 0..=retries {
+        let (lock, decision) = sample()?;
+        if std::env::var_os("ATLAS_RESOURCE_TRACE").is_some() {
+            eprintln!(
+                "Atlas resources {}",
+                serde_json::to_string(&decision).unwrap()
+            );
+        }
+        if decision.width > 0 {
+            return Ok(Permit {
+                width: decision.width,
+                worker_mib: decision.worker_mib,
+                _lock: Some(lock),
+            });
+        }
+        if attempt == retries || !decision.retryable {
+            break;
+        }
+        drop(lock);
+        if attempt == 0 {
+            eprintln!("Atlas waiting for memory before reserving calls");
+        }
+        wait();
     }
-    if n == 0 {
-        return Err("insufficient Weave headroom".into());
-    }
-    Ok(Permit {
-        width: n,
-        _lock: Some(lock),
-    })
+    Err("insufficient Weave headroom".into())
 }
 
 #[cfg(test)]
@@ -139,18 +167,61 @@ mod tests {
     fn free_floor_and_width() {
         for (mib, jobs) in [
             (0, 0),
-            (3071, 0),
-            (4095, 0),
-            (4096, 1),
-            (5119, 1),
-            (5120, 2),
-            (6144, 3),
+            (1535, 0),
+            (1536, 1),
+            (2048, 1),
+            (2729, 1),
+            (2730, 2),
+            (4094, 2),
+            (4096, 3),
             (u64::MAX, 3),
         ] {
             assert_eq!(width(6, mib), jobs);
         }
         assert_eq!(width(0, 8192), 0);
         assert_eq!(width(1, 8192), 1);
+    }
+    #[test]
+    fn pressure_releases_lock_then_rechecks_before_dispatch() {
+        let tmp = tempfile::NamedTempFile::new().unwrap();
+        let mut samples = 0;
+        let mut waits = 0;
+        let sample = || {
+            samples += 1;
+            let f = File::open(tmp.path()).unwrap();
+            f.try_lock().unwrap();
+            Ok((
+                f,
+                crate::governor::decide(2, 8192, 0, 7168, if samples == 1 { 2500 } else { 0 }),
+            ))
+        };
+        let p = wait_for_slot(
+            sample,
+            || {
+                File::open(tmp.path()).unwrap().try_lock().unwrap();
+                waits += 1;
+            },
+            2,
+        )
+        .unwrap();
+        assert_eq!((samples, waits, p.width(), p.worker_mib), (2, 1, 2, 3072));
+        assert!(File::open(tmp.path()).unwrap().try_lock().is_err());
+        drop(p);
+        for (budget, expected) in [(0, 0), (7168, 2)] {
+            let mut n = 0;
+            assert!(
+                wait_for_slot(
+                    || Ok((
+                        File::open(tmp.path()).unwrap(),
+                        crate::governor::decide(1, 512, 0, budget, 0)
+                    )),
+                    || n += 1,
+                    2
+                )
+                .is_err()
+            );
+            assert_eq!(n, expected);
+        }
     }
     struct Concurrent {
         started: Barrier,

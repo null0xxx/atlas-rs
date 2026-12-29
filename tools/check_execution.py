@@ -31,7 +31,7 @@ def run(label,root,pattern,expected,ram=128,seconds=8):
     print(label,o["reason"],o["active"],o["peak_bytes"],file=sys.stderr)
     require(o["reason"]==expected and r["group_empty"] and not result["applied"],label)
     require((proc.returncode==0)==(expected=="TestSignal"),label+" unexpected result")
-    group=Path(f"/sys/fs/cgroup/user.slice/user-{os.getuid()}.slice/user@{os.getuid()}.service/app.slice/app-atlasrs.slice")/r["unit"]
+    group=Path(f"/sys/fs/cgroup/user.slice/user-{os.getuid()}.slice/user@{os.getuid()}.service/app.slice/app-atlasflex.slice")/r["unit"]
     require(not group.exists() or "populated 0" in (group/"cgroup.events").read_text(),label+" orphan")
     rows[label]=result
     return o
@@ -130,7 +130,7 @@ finally:
             if unit: break
             time.sleep(.01)
         require(unit,"unit discovery")
-        group=Path(f"/sys/fs/cgroup/user.slice/user-{os.getuid()}.slice/user@{os.getuid()}.service/app.slice/app-atlasrs.slice")/unit
+        group=Path(f"/sys/fs/cgroup/user.slice/user-{os.getuid()}.slice/user@{os.getuid()}.service/app.slice/app-atlasflex.slice")/unit
         for _ in range(100):
             if group.exists() and int((group/"pids.current").read_text())>=5:break
             time.sleep(.01)

@@ -133,3 +133,7 @@ A host proposes a bounded response in its own session. It cannot grant approval.
 The Linux service pool has one verified hard limit per user. Local model workers and test services share it. The supervisor stays outside. A host estimate, a quota reservation and a kernel limit are distinct facts. Verify group membership and limits in the service before running the task. Refuse new work if the pool is occupied, frozen, unavailable or configured differently.
 
 Acquire the per-user lock before sampling and hold it through the batch. Bound new work by the ready prefix, host and ancestor headroom, memory pressure, unused pool capacity and remaining call grant. Reserve worst-case worker limits, never average resident sizes. Reducing width changes grouping only. Preserve ticket order, mandatory checks and critics. Count confirmed replies once. An exhausted grant pauses before the next new dispatch. Insufficient memory admits no dispatch. Neither condition permits repeating an uncertain request.
+
+## Adaptive worker limits 0.14.1
+
+A memory limit is a ceiling. Compute it from the measured headroom and the actual batch width. The sum of all admitted worker ceilings must fit both the host allowance and the unused pool budget after reserves. Verify each ceiling inside the service. During temporary memory pressure, release the lock and sample again before reserving any calls. Never rerun a dispatched request on the assumption that it failed. An explicit operator cap still takes precedence. Resource policy cannot omit critics, checks or evidence.

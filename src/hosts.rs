@@ -24,7 +24,8 @@ pub struct Registration {
     #[serde(default)]
     allow_requested_only: bool,
 }
-pub struct Local(BTreeMap<Host, Registration>);
+use std::sync::atomic::{AtomicU64, Ordering};
+pub struct Local(BTreeMap<Host, Registration>, AtomicU64);
 fn check(ok: bool, reason: &str) -> Result<(), String> {
     if ok { Ok(()) } else { Err(reason.into()) }
 }
@@ -70,7 +71,7 @@ impl Local {
                 )?;
             }
         }
-        Ok(Self(items))
+        Ok(Self(items, AtomicU64::new(0)))
     }
     pub fn identity(&self) -> Result<Id, String> {
         crate::commit(&("local/v1", &self.0)).map_err(|_| "registry encoding".into())
@@ -344,11 +345,16 @@ fn configure(cmd: &mut Command, r: &Registration, t: &Ticket, prompt: &str) -> R
     Ok(())
 }
 impl Worker for Local {
+    fn allocate(&self, mib: u64) {
+        self.1.store(mib, Ordering::Release);
+    }
     fn run(&self, index: usize, t: &Ticket, id: Id, prompt: &str) -> Result<Answer, String> {
         check(
             prompt.len() <= 32768 && !prompt.contains('\0'),
             "bad prompt",
         )?;
+        let mib = self.1.load(Ordering::Acquire);
+        check(mib > 0, "missing worker budget")?;
         let r = self.0.get(&t.host).ok_or("host disabled")?;
         r.verify()?;
         let tmp = tempfile::tempdir().map_err(|_| "scratch unavailable")?;
@@ -374,7 +380,7 @@ impl Worker for Local {
             "--expand-environment=no",
             crate::governor::SLICE_ARG,
             "-p",
-            "MemoryMax=1024M",
+            &format!("MemoryMax={mib}M"),
             "-p",
             "MemorySwapMax=0",
             "-p",
@@ -397,7 +403,8 @@ impl Worker for Local {
         .arg("--")
         .arg(std::env::current_exe().map_err(|_| "missing supervisor")?)
         .arg("__atlas_launch")
-        .arg(&unit);
+        .arg(&unit)
+        .arg(mib.to_string());
         configure(&mut cmd, r, t, prompt)?;
         eprintln!("Atlas dispatch {index} {:?} {:?}", t.host, t.role);
         let mut child = cmd

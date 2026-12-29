@@ -1,6 +1,8 @@
 # Atlas RS · გადაწყვეტილების ბირთვი
 
-v0.14.0 • Resource Governor & Adaptive Scheduling • Rust 2024 • Linux
+v0.14.1 • Adaptive worker memory • Rust 2024 • Linux
+
+[ცვალებადი RAM-ის ლიმიტები და სამუშაოს გაგრძელება](docs/flex-ka.md)
 
 [საერთო RAM და პარალელიზმი](docs/governor-ka.md) · [ცდების შედეგები](docs/governor-results.json) · [შემოწმების სკრიპტი](tools/check_governor.py)
 
