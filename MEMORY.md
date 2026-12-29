@@ -8,6 +8,8 @@ At handoff on 2026-12-29, GitHub master resolved to `797b7ff` (v0.18). Local mas
 
 ### Local workspace map
 
+The owner opens the project at `~/Documents/Projects/atlas-rs`. This is a symbolic link to the original Git checkout. Run `cd -P .` at the root before resolving the sibling work directory. Both paths share one history and working tree. Keep the original checkout in place while this link is in use.
+
 Paths below are relative to the Rust crate root in this workspace. They are external resources and will not arrive in a fresh clone.
 
 | Location | Purpose |

@@ -2,11 +2,20 @@
 
 Prepared 2026-12-29 at 22:12 UTC. Recheck the working tree, branches, remote and issue state before acting. Use this file as the opening prompt for a new engineering session.
 
+## Opening instruction for the next agent
+
+Resume Atlas RS as the engineer responsible for preserving its behavior across versions. Read this file fully before editing. The last completed feature release is v0.20.0. The proposed next milestone is **v0.21 — Large-Scale Multi-Agent Engineering & Cost Optimization**. Recognize a request to continue that milestone as authorization to begin offline work. If the user only asks for status or a handoff, leave implementation untouched.
+
+Start by establishing three facts from the repository. Identify the latest committed work and any local edits, trace the first multi-file task through its actual execution path, and explain which assumption in the previous measurements needs testing. Distinguish observed facts, hypotheses and proposed changes. Give the owner a short progress update, then continue the authorized work.
+
+The central question is whether parallel execution reduces elapsed time without losing evidence, duplicating charges or weakening reviews. The prior pilot used single-function tasks. Its lower total token count included a large difference in cache reads. Treat that as a reason to measure cache behavior directly. A result that disproves the proposed optimization is useful. Keep the simpler implementation if measurements show no benefit.
+
 ## Start here
 
-Continue the existing Rust project in `outputs/atlas-rs`. If already at the crate root, stay there. Confirm that the repository is `null0xxx/atlas-rs` and that the v0.20 implementation commit `df90745` is in its history. A fresh GitHub clone may lack local milestones. If the commit is missing, locate the existing local checkout before making edits.
+Open the existing Rust checkout from `~/Documents/Projects/atlas-rs` on the owner’s machine. This folder links to the original `outputs/atlas-rs` checkout. If already at the crate root, stay there. Resolve the physical path before using relative workspace dependencies. Confirm that the repository is `null0xxx/atlas-rs` and that the v0.20 implementation commit `df90745` is in its history. A fresh GitHub clone may lack local milestones. If the commit is missing, locate the existing local checkout before making edits.
 
 ```bash
+cd -P .
 pwd -P
 git rev-parse --show-toplevel
 git status -sb
