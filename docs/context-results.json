@@ -1,0 +1,118 @@
+{
+  "challenge": {
+    "phase": "Blocked",
+    "calls": 4
+  },
+  "paired_prompt_totals": {
+    "original": {
+      "bytes": 35994,
+      "o200k_tokens": 9651
+    },
+    "compact": {
+      "bytes": 34998,
+      "o200k_tokens": 9115
+    },
+    "ranked": {
+      "bytes": 38105,
+      "o200k_tokens": 9962
+    },
+    "broadcast": {
+      "bytes": 46760,
+      "o200k_tokens": 12369
+    }
+  },
+  "proxy_tokens_by_call": [
+    {
+      "role": "context-scout",
+      "selected": [],
+      "original": 658,
+      "compact": 658,
+      "ranked": 658,
+      "broadcast": 658
+    },
+    {
+      "role": "planner",
+      "selected": [],
+      "original": 289,
+      "compact": 289,
+      "ranked": 289,
+      "broadcast": 289
+    },
+    {
+      "role": "elite-coder",
+      "selected": [],
+      "original": 516,
+      "compact": 516,
+      "ranked": 516,
+      "broadcast": 516
+    },
+    {
+      "role": "elite-coder",
+      "selected": [],
+      "original": 340,
+      "compact": 340,
+      "ranked": 340,
+      "broadcast": 340
+    },
+    {
+      "role": "correctness-critic",
+      "selected": [
+        [
+          "runsignal.py",
+          32596
+        ]
+      ],
+      "original": 1957,
+      "compact": 1823,
+      "ranked": 2207,
+      "broadcast": 3450
+    },
+    {
+      "role": "code-quality-critic",
+      "selected": [],
+      "original": 1954,
+      "compact": 1820,
+      "ranked": 1820,
+      "broadcast": 1820
+    },
+    {
+      "role": "security-critic",
+      "selected": [],
+      "original": 1955,
+      "compact": 1821,
+      "ranked": 1821,
+      "broadcast": 1821
+    },
+    {
+      "role": "integration-critic",
+      "selected": [
+        [
+          "runcheck.py",
+          14129
+        ]
+      ],
+      "original": 1982,
+      "compact": 1848,
+      "ranked": 2311,
+      "broadcast": 3475
+    }
+  ],
+  "memory": {
+    "evictions": 0,
+    "extra_bytes": 3107,
+    "hits": 13,
+    "misses": 5,
+    "peak_payload": 5424,
+    "stored_bytes": 5424
+  },
+  "live_cli_usage": {
+    "cache_read": 5192,
+    "cache_write": 38494,
+    "input": 16,
+    "output": 10111
+  },
+  "fixture_skip_probe": {
+    "previous": "TestFailure",
+    "compact": "TestFailure"
+  }
+}

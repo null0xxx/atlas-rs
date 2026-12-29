@@ -1,0 +1,290 @@
+{
+  "revision": "d66321e6041818658060c9a20f03aeaf040b6032",
+  "inventory": {
+    "code-review": [
+      {
+        "path": "dist/antigravity/references/upstream-skills/code-review/SKILL.md",
+        "sha256": "9c921a8d88138a41401d8897ca1bb852088ab1b7b605cdd04edc13e3e8aab6dd",
+        "bytes": 6721
+      },
+      {
+        "path": "references/upstream-skills/code-review/SKILL.md",
+        "sha256": "9c921a8d88138a41401d8897ca1bb852088ab1b7b605cdd04edc13e3e8aab6dd",
+        "bytes": 6721
+      }
+    ],
+    "codebase-design": [
+      {
+        "path": "dist/antigravity/references/upstream-skills/codebase-design/SKILL.md",
+        "sha256": "2c20617f87ec8af6a434859f381b2f061a69b530444e74eb39e78bb016a6d1e2",
+        "bytes": 6446
+      },
+      {
+        "path": "references/upstream-skills/codebase-design/SKILL.md",
+        "sha256": "2c20617f87ec8af6a434859f381b2f061a69b530444e74eb39e78bb016a6d1e2",
+        "bytes": 6446
+      }
+    ],
+    "diagnosing-bugs": [
+      {
+        "path": "dist/antigravity/references/upstream-skills/diagnosing-bugs/SKILL.md",
+        "sha256": "849198df88cdb65fd0d97236604c1fca7ff2f22d2f705f9724a800d0266b118d",
+        "bytes": 8664
+      },
+      {
+        "path": "references/upstream-skills/diagnosing-bugs/SKILL.md",
+        "sha256": "849198df88cdb65fd0d97236604c1fca7ff2f22d2f705f9724a800d0266b118d",
+        "bytes": 8664
+      }
+    ],
+    "domain-modeling": [
+      {
+        "path": "dist/antigravity/references/upstream-skills/domain-modeling/SKILL.md",
+        "sha256": "7b925d7b1e341a2eeae33ad68a8a8c0ab889a38ddd22a7598e4c240e5a7556a3",
+        "bytes": 3346
+      },
+      {
+        "path": "references/upstream-skills/domain-modeling/SKILL.md",
+        "sha256": "7b925d7b1e341a2eeae33ad68a8a8c0ab889a38ddd22a7598e4c240e5a7556a3",
+        "bytes": 3346
+      }
+    ],
+    "grilling": [
+      {
+        "path": "dist/antigravity/references/upstream-skills/grilling/SKILL.md",
+        "sha256": "a146842ed93ca43d833550fa9adf02e58cb63c83fea9d4b4522995b82242d4e2",
+        "bytes": 2077
+      },
+      {
+        "path": "references/upstream-skills/grilling/SKILL.md",
+        "sha256": "a146842ed93ca43d833550fa9adf02e58cb63c83fea9d4b4522995b82242d4e2",
+        "bytes": 2077
+      }
+    ],
+    "research": [
+      {
+        "path": "dist/antigravity/references/upstream-skills/research/SKILL.md",
+        "sha256": "1f629e18ab899412683bc6a1c4efb4339999e27c2fdac328f26ee10a8c031d33",
+        "bytes": 832
+      },
+      {
+        "path": "references/upstream-skills/research/SKILL.md",
+        "sha256": "1f629e18ab899412683bc6a1c4efb4339999e27c2fdac328f26ee10a8c031d33",
+        "bytes": 832
+      }
+    ],
+    "tdd": [
+      {
+        "path": "dist/antigravity/references/upstream-skills/tdd/SKILL.md",
+        "sha256": "5505d25bbaa8fc14a79e4d20163936958992a2995b7f1dd1d6197edc9ed722e0",
+        "bytes": 3629
+      },
+      {
+        "path": "references/upstream-skills/tdd/SKILL.md",
+        "sha256": "5505d25bbaa8fc14a79e4d20163936958992a2995b7f1dd1d6197edc9ed722e0",
+        "bytes": 3629
+      }
+    ],
+    "atlas-resume": [
+      {
+        "path": "dist/antigravity/skills/atlas-resume/SKILL.md",
+        "sha256": "d7fdf0885fe98080fcfefce5602e60f9c1d9922479fb7aa5dfe6e8977ba4fe3f",
+        "bytes": 12535
+      },
+      {
+        "path": "runtimes/antigravity/skill/atlas-resume/SKILL.md",
+        "sha256": "b8ad0cb7aa66fc6e028998b2744714b83f5d364b8d0a1b399161fdefe95990dc",
+        "bytes": 4323
+      },
+      {
+        "path": "runtimes/codex/skill/atlas-resume/SKILL.md",
+        "sha256": "f8fc13750615e3ac75980349d282fa63d5d26ecaa1c7ec22de862efde15ad64f",
+        "bytes": 21382
+      },
+      {
+        "path": "runtimes/opencode/skill/atlas-resume/SKILL.md",
+        "sha256": "a3fdc49ed962f1d72a82451f8a7cfcc119c7575b5ecc76e719e7723c931fbc08",
+        "bytes": 15916
+      },
+      {
+        "path": "skills/atlas-resume/SKILL.md",
+        "sha256": "59854af3881a28dc23c42fa96b2b7a4de39f4e89e32b8f6c9ce19eda3accd86c",
+        "bytes": 17069
+      }
+    ],
+    "atlas-weave": [
+      {
+        "path": "dist/antigravity/skills/atlas-weave/SKILL.md",
+        "sha256": "ad5426d1290f574e8623228ea9f4d0b438358c9d2ecd979627db4e6817b86946",
+        "bytes": 12921
+      },
+      {
+        "path": "runtimes/antigravity/skill/atlas-weave/SKILL.md",
+        "sha256": "ac9cefecbaec350071724775661e9997dcc43a370739439c4c137cd2810db3d9",
+        "bytes": 4579
+      },
+      {
+        "path": "runtimes/codex/skill/atlas-weave/SKILL.md",
+        "sha256": "8b537c9161dfbdae8a8b8059cd57e81b236be08448e96bff9a0a5cf22ba682c9",
+        "bytes": 34442
+      },
+      {
+        "path": "runtimes/opencode/skill/atlas-weave/SKILL.md",
+        "sha256": "d3229aa937ed64cf2472c0a86011a5706cc3957cdbde514558470de75c3121e3",
+        "bytes": 28783
+      },
+      {
+        "path": "skills/atlas-weave/SKILL.md",
+        "sha256": "4edaa757f3b3bf0539af5cdb3efc680a18552f045a5f182397d73634764d2163",
+        "bytes": 32608
+      }
+    ],
+    "atlas": [
+      {
+        "path": "dist/antigravity/skills/atlas/SKILL.md",
+        "sha256": "ecf83e4d886b8d3928cfdebbebd5d539a44cbfc7fdde95ed7da26f8959e61b11",
+        "bytes": 12932
+      },
+      {
+        "path": "runtimes/antigravity/skill/atlas/SKILL.md",
+        "sha256": "0493ab05c5ae1099fb5c2ac6832ab1a6ffbd297e31eccd74f76877648ac5e4ab",
+        "bytes": 8607
+      },
+      {
+        "path": "runtimes/codex/skill/atlas/SKILL.md",
+        "sha256": "3857685c904873fbbeedf53e03a78d21b04a75f780dfa7716384eb6fee0a11df",
+        "bytes": 115558
+      },
+      {
+        "path": "runtimes/opencode/skill/atlas/SKILL.md",
+        "sha256": "820d16141041de381c0e5fac2773e8132eb19cc7d27832f09f91df4b03c60c33",
+        "bytes": 124847
+      },
+      {
+        "path": "skills/atlas/SKILL.md",
+        "sha256": "49d9ed5a47b32e08937678e5a32bb84e37763a7b1fcbc0a2cebb23d6ee2fd503",
+        "bytes": 126925
+      }
+    ]
+  },
+  "verified_payloads": 15,
+  "legacy_cases": 1480,
+  "mismatches": 0,
+  "native": {
+    "one": {
+      "workflow": "atlas",
+      "kind": "bugfix",
+      "domain": false,
+      "design": false,
+      "stop": null,
+      "pending": null
+    },
+    "combined": {
+      "workflow": "atlas-weave",
+      "kind": "bugfix",
+      "domain": false,
+      "design": false,
+      "stop": null,
+      "pending": null
+    },
+    "resume": {
+      "workflow": "atlas-resume",
+      "kind": "bugfix",
+      "domain": false,
+      "design": false,
+      "stop": "ResumeNeedsLedger",
+      "pending": "atlas-resume"
+    },
+    "ambiguous": {
+      "workflow": "atlas",
+      "kind": "bugfix",
+      "domain": false,
+      "design": false,
+      "stop": "AskUser",
+      "pending": "grilling"
+    },
+    "headless": {
+      "workflow": "atlas",
+      "kind": "bugfix",
+      "domain": false,
+      "design": false,
+      "stop": "HeadlessAmbiguity",
+      "pending": "grilling"
+    },
+    "fact": {
+      "workflow": "atlas",
+      "kind": "bugfix",
+      "domain": false,
+      "design": false,
+      "stop": "ResearchNeedsEvidence",
+      "pending": "research"
+    },
+    "refactor": {
+      "workflow": "atlas",
+      "kind": "refactor",
+      "domain": false,
+      "design": true,
+      "stop": "UnsupportedRefactor",
+      "pending": "codebase-design"
+    },
+    "test": {
+      "workflow": "atlas",
+      "kind": "test",
+      "domain": false,
+      "design": false,
+      "stop": "UnsupportedTestOnly",
+      "pending": "tdd"
+    },
+    "adr": {
+      "workflow": "atlas",
+      "kind": "bugfix",
+      "domain": true,
+      "design": false,
+      "stop": "MissingDomainContext",
+      "pending": "domain-modeling"
+    },
+    "terms": {
+      "workflow": "atlas",
+      "kind": "bugfix",
+      "domain": true,
+      "design": false,
+      "stop": null,
+      "pending": null
+    },
+    "design": {
+      "workflow": "atlas",
+      "kind": "feature",
+      "domain": false,
+      "design": true,
+      "stop": null,
+      "pending": null
+    },
+    "escape": {
+      "workflow": "atlas",
+      "kind": "bugfix",
+      "domain": false,
+      "design": false,
+      "stop": "InvalidPath",
+      "pending": null
+    }
+  },
+  "legacy_rendered_bytes_per_coder": {
+    "tdd": 8047,
+    "diagnosing-bugs": 9347
+  },
+  "added_guidance_bytes": [
+    182,
+    182
+  ],
+  "live_prompt_bytes": 28525,
+  "active": [
+    85,
+    98
+  ],
+  "challenge": "Blocked",
+  "revised_active": [
+    85,
+    101
+  ],
+  "revised_prompt_bytes": 33337
+}

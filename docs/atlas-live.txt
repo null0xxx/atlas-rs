@@ -1,0 +1,7 @@
+Atlas all_skipped ok=true count=1 collected=true
+all_skipped TestRun { runner_ok: true, passed: 0, collected: false } Blocked
+context TestRun { runner_ok: true, passed: 43, collected: true } Checking
+ledger TestRun { runner_ok: true, passed: 114, collected: true } Checking
+coverage TestRun { runner_ok: true, passed: 103, collected: true } Checking
+empty TestRun { runner_ok: false, passed: 0, collected: false } Blocked
+bad_target TestRun { runner_ok: false, passed: 0, collected: false } Blocked

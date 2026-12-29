@@ -1,0 +1,72 @@
+{
+  "facts": {
+    "approved_paths": [
+      "scripts/runcheck.py",
+      "scripts/runsignal.py"
+    ],
+    "domain_excerpt": "",
+    "intent": "settled",
+    "interface_change": false,
+    "kind": "bugfix",
+    "needs_external_fact": false,
+    "resume": false,
+    "terminology_change": false
+  },
+  "job": {
+    "goal": "Fix false green verification in Atlas: reject ambiguous Jest summaries and contradictory run records. Preserve signatures and valid legacy results.",
+    "max_calls": 8,
+    "max_prompt_bytes": 180000,
+    "min_tests": 85,
+    "regions": [
+      {
+        "context": "Python 3.11. Existing _JEST_TESTS_LINE_RE and _JEST_SUITES_LINE_RE are compiled re.MULTILINE regexes anchored at line start and end, no capturing groups. _last_int(regex,text) extracts the last matching number or zero. Keep existing helpers.",
+        "criterion": "Single Jest run. Require exactly one Tests: summary and at most one Test Suites: summary. Ambiguous duplicates in any order or missing Tests: must yield (0,0). On valid input retain the original (passed, failed tests plus failed suites) semantics. Also reject duplicate passed or failed counts within one summary line and overlong counts (more than 9 digits) with (0,0). Bound temporary storage for duplicate lines. Do not change count() or other functions.",
+        "file": "runsignal.py",
+        "original": "def _count_jest(output: str) -> tuple[int, int]:\n    \"\"\"``(passed, fail)`` for jest \u2014 gated on the ``Tests:`` summary line.\n\n    ``fail`` = failed *tests* PLUS failed Test *Suites*: a suite that fails to run\n    (a broken import) prints ``Test Suites: 1 failed`` while the ``Tests:`` line may\n    read ``0 failed`` \u2014 counting only ``failed`` tests would false-pass, so the\n    failed-suite count joins ``fail`` (R7 COR-FAILCOUNT).\n    \"\"\"\n    tests_line = _JEST_TESTS_LINE_RE.search(output)\n    if tests_line is None:\n        return (0, 0)\n    text = tests_line.group()\n    passed = _last_int(_PASSED_RE, text)\n    fail = _last_int(_FAILED_RE, text)\n    suites_line = _JEST_SUITES_LINE_RE.search(output)\n    if suites_line is not None:\n        fail += _last_int(_FAILED_RE, suites_line.group())\n    return (passed, fail)",
+        "regression": "import unittest\nfrom scripts import runsignal\n\nclass JestEvidence(unittest.TestCase):\n    def check(self, text, expected):\n        self.assertEqual(runsignal.count(text, (\"jest\",)), expected)\n    def test_pass_then_fail(self):\n        self.check(\"Tests: 3 passed\\nTests: 1 failed\", (0,False))\n    def test_fail_then_pass(self):\n        self.check(\"Tests: 1 failed\\nTests: 3 passed\", (0,False))\n    def test_duplicate_suites(self):\n        self.check(\"Test Suites: 1 passed\\nTests: 3 passed\\nTest Suites: 1 failed\", (0,False))\n    def test_zero_and_skipped(self):\n        self.check(\"Tests: 3 skipped, 3 total\", (0,False))\n        self.check(\"Tests: 0 passed\", (0,False))\n    def test_failed_suite(self):\n        self.check(\"Test Suites: 1 failed\\nTests: 3 passed\", (3,False))\n    def test_no_match(self):\n        self.check(\"LOG: Tests: 3 passed\", (0,False))\n    def test_plain(self):\n        self.check(\"Tests: 3 passed, 1 skipped, 4 total\", (3,True))\n    def test_duplicate_same(self):\n        self.check(\"Tests: 2 passed\\nTests: 2 passed\", (0,False))\n\nclass AmbiguousTally(unittest.TestCase):\n    def test_conflicting_counts_on_one_line(self):\n        self.assertEqual(runsignal.count(\"Tests: 1 failed, 0 failed, 2 passed, 3 total\", (\"jest\",)), (0,False))\n\nclass TallyLimits(unittest.TestCase):\n    def test_overlong(self):\n        for n in [10,5000]:\n            self.assertEqual(runsignal.count(\"Tests: \"+\"9\"*n+\" passed\", (\"jest\",)), (0,False))\n\n    def test_multiple_counts(self):\n        for text in [\"Tests: 1 passed, 2 passed\", \"Test Suites: 1 failed, 0 failed\\nTests: 3 passed\", \"Test Suites: 1 passed, 2 passed\\nTests: 3 passed\"]:\n            self.assertEqual(runsignal.count(text, (\"jest\",)), (0,False))\n"
+      },
+      {
+        "context": "Python 3.11. test_count and new_tests_collected come from runsignal.count. Return bool; do not mutate input.",
+        "criterion": "green(result) must be False for malformed input, require exact True ok and new_tests_collected plus strictly positive non-bool integer test_count. If optional returncode, timed_out or cap_exceeded is present, require respectively exact integer 0, exact False, or None. Accept omitted optional keys for compatibility.",
+        "file": "runcheck.py",
+        "original": "def green(result: dict) -> bool:\n    \"\"\"Return True iff a ``run`` result meets the V4 green bar.\n\n    Green requires ``ok`` (exit 0, no timeout) AND ``test_count > 0`` AND\n    ``new_tests_collected`` \u2014 a clean build with an empty/uncollected suite is\n    NOT green.\n    \"\"\"\n    return (\n        bool(result.get(\"ok\"))\n        and result.get(\"test_count\", 0) > 0\n        and bool(result.get(\"new_tests_collected\"))\n    )",
+        "regression": "import unittest\nfrom scripts import runcheck, runsignal\n\nclass Green(unittest.TestCase):\n    def test_old_record(self):\n        self.assertTrue(runcheck.green(dict(ok=True,test_count=1,new_tests_collected=True)))\n\n    def test_disagreement(self):\n        row = dict(ok=True,test_count=2,new_tests_collected=True)\n        for change in (dict(returncode=2),dict(timed_out=True),dict(cap_exceeded=\"memory\"),\n                       dict(ok=1),dict(test_count=True),dict(test_count=\"2\"),\n                       dict(test_count=-1),dict(new_tests_collected=\"false\")):\n            self.assertFalse(runcheck.green(row | change))\n\n    def test_success(self):\n        row = dict(ok=True,test_count=2,new_tests_collected=True,returncode=0,\n                   timed_out=False,cap_exceeded=None)\n        self.assertTrue(runcheck.green(row))\n\n    def test_seam(self):\n        for text in [\"Tests: 2 passed\\nTests: 1 failed\", \"Test Suites: 1 failed\\nTests: 2 passed\"]:\n            n,col = runsignal.count(text, (\"jest\",))\n            self.assertFalse(runcheck.green(dict(ok=True,test_count=n,new_tests_collected=col)))\n\n    def test_exit_dominates(self):\n        n,col = runsignal.count(\"Tests: 2 passed\", (\"jest\",))\n        for value in [1, -1, True, False, \"0\", 0.0]:\n            self.assertFalse(runcheck.green(dict(ok=True,test_count=n,new_tests_collected=col,returncode=value)))\n"
+      }
+    ],
+    "run": [
+      188,
+      47,
+      0,
+      231,
+      20,
+      130,
+      180,
+      49,
+      87,
+      124,
+      238,
+      24,
+      142,
+      106,
+      220,
+      30,
+      126,
+      114,
+      247,
+      46,
+      94,
+      240,
+      34,
+      154,
+      231,
+      129,
+      212,
+      122,
+      154,
+      141,
+      122,
+      155
+    ],
+    "suite": "test_runsignal*.py"
+  }
+}

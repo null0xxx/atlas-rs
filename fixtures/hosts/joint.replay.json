@@ -1,0 +1,130 @@
+[
+  {
+    "host": "agy",
+    "role": "context-scout",
+    "requested": "gemini-helium-low",
+    "reported": null,
+    "usage": {
+      "input": 14715,
+      "cache_read": 0,
+      "cache_write": 0,
+      "output": 144
+    },
+    "body": "{\"selected\":[0,1]}",
+    "session": "d3f712822759cc205385e8ba030834031bbe5e4ad4756f88aab8ef8731411e1b",
+    "prompt": "1ed9066aa650f48f147da98dc04b729c74c4d61582f9841d9d565a317bcf2b75",
+    "response": "318504a928677ce42892acc34d5de9cdca62eff0f33b921636fd70a7a2e2e47e"
+  },
+  {
+    "host": "claude",
+    "role": "planner",
+    "requested": "claude-sonnet-5-6",
+    "reported": "claude-sonnet-5-6",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 3569,
+      "output": 75
+    },
+    "body": "{\"nodes\":[{\"slot\":0,\"after\":[]},{\"slot\":1,\"after\":[]}]}",
+    "session": "9525fa00c87f182b3ddfacbd64db9ddee2c8b4d1f184880d901c9b56561753f8",
+    "prompt": "616a72a275141e22214174302fb410ff0e79ae93188a9ecc69279506aadff523",
+    "response": "1e1e1b70e52e580c4adfd9d12c803c516b5f3bc4f789f0e556659b9254bf60ca"
+  },
+  {
+    "host": "codex",
+    "role": "elite-coder",
+    "requested": "gpt-6.3-astra",
+    "reported": null,
+    "usage": {
+      "input": 3479,
+      "cache_read": 9344,
+      "cache_write": 0,
+      "output": 362
+    },
+    "body": "{\"replacement\":\"def _count_jest(output: str) -> tuple[int, int]:\\n    \\\"\\\"\\\"Return passed tests and failed tests plus failed suites for one Jest run.\\\"\\\"\\\"\\n    import re\\n\\n    tests = _JEST_TESTS_LINE_RE.finditer(output)\\n    tests_line = next(tests, None)\\n    if tests_line is None or next(tests, None) is not None:\\n        return (0, 0)\\n\\n    suites = _JEST_SUITES_LINE_RE.finditer(output)\\n    suites_line = next(suites, None)\\n    if next(suites, None) is not None:\\n        return (0, 0)\\n\\n    for line in (tests_line, suites_line):\\n        if line is None:\\n            continue\\n        text = line.group()\\n        if re.search(r'\\\\d{10}', text):\\n            return (0, 0)\\n        for regex in (_PASSED_RE, _FAILED_RE):\\n            matches = regex.finditer(text)\\n            if next(matches, None) is not None and next(matches, None) is not None:\\n                return (0, 0)\\n\\n    passed = _last_int(_PASSED_RE, tests_line.group())\\n    fail = _last_int(_FAILED_RE, tests_line.group())\\n    if suites_line is not None:\\n        fail += _last_int(_FAILED_RE, suites_line.group())\\n    return (passed, fail)\"}",
+    "session": "6a6bca65e8f9f391b02b05756617c26b928b07869708c6d5e48c85f845996e52",
+    "prompt": "c8617d2318470b208deba04ed12c7926d9eac884790d1c56f8734d4a04fa0b46",
+    "response": "738f46eed71fb0b4b0f8563fd6d47efeeb5b087f646aa5b33a6998b0cbbe23a6"
+  },
+  {
+    "host": "agy",
+    "role": "elite-coder",
+    "requested": "gemini-helium-low",
+    "reported": null,
+    "usage": {
+      "input": 14403,
+      "cache_read": 0,
+      "cache_write": 0,
+      "output": 1218
+    },
+    "body": "{\"replacement\":\"def green(result: dict) -> bool:\\n    \\\"\\\"\\\"Return True iff a ``run`` result meets the V4 green bar.\\n\\n    Green requires ``ok`` (exit 0, no timeout) AND ``test_count > 0`` AND\\n    ``new_tests_collected`` \u2014 a clean build with an empty/uncollected suite is\\n    NOT green.\\n    \\\"\\\"\\\"\\n    if not isinstance(result, dict):\\n        return False\\n    if result.get(\\\"ok\\\") is not True:\\n        return False\\n    if result.get(\\\"new_tests_collected\\\") is not True:\\n        return False\\n    test_count = result.get(\\\"test_count\\\")\\n    if isinstance(test_count, bool) or not isinstance(test_count, int) or test_count <= 0:\\n        return False\\n    if \\\"returncode\\\" in result:\\n        returncode = result[\\\"returncode\\\"]\\n        if isinstance(returncode, bool) or not isinstance(returncode, int) or returncode != 0:\\n            return False\\n    if \\\"timed_out\\\" in result and result[\\\"timed_out\\\"] is not False:\\n        return False\\n    if \\\"cap_exceeded\\\" in result and result[\\\"cap_exceeded\\\"] is not None:\\n        return False\\n    return True\"}",
+    "session": "ac5838266aa4b2dc687ec13b601d46ab5a5f4c468e3249d4fa2970dd711ddaf7",
+    "prompt": "8b74c775bfbc8e381118f789ac55364deddb80e1e195fe3d72c85c187267a346",
+    "response": "c79cf54370c09b2c23d2de1f3833bc580da1aac669c11cf3085279ae8780c8b8"
+  },
+  {
+    "host": "claude",
+    "role": "correctness-critic",
+    "requested": "claude-sonnet-5-6",
+    "reported": "claude-sonnet-5-6",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 5315,
+      "output": 980
+    },
+    "body": "{\"examined\":[0,1],\"issues\":[]}",
+    "session": "a460e026b8d902e5176d4530354dbba26e1345ce78f47e94200485d8d3a7a57d",
+    "prompt": "126f32ef895519b4db22e9beafd49025ba7b2d355fbf12057c085470a4dca4f9",
+    "response": "2416835bf42d39341e3e3da9c24cf7ca614beea82cdd6f48aecf1ce606919b07"
+  },
+  {
+    "host": "opencode",
+    "role": "code-quality-critic",
+    "requested": "opencode-go/deepseek-v4.1-flash",
+    "reported": null,
+    "usage": {
+      "input": 2699,
+      "cache_read": 256,
+      "cache_write": 0,
+      "output": 8396
+    },
+    "body": "{\"examined\":[0,1],\"issues\":[{\"slot\":0,\"severity\":\"Low\",\"evidence\":\"The replacement deletes the original docstring rationale that failed suites are added to `fail` because a suite that fails to run (for example, a broken import) can still print `Tests: 0 failed` and would otherwise false-pass; the non-obvious `fail +=` failed-suite behavior is now undocumented.\"}]}",
+    "session": "ff4ea70b304c145fb3b4500be30a1fe69cbfc04e1036e90f7df376eb730b6623",
+    "prompt": "ce49a71d957f2216f69e0407287add37f44924b66a7dcb703b130df367dcead3",
+    "response": "0e3a7c1353eaed8f9d82c696fdd1f1285fcdda2f36fddeed7c6c8fccea883310"
+  },
+  {
+    "host": "agy",
+    "role": "security-critic",
+    "requested": "gemini-helium-low",
+    "reported": null,
+    "usage": {
+      "input": 15544,
+      "cache_read": 0,
+      "cache_write": 0,
+      "output": 1909
+    },
+    "body": "{\"examined\":[0,1],\"issues\":[]}",
+    "session": "244c39220f86364278b0d1c3b10e04344e904b6bbcf66e615512c282242b2a25",
+    "prompt": "d17f6348740a2a12e81564c23bda86b04120df2d9b7cb41e4cb5b17ccfa544df",
+    "response": "2416835bf42d39341e3e3da9c24cf7ca614beea82cdd6f48aecf1ce606919b07"
+  },
+  {
+    "host": "codex",
+    "role": "integration-critic",
+    "requested": "gpt-6.3-astra",
+    "reported": null,
+    "usage": {
+      "input": 4368,
+      "cache_read": 9344,
+      "cache_write": 0,
+      "output": 15
+    },
+    "body": "{\"examined\":[0,1],\"issues\":[]}",
+    "session": "13d83bec2ccd05d4dfb3ae25a0aaa523706431b5434dac1e4c640037e0749e57",
+    "prompt": "0f46d36312b792a40a33237c116b0ec2f9564b12ed2be6b5d7523327ba55c4a0",
+    "response": "2416835bf42d39341e3e3da9c24cf7ca614beea82cdd6f48aecf1ce606919b07"
+  }
+]

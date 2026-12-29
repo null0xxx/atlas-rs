@@ -1,0 +1,67 @@
+{
+  "mode": {
+    "shared": [
+      "claude",
+      "codex",
+      "agy",
+      "opencode"
+    ]
+  },
+  "profiles": [
+    {
+      "host": "claude",
+      "model": "claude-sonnet-5-6",
+      "family": "claude",
+      "grants": [
+        "planner",
+        "correctness-critic"
+      ],
+      "calls": 2,
+      "weight": 1
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "family": "codex",
+      "grants": [
+        "elite-coder",
+        "integration-critic"
+      ],
+      "calls": 2,
+      "weight": 1
+    },
+    {
+      "host": "agy",
+      "model": "gemini-helium-low",
+      "family": "agy",
+      "grants": [
+        "context-scout",
+        "elite-coder",
+        "security-critic"
+      ],
+      "calls": 3,
+      "weight": 1
+    },
+    {
+      "host": "opencode",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "family": "opencode",
+      "grants": [
+        "code-quality-critic"
+      ],
+      "calls": 1,
+      "weight": 1
+    }
+  ],
+  "max_calls": 8,
+  "max_tokens": 256000,
+  "windows": {
+    "context-scout": 32000,
+    "planner": 32000,
+    "elite-coder": 32000,
+    "correctness-critic": 32000,
+    "code-quality-critic": 32000,
+    "security-critic": 32000,
+    "integration-critic": 32000
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "issued": [
+    4,
+    1,
+    2,
+    4
+  ],
+  "active": 101,
+  "phase": "Ready",
+  "same_tree": true,
+  "charged": "64916",
+  "new_tokens": 44796,
+  "add": [
+    "Ready",
+    "verification_repeated",
+    11
+  ],
+  "retain": [
+    "Ready",
+    "verification_repeated",
+    10
+  ],
+  "producer": [
+    "Blocked",
+    "verification_repeated",
+    6
+  ],
+  "remove": [
+    "Blocked",
+    "removed_dependency",
+    5
+  ],
+  "cycle": [
+    "Blocked",
+    "invalid_graph",
+    5
+  ],
+  "same": [
+    "Blocked",
+    "no_progress",
+    7
+  ],
+  "budget": [
+    "Blocked",
+    "branch_limit",
+    4
+  ],
+  "clean": [
+    "Ready",
+    "no_repair",
+    8
+  ]
+}

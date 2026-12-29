@@ -1,0 +1,83 @@
+{
+  "issued": [
+    4,
+    1,
+    4
+  ],
+  "target": 0,
+  "phase": "Ready",
+  "active": 101,
+  "tree": [
+    245,
+    32,
+    244,
+    186,
+    11,
+    108,
+    152,
+    191,
+    98,
+    0,
+    130,
+    23,
+    103,
+    68,
+    8,
+    66,
+    118,
+    61,
+    194,
+    244,
+    215,
+    203,
+    76,
+    203,
+    230,
+    54,
+    97,
+    128,
+    113,
+    139,
+    96,
+    197
+  ],
+  "charged": "54622",
+  "live_tokens": 34502,
+  "clean_calls": 8,
+  "scripted_green_target": 1,
+  "same": [
+    "no_progress",
+    "stop",
+    5
+  ],
+  "dependency": [
+    "dependency",
+    "planner_review",
+    4
+  ],
+  "two_red": [
+    "not_unique",
+    "planner_review",
+    4
+  ],
+  "interaction": [
+    "inconclusive",
+    "supervisor_investigation",
+    4
+  ],
+  "persistent": [
+    "verification_repeated",
+    "stop",
+    5
+  ],
+  "budget": [
+    "review_prompt_reserve",
+    "stop",
+    4
+  ],
+  "high": [
+    "verification_repeated",
+    "human_triage",
+    9
+  ]
+}

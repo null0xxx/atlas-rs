@@ -1,0 +1,64 @@
+{
+  "facts": {
+    "approved_paths": [
+      "scripts/runcheck.py"
+    ],
+    "domain_excerpt": "",
+    "intent": "settled",
+    "interface_change": false,
+    "kind": "bugfix",
+    "needs_external_fact": false,
+    "resume": false,
+    "terminology_change": false
+  },
+  "job": {
+    "goal": "Correct scripts/runcheck.py green(result) in Atlas to prevent false successful test claims. Preserve its signature and valid legacy records.",
+    "max_calls": 6,
+    "max_prompt_bytes": 180000,
+    "min_tests": 85,
+    "regions": [
+      {
+        "context": "Python 3.11. test_count and new_tests_collected come from runsignal.count. Return bool; do not mutate input.",
+        "criterion": "green(result) must be False for malformed input, require exact True ok and new_tests_collected plus strictly positive non-bool integer test_count. If optional returncode, timed_out or cap_exceeded is present, require respectively exact integer 0, exact False, or None. Accept omitted optional keys for compatibility.",
+        "file": "runcheck.py",
+        "original": "def green(result: dict) -> bool:\n    \"\"\"Return True iff a ``run`` result meets the V4 green bar.\n\n    Green requires ``ok`` (exit 0, no timeout) AND ``test_count > 0`` AND\n    ``new_tests_collected`` \u2014 a clean build with an empty/uncollected suite is\n    NOT green.\n    \"\"\"\n    return (\n        bool(result.get(\"ok\"))\n        and result.get(\"test_count\", 0) > 0\n        and bool(result.get(\"new_tests_collected\"))\n    )",
+        "regression": "import unittest\nfrom scripts import runcheck, runsignal\n\nclass Green(unittest.TestCase):\n    def test_old_record(self):\n        self.assertTrue(runcheck.green(dict(ok=True,test_count=1,new_tests_collected=True)))\n\n    def test_disagreement(self):\n        row = dict(ok=True,test_count=2,new_tests_collected=True)\n        for change in (dict(returncode=2),dict(timed_out=True),dict(cap_exceeded=\"memory\"),\n                       dict(ok=1),dict(test_count=True),dict(test_count=\"2\"),\n                       dict(test_count=-1),dict(new_tests_collected=\"false\")):\n            self.assertFalse(runcheck.green(row | change))\n\n    def test_success(self):\n        row = dict(ok=True,test_count=2,new_tests_collected=True,returncode=0,\n                   timed_out=False,cap_exceeded=None)\n        self.assertTrue(runcheck.green(row))\n\n    def test_exit_status_type(self):\n        row=dict(ok=True,test_count=2,new_tests_collected=True)\n        for value in (False,True,\"0\",0.0,None):\n            self.assertFalse(runcheck.green(row | dict(returncode=value)))\n    def test_malformed(self):\n        for value in (None,False,(),[],{},42):\n            try: observed=runcheck.green(value)\n            except (TypeError,AttributeError): self.fail(\"malformed input raised\")\n            self.assertIs(observed,False)\n"
+      }
+    ],
+    "run": [
+      36,
+      18,
+      107,
+      101,
+      33,
+      205,
+      95,
+      12,
+      29,
+      239,
+      105,
+      226,
+      84,
+      60,
+      168,
+      179,
+      6,
+      139,
+      104,
+      37,
+      224,
+      202,
+      77,
+      209,
+      72,
+      152,
+      99,
+      134,
+      122,
+      105,
+      236,
+      38
+    ],
+    "suite": "test_runsignal*.py"
+  }
+}

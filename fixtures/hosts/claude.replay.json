@@ -1,0 +1,98 @@
+[
+  {
+    "host": "claude",
+    "role": "context-scout",
+    "requested": "claude-sonnet-5-6",
+    "reported": "claude-sonnet-5-6",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 3571,
+      "output": 11
+    },
+    "body": "{\"selected\":[0]}",
+    "session": "a0b3e2b0f09a03737ecfa4c2744150cbcc0fa1573ef0d4b0c53f4d4dd65d280a",
+    "prompt": "a8565e117d0ee8677f699bb9cdb7c8f4800ac2bc06a774af2dd35d2d1c77a9a5",
+    "response": "e6076cc0e0d98dec62fbdc3eb9fd4f2ae05af6dec4f169e857d690137fc9e4ac"
+  },
+  {
+    "host": "claude",
+    "role": "planner",
+    "requested": "claude-sonnet-5-6",
+    "reported": "claude-sonnet-5-6",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 3390,
+      "output": 24
+    },
+    "body": "{\"nodes\":[{\"slot\":0,\"after\":[]}]}",
+    "session": "7be5cec08193e434cd1f1724a8a132cfc9eabadaa7e213b78219d3472684d6d0",
+    "prompt": "a2d8cc99ef5a83580bb8553df527d9130508461d8beddffa873d6e069d95eb38",
+    "response": "09a71d9e04db9e1d158a979fe7cf2faa5720519e304effdbf04154d5517f2703"
+  },
+  {
+    "host": "claude",
+    "role": "elite-coder",
+    "requested": "claude-sonnet-5-6",
+    "reported": "claude-sonnet-5-6",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 3705,
+      "output": 679
+    },
+    "body": "{\"replacement\":\"def green(result: dict) -> bool:\\n    \\\"\\\"\\\"Return True iff a ``run`` result meets the V4 green bar.\\n\\n    Green requires ``ok`` to be exactly True, ``test_count`` to be a positive\\n    non-bool integer, AND ``new_tests_collected`` to be exactly True. A clean\\n    build with an empty/uncollected suite is NOT green.\\n\\n    The optional keys ``returncode``, ``timed_out`` and ``cap_exceeded``, when\\n    present, must be integer 0, False and None respectively. Malformed input\\n    is never green.\\n    \\\"\\\"\\\"\\n    if not isinstance(result, dict):\\n        return False\\n    test_count = result.get(\\\"test_count\\\")\\n    returncode = result.get(\\\"returncode\\\", 0)\\n    return (\\n        result.get(\\\"ok\\\") is True\\n        and type(test_count) is int\\n        and test_count > 0\\n        and result.get(\\\"new_tests_collected\\\") is True\\n        and type(returncode) is int\\n        and returncode == 0\\n        and result.get(\\\"timed_out\\\", False) is False\\n        and result.get(\\\"cap_exceeded\\\") is None\\n    )\\n\"}",
+    "session": "608c74c3016137ca1c4d1d74ee0c4c8750b9065c4c4dac89015663465dc221c8",
+    "prompt": "3557081c7fa005c8a441478904655ba5c2ed13904a1697ffe64d439000c5989c",
+    "response": "432ed0089945d83c9d8fd23dab49bdf841548e67163c19e83a5f22da65aa7886"
+  },
+  {
+    "host": "claude",
+    "role": "correctness-critic",
+    "requested": "claude-sonnet-5-6",
+    "reported": "claude-sonnet-5-6",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 4126,
+      "output": 262
+    },
+    "body": "{\"examined\":[0],\"issues\":[]}",
+    "session": "cf79679950c4e3664cbbe0de7a9dbaf057af198c0f17c1c308d864fb9fe65e40",
+    "prompt": "fa08fa222f4dff1911f8044c2c90d51301dc3c3761ea3255cc477b1a6918fc73",
+    "response": "c00ccd89dfcd269da91f52c8c9f02afe22c6d02f11fd4140f1649e0b0fc0cbfc"
+  },
+  {
+    "host": "claude",
+    "role": "code-quality-critic",
+    "requested": "claude-sonnet-5-6",
+    "reported": "claude-sonnet-5-6",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 4122,
+      "output": 198
+    },
+    "body": "{\"examined\":[0],\"issues\":[]}",
+    "session": "c9deb4997ec33523c16ff8d5f9256500fed7bff2a5fe3213de699fa1cd698154",
+    "prompt": "c56e4e249bcd8883f3db5e09514bac0971b3910be5e95e6df32c6f66e0d00873",
+    "response": "c00ccd89dfcd269da91f52c8c9f02afe22c6d02f11fd4140f1649e0b0fc0cbfc"
+  },
+  {
+    "host": "claude",
+    "role": "security-critic",
+    "requested": "claude-sonnet-5-6",
+    "reported": "claude-sonnet-5-6",
+    "usage": {
+      "input": 2,
+      "cache_read": 649,
+      "cache_write": 4123,
+      "output": 188
+    },
+    "body": "{\"examined\":[0],\"issues\":[]}",
+    "session": "8bb69b0050d95a623e98db8b8fc7299c254588833c38adfe23acb736990285b2",
+    "prompt": "759edcea7f1fad38ec6eecb01f1575e6920d2290d8a7db23844f0587ef32a961",
+    "response": "c00ccd89dfcd269da91f52c8c9f02afe22c6d02f11fd4140f1649e0b0fc0cbfc"
+  }
+]

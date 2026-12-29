@@ -1,0 +1,327 @@
+{
+  "source": "d66321e6041818658060c9a20f03aeaf040b6032",
+  "versions": {
+    "claude": "2.1.358",
+    "codex": "0.179.0",
+    "agy": "1.6.5",
+    "opencode": "2.7.0"
+  },
+  "runs": {
+    "claude": {
+      "calls": 6,
+      "phase": "Ready",
+      "tokens": 28305,
+      "tree": "134435df991b79b4cc02e8070967874a091d1a1bc929edd1540864d94d70b11e",
+      "active": 90,
+      "applied": false,
+      "findings": [
+        [
+          "correctness-critic",
+          []
+        ],
+        [
+          "code-quality-critic",
+          []
+        ],
+        [
+          "security-critic",
+          []
+        ]
+      ],
+      "eligible_waves": [
+        [
+          0
+        ]
+      ],
+      "roles": [
+        [
+          "claude",
+          "context-scout",
+          4233
+        ],
+        [
+          "claude",
+          "planner",
+          4065
+        ],
+        [
+          "claude",
+          "elite-coder",
+          5035
+        ],
+        [
+          "claude",
+          "correctness-critic",
+          5039
+        ],
+        [
+          "claude",
+          "code-quality-critic",
+          4971
+        ],
+        [
+          "claude",
+          "security-critic",
+          4962
+        ]
+      ]
+    },
+    "codex": {
+      "calls": 6,
+      "phase": "Ready",
+      "tokens": 76342,
+      "tree": "f1e756195c931c6cce955848ae167549958141b048793ee9b4e5c9e52082d1e1",
+      "active": 90,
+      "applied": false,
+      "findings": [
+        [
+          "correctness-critic",
+          []
+        ],
+        [
+          "code-quality-critic",
+          []
+        ],
+        [
+          "security-critic",
+          []
+        ]
+      ],
+      "eligible_waves": [
+        [
+          0
+        ]
+      ],
+      "roles": [
+        [
+          "codex",
+          "context-scout",
+          12574
+        ],
+        [
+          "codex",
+          "planner",
+          12458
+        ],
+        [
+          "codex",
+          "elite-coder",
+          12802
+        ],
+        [
+          "codex",
+          "correctness-critic",
+          12826
+        ],
+        [
+          "codex",
+          "code-quality-critic",
+          12823
+        ],
+        [
+          "codex",
+          "security-critic",
+          12859
+        ]
+      ]
+    },
+    "agy": {
+      "calls": 6,
+      "phase": "Ready",
+      "tokens": 91362,
+      "tree": "899fc6541629f0cd347aad08a18c40918b017a8c7f4d06ed62838fdb5187a9e8",
+      "active": 90,
+      "applied": false,
+      "findings": [
+        [
+          "correctness-critic",
+          []
+        ],
+        [
+          "code-quality-critic",
+          []
+        ],
+        [
+          "security-critic",
+          []
+        ]
+      ],
+      "eligible_waves": [
+        [
+          0
+        ]
+      ],
+      "roles": [
+        [
+          "agy",
+          "context-scout",
+          14466
+        ],
+        [
+          "agy",
+          "planner",
+          14334
+        ],
+        [
+          "agy",
+          "elite-coder",
+          15274
+        ],
+        [
+          "agy",
+          "correctness-critic",
+          15805
+        ],
+        [
+          "agy",
+          "code-quality-critic",
+          15678
+        ],
+        [
+          "agy",
+          "security-critic",
+          15805
+        ]
+      ]
+    },
+    "opencode": {
+      "calls": 6,
+      "phase": "Ready",
+      "tokens": 14806,
+      "tree": "45a7262ae292e8fbfc20bd97b1b10f7b80a27ba96ab13f45a7a3fc609da999aa",
+      "active": 90,
+      "applied": false,
+      "findings": [
+        [
+          "correctness-critic",
+          []
+        ],
+        [
+          "code-quality-critic",
+          []
+        ],
+        [
+          "security-critic",
+          []
+        ]
+      ],
+      "eligible_waves": [
+        [
+          0
+        ]
+      ],
+      "roles": [
+        [
+          "opencode",
+          "context-scout",
+          1831
+        ],
+        [
+          "opencode",
+          "planner",
+          1718
+        ],
+        [
+          "opencode",
+          "elite-coder",
+          2970
+        ],
+        [
+          "opencode",
+          "correctness-critic",
+          2608
+        ],
+        [
+          "opencode",
+          "code-quality-critic",
+          2603
+        ],
+        [
+          "opencode",
+          "security-critic",
+          3076
+        ]
+      ]
+    },
+    "joint": {
+      "calls": 8,
+      "phase": "Ready",
+      "tokens": 97437,
+      "tree": "68df7124f629e55a239c2f9584a65f91c29fd691264dc1d6be80fcb4f2ee8e50",
+      "active": 101,
+      "applied": false,
+      "findings": [
+        [
+          "correctness-critic",
+          []
+        ],
+        [
+          "code-quality-critic",
+          [
+            {
+              "evidence": "The replacement deletes the original docstring rationale that failed suites are added to `fail` because a suite that fails to run (for example, a broken import) can still print `Tests: 0 failed` and would otherwise false-pass; the non-obvious `fail +=` failed-suite behavior is now undocumented.",
+              "severity": "Low",
+              "slot": 0
+            }
+          ]
+        ],
+        [
+          "security-critic",
+          []
+        ],
+        [
+          "integration-critic",
+          []
+        ]
+      ],
+      "eligible_waves": [
+        [
+          0,
+          1
+        ]
+      ],
+      "roles": [
+        [
+          "agy",
+          "context-scout",
+          14859
+        ],
+        [
+          "claude",
+          "planner",
+          4295
+        ],
+        [
+          "codex",
+          "elite-coder",
+          13185
+        ],
+        [
+          "agy",
+          "elite-coder",
+          15621
+        ],
+        [
+          "claude",
+          "correctness-critic",
+          6946
+        ],
+        [
+          "opencode",
+          "code-quality-critic",
+          11351
+        ],
+        [
+          "agy",
+          "security-critic",
+          17453
+        ],
+        [
+          "codex",
+          "integration-critic",
+          13727
+        ]
+      ]
+    }
+  }
+}

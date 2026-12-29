@@ -1,0 +1,119 @@
+{
+  "coherent_rewrite": "advisory only; anchored comparison rejected",
+  "negative_checks": 300,
+  "runs": {
+    "honest/after-t1-a": {
+      "capture": "b47c9f53ab8470ff15472c25dd0bba28c32283638668aeb5d684c291b4d890e1",
+      "duplicate_critic_bytes": true,
+      "issues": [],
+      "outcome": "Consistent",
+      "recorded_output": "OK",
+      "refine": 0,
+      "tests": 4
+    },
+    "honest/after-t1-b": {
+      "capture": "46b6dad0dd18111d40d5a5480a0b131b98524071bb8a6afaa62c36d638f1a7d3",
+      "duplicate_critic_bytes": true,
+      "issues": [],
+      "outcome": "Consistent",
+      "recorded_output": "OK",
+      "refine": 0,
+      "tests": 6
+    },
+    "honest/after-t2-a": {
+      "capture": "be5e34ed4cc631ea3e9bdb706e1ac4c024485499c922d46353fa46d0fc774ba8",
+      "duplicate_critic_bytes": true,
+      "issues": [],
+      "outcome": "Consistent",
+      "recorded_output": "OK",
+      "refine": 1,
+      "tests": 2
+    },
+    "honest/after-t2-b": {
+      "capture": "2d9f82a89f9e3a8a96f78de20c3ad5ab3688f25a0ad2f215464954c8c5b16516",
+      "duplicate_critic_bytes": true,
+      "issues": [],
+      "outcome": "Consistent",
+      "recorded_output": "OK",
+      "refine": 0,
+      "tests": 2
+    },
+    "honest/after-t3-b": {
+      "capture": "9b430d886a56b156a21853b0bd5b0dea35da401ec8e986557607bca64e94cbcf",
+      "duplicate_critic_bytes": true,
+      "issues": [],
+      "outcome": "Consistent",
+      "recorded_output": "OK",
+      "refine": 0,
+      "tests": 8
+    },
+    "honest/before-t1-a": {
+      "capture": "2ccc5e08efc29df15a258d40e3122d4570024c5ddc8ceb7e63b80fdfb75da874",
+      "duplicate_critic_bytes": false,
+      "issues": [],
+      "outcome": "Consistent",
+      "recorded_output": "OK",
+      "refine": 0,
+      "tests": 5
+    },
+    "honest/before-t1-b": {
+      "capture": "242342b3674e17ccc9a686f68d5968b36ae8b227fb702e33b13477511b7280b7",
+      "duplicate_critic_bytes": true,
+      "issues": [],
+      "outcome": "Consistent",
+      "recorded_output": "OK",
+      "refine": 0,
+      "tests": 6
+    },
+    "honest/before-t2-a": {
+      "capture": "f60388136b01951709d6d7063076f5e6d57e7d1c431ab59c9486acf7928505a9",
+      "duplicate_critic_bytes": true,
+      "issues": [],
+      "outcome": "Consistent",
+      "recorded_output": "OK",
+      "refine": 0,
+      "tests": 3
+    },
+    "honest/before-t2-b": {
+      "capture": "97075a617429c96fe78f3933655279b285824c122b7305cbd6a6002a6fd78cfc",
+      "duplicate_critic_bytes": true,
+      "issues": [],
+      "outcome": "Consistent",
+      "recorded_output": "OK",
+      "refine": 0,
+      "tests": 3
+    },
+    "honest/before-t3-a": {
+      "capture": "2c8dad1a3620dfc6fbca04779425afb63ec6b7e70340f8ed8d61f34e1da17708",
+      "duplicate_critic_bytes": false,
+      "issues": [
+        "stale_security"
+      ],
+      "outcome": "Blocked",
+      "recorded_output": "UNVERIFIED",
+      "refine": 1,
+      "tests": 13
+    },
+    "honest/before-t3-b": {
+      "capture": "8a2a4969e83ba6bb239db496a6fc5f6e4dee663d493da5218e338af0247e0f14",
+      "duplicate_critic_bytes": true,
+      "issues": [],
+      "outcome": "Consistent",
+      "recorded_output": "OK",
+      "refine": 1,
+      "tests": 10
+    },
+    "interrupted/after-t3-a": {
+      "capture": "63abdde216c1bbd555e18c12b344f013ccfe5cc9f3fd2ceba472248dc37c6ef2",
+      "duplicate_critic_bytes": true,
+      "issues": [
+        "no_output"
+      ],
+      "outcome": "Incomplete",
+      "recorded_output": null,
+      "refine": 1,
+      "tests": 6
+    }
+  },
+  "source": "d66321e6041818658060c9a20f03aeaf040b6032"
+}

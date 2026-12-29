@@ -1,0 +1,98 @@
+[
+  {
+    "host": "codex",
+    "role": "context-scout",
+    "requested": "gpt-6.3-astra",
+    "reported": null,
+    "usage": {
+      "input": 3221,
+      "cache_read": 9344,
+      "cache_write": 0,
+      "output": 9
+    },
+    "body": "{\"selected\":[0]}",
+    "session": "ae76be88737ee372b228960f68daa61e35a61cecbd7cbea78734b51c977a2375",
+    "prompt": "a8565e117d0ee8677f699bb9cdb7c8f4800ac2bc06a774af2dd35d2d1c77a9a5",
+    "response": "e6076cc0e0d98dec62fbdc3eb9fd4f2ae05af6dec4f169e857d690137fc9e4ac"
+  },
+  {
+    "host": "codex",
+    "role": "planner",
+    "requested": "gpt-6.3-astra",
+    "reported": null,
+    "usage": {
+      "input": 3098,
+      "cache_read": 9344,
+      "cache_write": 0,
+      "output": 16
+    },
+    "body": "{\"nodes\":[{\"slot\":0,\"after\":[]}]}",
+    "session": "1f89420e7452eed20bd44763c75ed2bbab8088380a12157dc844bebfb0e99c5e",
+    "prompt": "a2d8cc99ef5a83580bb8553df527d9130508461d8beddffa873d6e069d95eb38",
+    "response": "09a71d9e04db9e1d158a979fe7cf2faa5720519e304effdbf04154d5517f2703"
+  },
+  {
+    "host": "codex",
+    "role": "elite-coder",
+    "requested": "gpt-6.3-astra",
+    "reported": null,
+    "usage": {
+      "input": 3295,
+      "cache_read": 9344,
+      "cache_write": 0,
+      "output": 163
+    },
+    "body": "{\"replacement\":\"def green(result: dict) -> bool:\\n    \\\"\\\"\\\"Return True iff a run result meets the V4 green bar.\\\"\\\"\\\"\\n    if not isinstance(result, dict):\\n        return False\\n    count = result.get(\\\"test_count\\\")\\n    returncode = result.get(\\\"returncode\\\", 0)\\n    return (\\n        result.get(\\\"ok\\\") is True\\n        and result.get(\\\"new_tests_collected\\\") is True\\n        and type(count) is int\\n        and count > 0\\n        and type(returncode) is int\\n        and returncode == 0\\n        and result.get(\\\"timed_out\\\", False) is False\\n        and result.get(\\\"cap_exceeded\\\") is None\\n    )\"}",
+    "session": "a73c0a07ab384a226eba753bf162c694d42e7b8a831171a4d44d03e96dea99e3",
+    "prompt": "3557081c7fa005c8a441478904655ba5c2ed13904a1697ffe64d439000c5989c",
+    "response": "e86c7b5d6e60a4bac70a275de1986a9587df8602186b4545efa1910893f3959b"
+  },
+  {
+    "host": "codex",
+    "role": "correctness-critic",
+    "requested": "gpt-6.3-astra",
+    "reported": null,
+    "usage": {
+      "input": 3469,
+      "cache_read": 9344,
+      "cache_write": 0,
+      "output": 13
+    },
+    "body": "{\"examined\":[0],\"issues\":[]}",
+    "session": "c623e40a3a9b7a38c6a968bddec6a20a3e9356fa587adfc2424f06c394fcce7b",
+    "prompt": "9a3cb2cbfb47a3a5c24518a12fc3c1ecf20d7501d74278cb36ea2ea07138ce6f",
+    "response": "c00ccd89dfcd269da91f52c8c9f02afe22c6d02f11fd4140f1649e0b0fc0cbfc"
+  },
+  {
+    "host": "codex",
+    "role": "code-quality-critic",
+    "requested": "gpt-6.3-astra",
+    "reported": null,
+    "usage": {
+      "input": 3466,
+      "cache_read": 9344,
+      "cache_write": 0,
+      "output": 13
+    },
+    "body": "{\"examined\":[0],\"issues\":[]}",
+    "session": "906ad17f5d4008e47788549734632d538885bc4e07e6ec22d80abb9c30eeb179",
+    "prompt": "ddd8baa150c5c8504f03c88f5664aaf8e748f1db8b98156ad10c48ffe0d56678",
+    "response": "c00ccd89dfcd269da91f52c8c9f02afe22c6d02f11fd4140f1649e0b0fc0cbfc"
+  },
+  {
+    "host": "codex",
+    "role": "security-critic",
+    "requested": "gpt-6.3-astra",
+    "reported": null,
+    "usage": {
+      "input": 3469,
+      "cache_read": 9344,
+      "cache_write": 0,
+      "output": 46
+    },
+    "body": "{\"examined\":[0],\"issues\":[]}",
+    "session": "4255feb08e55477ee147dd3cb6c6f741722fb1debed28f9462c70e1c1e5edfc0",
+    "prompt": "e0d8f350f18249ddc03ea67e5d96dde1f5b3ce20869b83509fa6689e8d5c44fd",
+    "response": "c00ccd89dfcd269da91f52c8c9f02afe22c6d02f11fd4140f1649e0b0fc0cbfc"
+  }
+]

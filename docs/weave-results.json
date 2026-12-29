@@ -1,0 +1,102 @@
+{
+  "live": {
+    "local_overlap_us": 5996344,
+    "coder_peak_bytes": [
+      112553984,
+      106463232
+    ],
+    "active": 101,
+    "charged": 47768,
+    "same_tree_on_replay": true
+  },
+  "ordered": {
+    "status": "Ready",
+    "calls": 10,
+    "batches": [
+      [
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        3
+      ]
+    ],
+    "tree": "51d75bc68d3553842e804ac182b3f9e6362b70bfceaef33ab96f157666973db1"
+  },
+  "reverse": {
+    "status": "Ready",
+    "calls": 10,
+    "batches": [
+      [
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        3
+      ]
+    ],
+    "tree": "51d75bc68d3553842e804ac182b3f9e6362b70bfceaef33ab96f157666973db1"
+  },
+  "schema": {
+    "status": "refused",
+    "batches": [
+      [
+        0
+      ],
+      [
+        1,
+        2
+      ]
+    ],
+    "calls": 5
+  },
+  "duplicate": {
+    "status": "refused",
+    "batches": [
+      [
+        0
+      ],
+      [
+        1,
+        2
+      ]
+    ],
+    "calls": 5
+  },
+  "disconnect": {
+    "status": "refused",
+    "batches": [
+      [
+        0
+      ],
+      [
+        1,
+        2
+      ]
+    ],
+    "calls": 5
+  },
+  "bad_edit": {
+    "status": "Blocked",
+    "calls": 6,
+    "batches": [
+      [
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        3
+      ]
+    ],
+    "tree": "abe8cbea4a27d88c1674df07f061b2ec7b43bf6ca37d366e944eab510b4ee990"
+  }
+}

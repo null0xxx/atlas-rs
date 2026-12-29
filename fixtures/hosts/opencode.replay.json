@@ -1,0 +1,98 @@
+[
+  {
+    "host": "opencode",
+    "role": "context-scout",
+    "requested": "opencode-go/deepseek-v4.1-flash",
+    "reported": null,
+    "usage": {
+      "input": 1527,
+      "cache_read": 256,
+      "cache_write": 0,
+      "output": 48
+    },
+    "body": "{\"selected\":[0]}",
+    "session": "b3b74c09684ad143758b8e2121d2af24e4d7a548dbc89a25e4056ba748db5315",
+    "prompt": "a8565e117d0ee8677f699bb9cdb7c8f4800ac2bc06a774af2dd35d2d1c77a9a5",
+    "response": "e6076cc0e0d98dec62fbdc3eb9fd4f2ae05af6dec4f169e857d690137fc9e4ac"
+  },
+  {
+    "host": "opencode",
+    "role": "planner",
+    "requested": "opencode-go/deepseek-v4.1-flash",
+    "reported": null,
+    "usage": {
+      "input": 1401,
+      "cache_read": 256,
+      "cache_write": 0,
+      "output": 61
+    },
+    "body": "{\"nodes\":[{\"slot\":0,\"after\":[]}]}",
+    "session": "6d0f66dcb7ad143bdfb4170c9d5f2a5408d238bf5e26810dab6a9423a27debce",
+    "prompt": "a2d8cc99ef5a83580bb8553df527d9130508461d8beddffa873d6e069d95eb38",
+    "response": "09a71d9e04db9e1d158a979fe7cf2faa5720519e304effdbf04154d5517f2703"
+  },
+  {
+    "host": "opencode",
+    "role": "elite-coder",
+    "requested": "opencode-go/deepseek-v4.1-flash",
+    "reported": null,
+    "usage": {
+      "input": 1608,
+      "cache_read": 256,
+      "cache_write": 0,
+      "output": 1106
+    },
+    "body": "{\"replacement\":\"def green(result: dict) -> bool:\\n    \\\"\\\"\\\"Return True iff a ``run`` result meets the V4 green bar.\\n\\n    Green requires ``ok`` (exit 0, no timeout) AND ``test_count > 0`` AND\\n    ``new_tests_collected`` \u2014 a clean build with an empty/uncollected suite is\\n    NOT green.\\n    \\\"\\\"\\\"\\n    if not isinstance(result, dict):\\n        return False\\n    if result.get(\\\"ok\\\") is not True:\\n        return False\\n    if result.get(\\\"new_tests_collected\\\") is not True:\\n        return False\\n\\n    test_count = result.get(\\\"test_count\\\")\\n    if type(test_count) is not int or test_count <= 0:\\n        return False\\n\\n    if \\\"returncode\\\" in result:\\n        returncode = result[\\\"returncode\\\"]\\n        if type(returncode) is not int or returncode != 0:\\n            return False\\n\\n    if \\\"timed_out\\\" in result and result[\\\"timed_out\\\"] is not False:\\n        return False\\n\\n    if \\\"cap_exceeded\\\" in result and result[\\\"cap_exceeded\\\"] is not None:\\n        return False\\n\\n    return True\"}",
+    "session": "5627af6ebca6bae30aada46e27c12c5ad8007c8a3cb75bf4a5f378fc5fb50b5b",
+    "prompt": "3557081c7fa005c8a441478904655ba5c2ed13904a1697ffe64d439000c5989c",
+    "response": "d079b60269b2e748874fd7dbd247f224d47207a01b039041d78517958f7b57d0"
+  },
+  {
+    "host": "opencode",
+    "role": "correctness-critic",
+    "requested": "opencode-go/deepseek-v4.1-flash",
+    "reported": null,
+    "usage": {
+      "input": 1909,
+      "cache_read": 256,
+      "cache_write": 0,
+      "output": 443
+    },
+    "body": "{\"examined\":[0],\"issues\":[]}",
+    "session": "71e9c46365b1156664c77cce93eea759a8905a4c4fcd4386a40a32d496cad31e",
+    "prompt": "4fc2f7fcf732cbf801d378f8c7b22dd19b87461cfb8a7a2b66c5a066be795c15",
+    "response": "c00ccd89dfcd269da91f52c8c9f02afe22c6d02f11fd4140f1649e0b0fc0cbfc"
+  },
+  {
+    "host": "opencode",
+    "role": "code-quality-critic",
+    "requested": "opencode-go/deepseek-v4.1-flash",
+    "reported": null,
+    "usage": {
+      "input": 1907,
+      "cache_read": 256,
+      "cache_write": 0,
+      "output": 440
+    },
+    "body": "{\"examined\":[0],\"issues\":[]}",
+    "session": "43fa69db5dd50e46c289b7cbf36bd15b62ddb5321524172bed148abbbd4b8caf",
+    "prompt": "94a6e362a56d4c7aa821792d12a5543184d1b29e2ae3525e7dc2dbacceaa2df3",
+    "response": "c00ccd89dfcd269da91f52c8c9f02afe22c6d02f11fd4140f1649e0b0fc0cbfc"
+  },
+  {
+    "host": "opencode",
+    "role": "security-critic",
+    "requested": "opencode-go/deepseek-v4.1-flash",
+    "reported": null,
+    "usage": {
+      "input": 1908,
+      "cache_read": 256,
+      "cache_write": 0,
+      "output": 912
+    },
+    "body": "{\"examined\":[0],\"issues\":[]}",
+    "session": "2c0ad85dcc9056e6078329a201e40839820604a2fe310b32702bea130e0f09c9",
+    "prompt": "424c519e9e196885626c35b4b0c4d2d4b1b3372ed2ec43d1175bf79a835a9ff9",
+    "response": "c00ccd89dfcd269da91f52c8c9f02afe22c6d02f11fd4140f1649e0b0fc0cbfc"
+  }
+]

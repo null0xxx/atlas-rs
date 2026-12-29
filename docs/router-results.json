@@ -1,0 +1,150 @@
+{
+  "live_claude": {
+    "hosts": [
+      "claude",
+      "claude",
+      "claude",
+      "claude",
+      "claude",
+      "claude",
+      "claude",
+      "claude"
+    ],
+    "phase": "Ready",
+    "tokens": 47836,
+    "waves": [
+      [
+        0,
+        1
+      ]
+    ],
+    "active": 101
+  },
+  "offline_replay": {
+    "hosts": [
+      "claude",
+      "claude",
+      "claude",
+      "claude",
+      "claude",
+      "claude",
+      "claude",
+      "claude"
+    ],
+    "phase": "Ready",
+    "tokens": 47836,
+    "waves": [
+      [
+        0,
+        1
+      ]
+    ],
+    "active": 101
+  },
+  "sim_claude": {
+    "hosts": [
+      "claude",
+      "claude",
+      "claude",
+      "claude",
+      "claude",
+      "claude",
+      "claude",
+      "claude"
+    ],
+    "phase": "Ready",
+    "tokens": 47836,
+    "waves": [
+      [
+        0,
+        1
+      ]
+    ],
+    "active": 101
+  },
+  "sim_codex": {
+    "hosts": [
+      "codex",
+      "codex",
+      "codex",
+      "codex",
+      "codex",
+      "codex",
+      "codex",
+      "codex"
+    ],
+    "phase": "Ready",
+    "tokens": 47836,
+    "waves": [
+      [
+        0,
+        1
+      ]
+    ],
+    "active": 101
+  },
+  "sim_agy": {
+    "hosts": [
+      "agy",
+      "agy",
+      "agy",
+      "agy",
+      "agy",
+      "agy",
+      "agy",
+      "agy"
+    ],
+    "phase": "Ready",
+    "tokens": 47836,
+    "waves": [
+      [
+        0,
+        1
+      ]
+    ],
+    "active": 101
+  },
+  "sim_opencode": {
+    "hosts": [
+      "opencode",
+      "opencode",
+      "opencode",
+      "opencode",
+      "opencode",
+      "opencode",
+      "opencode",
+      "opencode"
+    ],
+    "phase": "Ready",
+    "tokens": 47836,
+    "waves": [
+      [
+        0,
+        1
+      ]
+    ],
+    "active": 101
+  },
+  "sim_pool": {
+    "hosts": [
+      "agy",
+      "codex",
+      "claude",
+      "claude",
+      "codex",
+      "agy",
+      "codex",
+      "agy"
+    ],
+    "phase": "Ready",
+    "tokens": 47836,
+    "waves": [
+      [
+        0,
+        1
+      ]
+    ],
+    "active": 101
+  },
+  "offline_cli_invocations": 0
+}

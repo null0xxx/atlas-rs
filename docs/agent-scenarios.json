@@ -1,0 +1,44 @@
+{
+  "ambiguous_summary": "1 test in Ds\n\nOK (skipped=1)",
+  "actual_passes": [
+    1,
+    0
+  ],
+  "recorded": {
+    "phase": "Ready",
+    "calls": 8,
+    "active": [
+      85,
+      null,
+      null,
+      97,
+      8,
+      4
+    ]
+  },
+  "cycle": "unsatisfied dependency",
+  "path": "invalid EliteCoder schema",
+  "session": "reused session",
+  "bad_code": {
+    "phase": "Blocked",
+    "calls": 4,
+    "active": [
+      85,
+      null,
+      null,
+      null
+    ]
+  },
+  "veto": {
+    "phase": "Blocked",
+    "calls": 8,
+    "active": [
+      85,
+      null,
+      null,
+      97,
+      8,
+      4
+    ]
+  }
+}

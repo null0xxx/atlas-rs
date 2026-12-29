@@ -1,0 +1,34 @@
+{
+  "mode": {
+    "only": "agy"
+  },
+  "profiles": [
+    {
+      "host": "agy",
+      "model": "demo-agy",
+      "family": "demo-family",
+      "grants": [
+        "context-scout",
+        "planner",
+        "elite-coder",
+        "correctness-critic",
+        "code-quality-critic",
+        "security-critic",
+        "integration-critic"
+      ],
+      "calls": 8,
+      "weight": 1
+    }
+  ],
+  "max_calls": 8,
+  "max_tokens": 112000,
+  "windows": {
+    "context-scout": 10000,
+    "planner": 10000,
+    "elite-coder": 16000,
+    "correctness-critic": 15000,
+    "code-quality-critic": 15000,
+    "security-critic": 15000,
+    "integration-critic": 15000
+  }
+}

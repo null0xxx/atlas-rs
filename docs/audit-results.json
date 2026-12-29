@@ -1,0 +1,412 @@
+{
+  "hardening": {
+    "substitution": {
+      "phase": "Blocked",
+      "counts": [
+        85,
+        null,
+        null,
+        102,
+        12,
+        5
+      ],
+      "calls": 4
+    },
+    "context": {
+      "phase": "Ready",
+      "extra_bytes": 152,
+      "grants": [
+        2,
+        6
+      ],
+      "rejected_drift": [
+        "query",
+        "hash"
+      ]
+    },
+    "timeout": {
+      "phase": "open",
+      "confirmed": 4,
+      "charged": "20120"
+    },
+    "partial": {
+      "phase": "uncertain",
+      "confirmed": 3,
+      "charged": "30109"
+    },
+    "rebuild": {
+      "phase": "open",
+      "confirmed": 4,
+      "charged": "20120"
+    }
+  },
+  "recovery": {
+    "simulated_quota_retry_new_id": true,
+    "live_calls": [
+      4,
+      4
+    ],
+    "live_usage": [
+      20120,
+      28111
+    ],
+    "new_requests_per_process": [
+      2,
+      2,
+      2,
+      2
+    ],
+    "confirmed_at_crash": 3,
+    "uncertain_at_crash": 1,
+    "automatic_reissues": 0,
+    "reconciled_original": 1,
+    "active": 101,
+    "phase": "Ready",
+    "same_tree": true,
+    "charged": 48231
+  },
+  "remediation": {
+    "issued": [
+      4,
+      1,
+      4
+    ],
+    "target": 0,
+    "phase": "Ready",
+    "active": 101,
+    "tree": [
+      245,
+      32,
+      244,
+      186,
+      11,
+      108,
+      152,
+      191,
+      98,
+      0,
+      130,
+      23,
+      103,
+      68,
+      8,
+      66,
+      118,
+      61,
+      194,
+      244,
+      215,
+      203,
+      76,
+      203,
+      230,
+      54,
+      97,
+      128,
+      113,
+      139,
+      96,
+      197
+    ],
+    "charged": "54622",
+    "live_tokens": 34502,
+    "clean_calls": 8,
+    "scripted_green_target": 1,
+    "same": [
+      "no_progress",
+      "stop",
+      5
+    ],
+    "dependency": [
+      "dependency",
+      "planner_review",
+      4
+    ],
+    "two_red": [
+      "not_unique",
+      "planner_review",
+      4
+    ],
+    "interaction": [
+      "inconclusive",
+      "supervisor_investigation",
+      4
+    ],
+    "persistent": [
+      "verification_repeated",
+      "stop",
+      5
+    ],
+    "budget": [
+      "review_prompt_reserve",
+      "stop",
+      4
+    ],
+    "high": [
+      "verification_repeated",
+      "human_triage",
+      9
+    ]
+  },
+  "replanning": {
+    "issued": [
+      4,
+      1,
+      2,
+      4
+    ],
+    "active": 101,
+    "phase": "Ready",
+    "same_tree": true,
+    "charged": "64916",
+    "new_tokens": 44796,
+    "add": [
+      "Ready",
+      "verification_repeated",
+      11
+    ],
+    "retain": [
+      "Ready",
+      "verification_repeated",
+      10
+    ],
+    "producer": [
+      "Blocked",
+      "verification_repeated",
+      6
+    ],
+    "remove": [
+      "Blocked",
+      "removed_dependency",
+      5
+    ],
+    "cycle": [
+      "Blocked",
+      "invalid_graph",
+      5
+    ],
+    "same": [
+      "Blocked",
+      "no_progress",
+      7
+    ],
+    "budget": [
+      "Blocked",
+      "branch_limit",
+      4
+    ],
+    "clean": [
+      "Ready",
+      "no_repair",
+      8
+    ]
+  },
+  "weave_crash": {
+    "killed_test_host": true,
+    "remaining_service_blocked_admission": true,
+    "recovered_active": 85
+  },
+  "agents": {
+    "ambiguous_summary": "1 test in Ds\n\nOK (skipped=1)",
+    "actual_passes": [
+      1,
+      0
+    ],
+    "recorded": {
+      "phase": "Ready",
+      "calls": 8,
+      "active": [
+        85,
+        null,
+        null,
+        97,
+        8,
+        4
+      ]
+    },
+    "cycle": "unsatisfied dependency",
+    "path": "invalid EliteCoder schema",
+    "session": "reused session",
+    "bad_code": {
+      "phase": "Blocked",
+      "calls": 4,
+      "active": [
+        85,
+        null,
+        null,
+        null
+      ]
+    },
+    "veto": {
+      "phase": "Blocked",
+      "calls": 8,
+      "active": [
+        85,
+        null,
+        null,
+        97,
+        8,
+        4
+      ]
+    }
+  },
+  "release": {
+    "binary_sha256": "45e8f74f2087a67cf2abac562658aef6782ce81a9acbb5cc566df089432023b4",
+    "source": "d66321e6041818658060c9a20f03aeaf040b6032",
+    "suites": {
+      "test_plandag.py": {
+        "active": 52,
+        "elapsed_ms": 76,
+        "peak_bytes": 14036992,
+        "groups": 1
+      },
+      "test_resume.py": {
+        "active": 38,
+        "elapsed_ms": 121,
+        "peak_bytes": 19939328,
+        "groups": 1
+      },
+      "test_verdict.py": {
+        "active": 37,
+        "elapsed_ms": 122,
+        "peak_bytes": 17846272,
+        "groups": 1
+      },
+      "test_activation_contract.py": {
+        "active": 61,
+        "elapsed_ms": 2693,
+        "peak_bytes": 44695552,
+        "groups": 1
+      },
+      "test_runsignal*.py": {
+        "active": 85,
+        "elapsed_ms": 188,
+        "peak_bytes": 44761088,
+        "groups": 1
+      }
+    },
+    "minimal_profile": {
+      "test_activation_contract.py": "Unconfirmed"
+    },
+    "active_total": 273
+  },
+  "execution": {
+    "AIWorkHub.token_budget": {
+      "reason": "TestSignal",
+      "active": 9,
+      "peak_bytes": 14213120,
+      "empty": true
+    },
+    "assertion": {
+      "reason": "TestFailure",
+      "active": null,
+      "peak_bytes": 12623872,
+      "empty": true
+    },
+    "early_exit": {
+      "reason": "Unconfirmed",
+      "active": null,
+      "peak_bytes": 12681216,
+      "empty": true
+    },
+    "isolation": {
+      "reason": "TestSignal",
+      "active": 1,
+      "peak_bytes": 12898304,
+      "empty": true
+    },
+    "memory": {
+      "reason": "Memory",
+      "active": null,
+      "peak_bytes": 67108864,
+      "empty": true
+    },
+    "output": {
+      "reason": "OutputLimit",
+      "active": null,
+      "peak_bytes": 14540800,
+      "empty": true
+    },
+    "skip": {
+      "reason": "NoTests",
+      "active": 0,
+      "peak_bytes": 12603392,
+      "empty": true
+    },
+    "tasks": {
+      "reason": "Tasks",
+      "active": null,
+      "peak_bytes": 69992448,
+      "empty": true
+    },
+    "test_contextgraph*.py": {
+      "reason": "TestSignal",
+      "active": 43,
+      "peak_bytes": 18763776,
+      "empty": true
+    },
+    "test_predcov.py": {
+      "reason": "TestSignal",
+      "active": 102,
+      "peak_bytes": 45740032,
+      "empty": true
+    },
+    "test_run_ledger.py": {
+      "reason": "TestSignal",
+      "active": 114,
+      "peak_bytes": 23506944,
+      "empty": true
+    },
+    "timeout_descendant": {
+      "reason": "Timeout",
+      "active": null,
+      "peak_bytes": 15773696,
+      "empty": true
+    }
+  },
+  "source_inventory": 757,
+  "normalized_verdict_cases": 2048,
+  "skills": {
+    "legacy_cases": 1480,
+    "mismatches": 0,
+    "verified_payloads": 15
+  },
+  "archive": {
+    "runs": 12,
+    "negative_checks": 300
+  },
+  "context_proxy": {
+    "original": {
+      "bytes": 35994,
+      "o200k_tokens": 9651
+    },
+    "compact": {
+      "bytes": 34998,
+      "o200k_tokens": 9115
+    },
+    "ranked": {
+      "bytes": 38105,
+      "o200k_tokens": 9962
+    },
+    "broadcast": {
+      "bytes": 46760,
+      "o200k_tokens": 12369
+    }
+  },
+  "transport": "Recorded answers and controlled substitutions. Live local sandbox tests. Historical live counters are from previous trials.",
+  "router": {
+    "sim_claude": "Ready",
+    "sim_codex": "Ready",
+    "sim_agy": "Ready",
+    "sim_opencode": "Ready",
+    "sim_pool": "Ready"
+  },
+  "weave": {
+    "ordered": "Ready",
+    "reverse": "Ready",
+    "schema": "refused",
+    "duplicate": "refused",
+    "disconnect": "refused",
+    "bad_edit": "Blocked"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "mode": {
+    "shared": [
+      "claude",
+      "codex",
+      "agy"
+    ]
+  },
+  "profiles": [
+    {
+      "host": "claude",
+      "model": "demo-writer",
+      "family": "demo-a",
+      "grants": [
+        "elite-coder"
+      ],
+      "weight": 3,
+      "calls": 2
+    },
+    {
+      "host": "codex",
+      "model": "demo-review",
+      "family": "demo-b",
+      "grants": [
+        "planner",
+        "correctness-critic",
+        "security-critic"
+      ],
+      "weight": 2,
+      "calls": 3
+    },
+    {
+      "host": "agy",
+      "model": "demo-agent",
+      "family": "demo-c",
+      "grants": [
+        "context-scout",
+        "code-quality-critic",
+        "integration-critic"
+      ],
+      "weight": 1,
+      "calls": 3
+    }
+  ],
+  "max_calls": 8,
+  "max_tokens": 112000,
+  "windows": {
+    "context-scout": 10000,
+    "planner": 10000,
+    "elite-coder": 16000,
+    "correctness-critic": 15000,
+    "code-quality-critic": 15000,
+    "security-critic": 15000,
+    "integration-critic": 15000
+  }
+}

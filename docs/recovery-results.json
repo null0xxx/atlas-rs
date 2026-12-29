@@ -1,0 +1,25 @@
+{
+  "simulated_quota_retry_new_id": true,
+  "live_calls": [
+    4,
+    4
+  ],
+  "live_usage": [
+    20120,
+    28111
+  ],
+  "new_requests_per_process": [
+    2,
+    2,
+    2,
+    2
+  ],
+  "confirmed_at_crash": 3,
+  "uncertain_at_crash": 1,
+  "automatic_reissues": 0,
+  "reconciled_original": 1,
+  "active": 101,
+  "phase": "Ready",
+  "same_tree": true,
+  "charged": 48231
+}
