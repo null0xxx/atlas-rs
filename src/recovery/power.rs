@@ -158,6 +158,8 @@ impl Model {
         };
         *given_up = false;
         pending.push(change);
+        // Every combination is tried, so without this a forgotten flush would never end.
+        assert!(pending.len() <= 12, "the names in a folder stay unflushed");
         self.moment();
     }
 }

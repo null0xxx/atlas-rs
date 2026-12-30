@@ -40,6 +40,7 @@ One run with three sent calls, a lost reply, a refusal and a result was cut afte
 
 - **Assumption:** a flush that is reported as done is done, except directly after a failed flush of the same data. Disks and file systems that break this are not covered.
 - Opening needs room for one more copy of the record and a writable disk. On a full disk even `status` ends with the error of the disk and shows nothing. The record stays as it was, and the command works again once there is room. Showing an unconfirmed state was the alternative. We preferred one rule without an exception.
+- A command that is killed while it saves can leave a temporary file of at most 2 MiB beside the record. Nothing removes it yet. Since opening saves too, this now includes `status`.
 - `review` does not flush the folder of the session after it wrote `candidate.patch`. After a power cut the patch can be missing. This is older than this decision and outside the record.
 - The test version is more pessimistic than usual Linux file systems: unflushed changes may survive in any combination. It does not cover damage to data that was already flushed. The checksum finds that, and the store refuses to open.
 - No test notices if `ask` makes its session without `create_session`. This was only looked at with `strace`.
