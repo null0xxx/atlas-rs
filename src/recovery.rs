@@ -1,16 +1,20 @@
 //! Local, owner-scoped recovery. Only a durable reservation may leave the process.
 //! The bridge is trusted. A checksum detects damage, not a malicious local writer.
+mod disk;
+#[cfg(test)]
+mod power;
 use crate::{
     Id, commit,
     router::{Answer, Backend, Bill, Failure, Invocation, Receipt, Ticket},
     weave::Permit,
 };
+use disk::{Disk, Linux};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
-    fs::{self, File},
-    io::{Read, Write},
-    os::unix::fs::{DirBuilderExt, MetadataExt},
+    fs::File,
+    io::Read,
+    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
 };
 const MAX: u64 = 2 * 1024 * 1024;
@@ -78,6 +82,7 @@ impl Entry {
     }
 }
 pub struct Store {
+    disk: Box<dyn Disk>,
     dir: PathBuf,
     lock: Lock,
     frame: Frame,
@@ -123,6 +128,11 @@ fn lock(dir: &Path) -> Result<Lock, String> {
     f.try_lock().map_err(|_| "recovery busy")?;
     Ok(Lock(f))
 }
+/// Makes the private folder around a store. Its name must survive a power cut as well,
+/// otherwise the record disappears together with it.
+pub fn private_dir(dir: &Path) -> Result<(), String> {
+    disk::private_dir(&Linux, dir).map_err(io)
+}
 impl State {
     fn overrun(&self) -> bool {
         self.entries.iter().any(|e| {
@@ -135,6 +145,15 @@ impl State {
 }
 impl Store {
     pub fn create(dir: &Path, project: &Path, owner: &str, run: Id) -> Result<Self, String> {
+        Self::create_on(Box::new(Linux), dir, project, owner, run)
+    }
+    fn create_on(
+        disk: Box<dyn Disk>,
+        dir: &Path,
+        project: &Path,
+        owner: &str,
+        run: Id,
+    ) -> Result<Self, String> {
         let owner = owner_id(owner)?;
         check(run.valid(), "missing run identity")?;
         let parent = dir.parent().ok_or("missing parent")?;
@@ -153,9 +172,8 @@ impl Store {
         File::open("/dev/urandom")
             .and_then(|mut f| f.read_exact(&mut nonce))
             .map_err(io)?;
-        fs::DirBuilder::new().mode(0o700).create(dir).map_err(io)?;
+        disk::private_dir(&*disk, dir).map_err(io)?;
         let lock = lock(dir)?;
-        File::open(parent).and_then(|f| f.sync_all()).map_err(io)?;
         let state = State {
             version: 1,
             run,
@@ -170,6 +188,7 @@ impl Store {
             terminal: None,
         };
         let mut result = Self {
+            disk,
             poisoned: false,
             dir: dir.to_owned(),
             lock,
@@ -182,7 +201,12 @@ impl Store {
         Ok(result)
     }
     pub fn open(dir: &Path, owner: &str) -> Result<Self, String> {
+        Self::open_on(Box::new(Linux), dir, owner)
+    }
+    fn open_on(disk: Box<dyn Disk>, dir: &Path, owner: &str) -> Result<Self, String> {
         let lock = lock(dir)?;
+        // A killed writer may have left a file that a power cut can still take back.
+        disk.flush(&lock.0).map_err(io)?;
         let file = dir.join("checkpoint.json");
         let m = file.symlink_metadata().map_err(io)?;
         check(
@@ -215,6 +239,7 @@ impl Store {
         )?;
         check(frame.state.owner == owner_id(owner)?, "owner mismatch")?;
         Ok(Self {
+            disk,
             poisoned: false,
             dir: dir.to_owned(),
             lock,
@@ -235,15 +260,12 @@ impl Store {
         self.frame.head = hash(s)?;
         let bytes = serde_json::to_vec(&self.frame).map_err(|_| "encoding failed")?;
         check(bytes.len() <= MAX as usize, "checkpoint too large")?;
-        let mut staged = tempfile::NamedTempFile::new_in(&self.dir).map_err(io)?;
-        staged
-            .write_all(&bytes)
-            .and_then(|_| staged.as_file().sync_all())
+        let staged = self.disk.write(&self.dir, &bytes).map_err(io)?;
+        self.disk.flush(staged.as_file()).map_err(io)?;
+        self.disk
+            .replace(staged, &self.dir.join("checkpoint.json"))
             .map_err(io)?;
-        staged
-            .persist(self.dir.join("checkpoint.json"))
-            .map_err(|e| io(e.error))?;
-        self.lock.0.sync_all().map_err(io)?;
+        self.disk.flush(&self.lock.0).map_err(io)?;
         self.poisoned = false;
         Ok(())
     }
@@ -646,7 +668,10 @@ impl<B: Backend> Backend for Durable<'_, B> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::{
+        fs,
+        os::unix::fs::{PermissionsExt, symlink},
+    };
     #[test]
     fn private_single_writer() {
         let root = tempfile::tempdir().unwrap();
