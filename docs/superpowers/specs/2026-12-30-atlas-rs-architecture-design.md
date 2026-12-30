@@ -1,0 +1,231 @@
+# Atlas RS architecture
+
+Status: draft for the owner. Nothing here is implemented until the owner approves it.
+
+## Goal
+
+The owner set this on 2026-12-29 and confirmed it on 2026-12-30: rebuild [Atlas v5](https://github.com/null0xxx/atlas-orchestrator/tree/d66321e6041818658060c9a20f03aeaf040b6032) in Rust as a system founded on laws. It must do everything Atlas does, do it better, and spend less of the provider limits. LENREK is part of it. It must work for all top programming languages.
+
+A person gives a rough coding request in their own project and gets back verified code they can trust and apply.
+
+| Requirement | Accepted when |
+| --- | --- |
+| R1 Nothing lost | Every row of the capability table below has a passing check |
+| R2 Better results | On the same tasks and hidden tests: no more false greens than v5, and at least as many correct results |
+| R3 Lower usage | Total tokens and estimated cost per correct task are lower than v5, failures included |
+| R4 All top languages | Each language in the list has a real project that passes the language check |
+| R5 No memory failures | No run ends through host memory exhaustion. Low memory waits or stops with a resumable state |
+| R6 Founded on laws | Every transition is decided by the Rust kernel. LENREK guards protected projects |
+
+**Not goals:** guaranteeing correct software, replacing human approval, a graphical interface, supporting macOS or Windows as the machine that runs Atlas.
+
+**This has failed if** it is only a faster checker for small functions, if it needs more steps from the person than v5, or if a claim of success rests on a model's word.
+
+## Facts this rests on
+
+| Fact | Source | Limit |
+| --- | --- | --- |
+| v5 used 1.88 million tokens and 0.88 USD per small task on average | v5 `references/b11-controlled-evaluation.md`, new profile | 4 tasks, one run each, on a commit before 5.1.1 |
+| 93% of those tokens were cache reads | Same | Same |
+| The root model caused 85% of raw and 68% of weighted usage | v5 runtime token design, 2026-07-24 | Measured on Kimi, not Claude |
+| The v5 `atlas` instruction is 126,925 bytes | File size | The root carries it through the run |
+| v5 recognizes nine test formats: pytest, unittest, Go, Cargo, Jest, Vitest, Mocha, RSpec, PHPUnit | v5 `scripts/runsignal.py` | Any other command must write JUnit XML, which v5 accepts only in its weave suite runner |
+| Review waves saved 35% of the time with equal tokens | [Study](../../schedule.md) | One job, three pairs |
+| LENREK 0.5.0 runs a command in a shadow copy, protects files and records reversible history. Accepted steps have a full record | LENREK `LAW.md`, `src/kernel.rs` | A dry run prints only energy and a file count. It needs a `lenrek.toml` in the project |
+
+Rust can replace the root model's coordination. That is the main expected saving. It is a hypothesis until milestone 1 measures it.
+
+## Approaches
+
+- **A. Rust conducts the whole run. Chosen by the owner.** Models are called only for judgment and code. Most work, and the only option that addresses every requirement.
+- **B. Keep the v5 instructions and call Rust as a helper.** Keeps all capabilities at once, but also the root model and its usage.
+- **C. Extend today's function replacement to more languages.** Cheapest, but the coder cannot explore a project, create files or run tests.
+
+## How a run works
+
+```text
+request ─▶ CLARIFY? ─▶ GROUND ─▶ PLAN? ─▶ APPROVE ─▶ CODE ─▶ VERIFY ─▶ REVIEW ─▶ READY ─▶ person applies
+                          scout     planner    person     coder    tests    critics
+                                               freezes      ▲        │         │
+                                               contract     └─ REFINE, at most two ─┘
+```
+
+Rust decides every arrow. A model never chooses the next stage, a permission, a command or the verdict.
+
+1. **Start.** The person types the request in a supported host or in a terminal. In a host, a short skill passes it to the Rust binary. It replaces the 127 KB instruction and holds no workflow logic.
+2. **Clarify.** One model call turns the request into criteria and scope. Rust checks the form. Missing essentials become questions to the person.
+3. **Ground.** The scout reads a private copy with read-only tools and returns facts with file references. For a bug it also records how to reproduce the failure.
+4. **Plan.** For larger changes the planner proposes parts with separate files. Rust checks coverage, cycles and overlap. Otherwise the run has one part.
+5. **Approve.** The person sees the criteria, scope, test command, approach, provider and call limit, and answers approve, adjust or cancel once. Any other answer cancels. Approval freezes the contract together with the project tree, rules and budgets. This is the v5 gate. Clarify, scout and planner calls run before it under a small fixed allowance that the person sets once.
+6. **Code.** The coder works with real tools in its own private copy. It may read, create, change and delete files in the approved scope, and run the frozen test command.
+7. **Verify.** Rust seals the copy, computes the change itself and runs the checks in a fresh sandbox. The coder's report is never evidence.
+8. **Review.** Three critics, and a fourth for several parts, read the sealed candidate without seeing each other.
+9. **Refine.** Blocking findings return to the coder at most twice. The whole verification repeats.
+10. **Ready.** The person gets the change, the evidence, the assumptions and the open risks.
+
+**The test command** comes from the person, or from Rust's fixed detection order for known project files. A model may not supply it.
+
+**Without a person** the run needs an explicit command or a detected one. It proceeds on the private copy only, records every assumption and lists them at the end. If the scope or criteria are missing, it stops and names them.
+
+### What Ready requires
+
+| Kind of change | Evidence in addition to a green suite, the floor and all critics |
+| --- | --- |
+| Bug fix | A test that failed on the original for the reported reason and passes now |
+| Feature | New tests for each criterion that do not pass on the original |
+| Refactoring | The same identified tests pass before and after |
+
+The coder writes the new tests, and the correctness critic judges whether they prove the criteria. A criterion without a test is Unverified. Removing, skipping or changing an existing test blocks the candidate, unless the approved contract names that test. This is stricter than v5, where failing first was advisory.
+
+### Delivery after Ready
+
+**Open. See the question at the end.**
+
+## Laws
+
+The six founding laws in [LAW.md](../../../LAW.md) stay. These additions need the owner's approval with this document:
+
+1. Coordination belongs to the kernel. A model supplies a proposal, a finding or a fact.
+2. Only a coder may write, and only in its private copy. Every other role has read-only tools enforced by the sandbox, not by instructions.
+3. The change is what Rust measures between two trees. A path outside the scope blocks the candidate.
+4. A result names its evidence level. Unknown test output is never success.
+5. In a protected project LENREK is the only writer, and a person starts it.
+
+Some later rules describe the function-replacement driver and would forbid the new run. They keep applying to that driver until it is removed. For the conductor they change as follows:
+
+| Rule today | For the conductor |
+| --- | --- |
+| One repair per job. High findings go to a person | At most two refinements, then a person |
+| A repair request contains no critic text or test output | It contains the blocking findings and bounded test output, marked as untrusted data |
+| Only the host replaces text in a region | The coder edits its private copy. Rust measures the change |
+| Claude workers start in one empty directory | Coder, scout and critics start in their copy of the project. Roles without a project keep the empty directory |
+| A reply that stopped on a tool use is refused | Unchanged for the final reply. Tool use in earlier turns is expected and counted |
+
+## Modules
+
+Each module hides one decision. The first four exist and keep their interfaces.
+
+| Module | Hides | State |
+| --- | --- | --- |
+| Kernel | Which transition is legal | Exists |
+| Store | Durable calls, usage, recovery | Exists |
+| Pool | Memory, concurrency, admission | Exists. Limits become part of the contract |
+| Review | Independent critics in waves | Exists |
+| Conductor | The order of a run, from request to Ready | New, replaces the function-only driver |
+| Workspace | Private copies, sealing, the measured change | Extends the snapshot. Must cover file modes, new and deleted files, and larger projects |
+| Worker | Starting one role on one host with exact permissions | Extends the host adapters with tools |
+| Runner | Running a command and turning output into evidence | Extends the executor beyond Python |
+| Language profile | Markers, commands, output format, syntax check, caches | New. Data, not code, wherever possible |
+| Floor | Deterministic checks: scope, syntax, cited paths, coverage, security scan | New in Rust, rules taken from v5 |
+| Delivery | Patch, check and LENREK | Exists in part |
+
+**Size limits.** A run may set 256 to 8,192 MiB and 60 to 3,600 seconds for its test command, as in v5. A project may have up to 1 GiB and 100,000 files without its dependencies. Today the limits are 64 MiB and 12,000 entries. Larger projects are refused before any call.
+
+The function-replacement driver and its phrase compiler stay until the conductor passes the same recorded cases. Then they are removed.
+
+## Languages
+
+The kernel knows no language. It receives evidence at one of three levels:
+
+| Level | Meaning | Can be Ready |
+| --- | --- | --- |
+| Identified | Each test has a name and a result, from a machine-readable report | Yes |
+| Counted | A known summary gives passed and failed counts | Yes, and the report says so |
+| Exit only | Only the exit code is known | No. The result is Unverified |
+
+The list: Python, JavaScript, TypeScript, Java, Kotlin, C#, C, C++, Go, Rust, PHP, Ruby, Swift and Dart. JUnit XML covers many tools at once and is the preferred format. A project in another language works if its command can produce JUnit XML or TAP.
+
+**The language check** uses a real project for each language: the original fails, a correct change passes, a wrong change fails, a skipped or empty suite is Unverified, and an existing test that was removed or weakened is reported.
+
+A repository may use several languages. Its frozen command may name several runners, and each must give evidence.
+
+Tests run without network. Dependencies must be installed before the run, and the sandbox mounts them read-only. If they are missing, the run stops before any model call and says how to install them.
+
+## LENREK
+
+LENREK stays a separate program with its own repository and AGPL license. Atlas starts it and does not copy its code.
+
+- **Unprotected project:** Atlas delivers a patch, as today.
+- **Protected project**, one with a `lenrek.toml`: its rules and protected paths join the frozen contract. A candidate that touches them is blocked before review. After Ready, the person starts the delivery. LENREK applies exactly the approved patch in its shadow copy, runs its own checks, and admits or rejects it. LENREK's history provides undo.
+- Atlas can propose a starting `lenrek.toml`. Only the person adopts it.
+- **New tests in a protected path** go first. Atlas shows them as a separate change to the rules, and the person accepts it with `lenrek amend`. The code follows as an ordinary step. The new test fails before the code and passes after it, which is what LENREK accepts as an improvement.
+- When all checks already pass, LENREK asks the person to confirm. Atlas passes this question on and never answers it.
+- When checks are failing and the change fixes none of them, LENREK rejects it. Atlas reports this before coding, as soon as it is known, and delivers only a patch proposal.
+- Accepted steps already have a complete record. LENREK needs one addition: the same structured record for a dry run and for a rejection.
+
+## Capabilities of v5
+
+| v5 | Atlas RS today | Milestone |
+| --- | --- | --- |
+| Rough request, clarification, headless run with recorded assumptions | Fixed phrases and examples only | 1 |
+| Plan preview with approve, adjust or cancel | Approval of a generated task | 1 |
+| Reproducing a bug before coding | Generated examples must fail first | 1 |
+| Memory and time limits per run | Fixed | 1 |
+| Scout with reading tools | Reads supplied snippets | 1 |
+| Coder with tools, new files, own tests | Replaces one function per file | 1 |
+| `verify_cmd` and command discovery | Python unittest only | 1, then 3 |
+| Three independent critics and a strict gate | Yes, in waves | Done |
+| Refine at most twice | One repair of one function | 2 |
+| Weave: parts, dependencies, three at once, combined check | Up to six functions | 2 |
+| Deterministic floor: syntax, scope, coverage, paths, security scan, evidence that tests failed first | Partly | 2 |
+| Engineering skills by role | Selection table | 2 |
+| Resume after a crash or a used-up limit | Yes, for today's runs | 2 |
+| Nine test formats, and JUnit XML from any command | One | 3 |
+| Advisory findings from the project's own linters | No | 3 |
+| Several drafts for a high-risk part | No | 2 |
+| External question answered by the scout | No | 2 |
+| Run state given to the coder | Role context, without run history | 2 |
+| Rollback inside the isolated copy | Not needed. Each attempt starts from a fresh copy | 2 |
+| Four hosts, install, update, rollback | Calls all four. Installs a limited skill | 5 |
+| Hooks: resume hint, run record, bounded stop, optional command guard | No. The conductor replaces the stop and the record | 5 |
+| Three commands: `atlas`, `atlas-weave`, `atlas-resume` | Other commands | 5 |
+
+One command can cover `atlas` and `atlas-weave`, because the planner decides. The old names keep working.
+
+## Milestones
+
+A milestone starts only when the gate before it has passed. Live calls need the owner's approval each time.
+
+| | Delivers | Gate |
+| --- | --- | --- |
+| 0. Facts | Answers to the four questions below, in throwaway experiments | Each has a measured answer, or the design changes |
+| 1. One real change | Request to Ready in one Python, one TypeScript and one Rust project, with one coder and three critics | The comparison below. **If it fails, stop and rethink** |
+| 2. Whole workflow | Refine, parts, floor, skills, resume | Recorded v5 scenarios and crash tests pass. Milestone 1 results hold |
+| 3. Languages | The full list | The language check passes for every entry |
+| 4. LENREK | Receipt, protected delivery | Stale base, protected file, killed process and undo are tested |
+| 5. Replacement | Four hosts, install, old command names | 30 real tasks in five groups, against v5 and one plain agent. R1 to R6 hold |
+
+**Comparison for milestone 1.** Six tasks: the four from the v5 evaluation, one TypeScript and one Rust. Three runs each for v5.1.1 and Atlas RS, in alternating order, with the same model for each role and the same hidden tests. Atlas RS passes when it has no false green, at least as many correct results as v5, at least 50% fewer total tokens including cache reads, and no higher estimated cost. Failed runs count. Usage before approval counts. Three runs show large differences only, so a result near a limit is repeated and not argued.
+
+**Questions for milestone 0:**
+
+1. How much of a v5 run on Claude is the root model?
+2. Can each host's coder use its tools while the sandbox confines writes to one private copy? Network must stay open for the provider only.
+3. Can one sandbox run real Python, Node and Cargo test suites offline with their installed dependencies?
+4. Does LENREK accept an Atlas patch in a disposable protected project, with a new protected test added first?
+
+## Keeping the direction
+
+1. The table of requirements is the only source of work. A ticket names the requirement and the capability row it moves.
+2. The order is fixed: this design, a specification per milestone, tickets, then code. No ticket, no code.
+3. Each milestone ends by updating the capability table with links to evidence. If no row moved, work stops and the owner is told.
+4. New ideas go to a separate list. They enter only by replacing something or with the owner's approval.
+5. A claim is marked as measured, projected or unknown. An unknown is answered by an experiment before anything is built on it.
+6. Speed work waits until milestone 5, unless a gate fails because of it.
+
+Existing measurements and tests stay as regression evidence.
+
+## Left to the builder
+
+File layout, type names, the exact format of role packets, parser choice for each report format, and sandbox flags. They must respect the laws and the module table.
+
+## Calls made by the author
+
+These were not asked separately. The owner can change any of them while reading: the evidence for each kind of change, the size limits, the list of languages, the comparison and its 50% limit, and the order of milestones.
+
+## Open question for the owner
+
+Interactive v5 edits the project directly after one approval. Atlas RS 0.23 prints a Git command that the person runs. That is one more step than v5.
+
+- **One answer, recommended:** after Ready, Atlas shows the change and asks once. On yes it runs that same Git command and then `check`. Git still does the writing. ADR 0003 and one sentence in LAW.md change.
+- **As today:** the person copies the command. Atlas never writes, and the goal accepts one more step.
