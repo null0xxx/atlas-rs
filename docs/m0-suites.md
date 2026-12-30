@@ -14,7 +14,7 @@ The command runs only generated code in fresh temporary directories, outside Bub
 | TypeScript 6.0.3 and Node 24.19.0 | test_double | test_double failed | exit 0, file wrapper | test_double |
 | Rust 1.100.1 with Cargo offline | test_double | test_double failed | exit 0, zero tests | test_double |
 
-The wrong function triples 3 instead of doubling it. Each runner must name the failing test and report the planted assertion. A compiler error or a missing test name cannot count as that failure. Separate negative checks cover an inconsistent pytest count, a skipped or renamed test and missing Rust output.
+The wrong function triples 3 instead of doubling it. Each runner must name the failing test and report the planted assertion. A compiler error or a missing test name cannot count as that failure. The readers require the measured assertion diagnostics for 9 versus 6. A real pytest RuntimeError echoed the marker in a source line and fooled the original reader. The revised reader rejects that traceback. Separate negative checks cover an inconsistent pytest count, a skipped or renamed test and missing Rust output.
 
 Direct execution of a TypeScript file failed with an unknown extension. The control compiles the function with tsc and tests its JavaScript output with Node's built-in assertions. A fresh process runs each file with Node's inner isolation off. Node reported one passing case named check.mjs when the generated file contained no tests. That name is known to be a wrapper only in this fixture. Counting all green cases would wrongly count one test. These readers are specific to the generated files. Applying this rule to arbitrary project tests could silently discard a real test with that name.
 

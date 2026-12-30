@@ -39,8 +39,19 @@ def junit(report, code, case, runner):
     expected = 'check.mjs' if empty else NAME
     if (test.tag != 'testcase' or test.get('name') != expected or code != int(failed)
             or len(test) != int(failed)
-            or (failed and (test[0].tag != 'failure' or FAULT not in ''.join(test[0].itertext())))):
+            or (failed and test[0].tag != 'failure')):
         raise ValueError(f'unexpected JUnit outcome for {case}, exit {code}')
+    if failed:
+        # Traceback source can contain the marker even when double() raised.
+        message = test[0].get('message', '')
+        if runner == 'pytest':
+            expected = (f'AssertionError: {FAULT}\nassert 9 == 6 ± 6.0e-06\n  \n'
+                        '  comparison failed\n  Obtained: 9\n  Expected: 6 ± 6.0e-06')
+            if message != expected:
+                raise ValueError('missing pytest assertion evidence')
+        elif (message != f'{FAULT}\n\n9 !== 6'
+              or 'AssertionError [ERR_ASSERTION]' not in (test[0].text or '')):
+            raise ValueError('missing Node assertion evidence')
     return None if empty else NAME
 
 
@@ -86,7 +97,7 @@ def libtest(report, code, case):
             or [s for s in lines if s.startswith('test ') and not s.startswith('test result:')] != expected
             or len([s for s in lines if s.startswith('test result:')]) != 1
             or not any(s.startswith(summary) for s in lines)
-            or (failed and f"assertion `left == right` failed: {FAULT}" not in lines)):
+            or (failed and f"assertion `left == right` failed: {FAULT}\n  left: 9\n right: 6\n" not in report)):
         raise ValueError(f'unexpected libtest outcome for {case}, exit {code}')
     return NAME if count else None
 
