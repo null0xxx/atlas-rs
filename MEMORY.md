@@ -6,6 +6,18 @@ Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed 
 
 GitHub `master` and the local checkout matched after the 2026-12-30 push of v0.19 through v0.21. Recheck Git before acting. The [transfer archives](HANDOFF.md) still describe v0.18. No newer archive, publication or deployment is implied.
 
+### Local evidence awaiting integration (2026-12-31)
+
+The common base was a5e84c2. Check GitHub before relying on any branch name. None of the following results alone closes an issue.
+
+- #13 at fbbbed7 exited 3 twice. Loopback bind was denied in plain processes. Bubblewrap could not create a namespace. Keep #14 blocked until both runs pass and the owner selects the projects.
+- #12, codex/s6, passed 171 Rust tests and 26 harness tests, formatting and Clippy. The interrupt check stopped at “first reply of the wave missing”. Execution and intent checks on this branch remain outstanding.
+- #85 (S8) builds on #12. The codex/s8 branch passed 174 Rust and 26 harness tests, formatting and Clippy. The old-reader experiment used a counting worker only.
+- #81, codex/m1-53, includes the report and experimental tools. The specification diff is held separately for explicit owner approval. A private Rust test sees the test build only. A function correct only in that build can pass.
+- #56, codex/m1-44, checks recorded usage of the B11 subtract task. It is not a sealed gate task.
+- The codex/m0-facts branch records Git races, model usage and the bounded kernel experiment. Q3 rules out relying on Git for exclusion. A measured answer may inform a model before the owner approves the corresponding specification edit.
+- Skills used across this work include ask-matt, implement, tdd, code-review, prototype and research. Independent reviewers read the local changes. Always review the repaired version afresh.
+
 ### Local workspace map
 
 The standalone Git checkout is at `~/Documents/Projects/atlas-rs`. Open this directory directly. Cargo uses its ignored `target/` directory. A fresh build and the core tests use the repository and installed toolchain with cached dependencies.
@@ -44,7 +56,7 @@ This documentation update used Matt Pocock’s ask-matt, handoff and writing-for
 
 ## Current State
 
-- [null0xxx/atlas-rs](https://github.com/null0xxx/atlas-rs) is an independent Rust project. The main branch is `master`. The Git author name is `null3xxx`.
+- [null0xxx/atlas-rs](https://github.com/null0xxx/atlas-rs) is an independent Rust project. The main branch is `master`. The Git author name is `null0xxx`.
 - The latest version is **v0.23.0**. The previous milestones were v0.22.0 (`0657491`), v0.21.0 (`c53ca6b`), v0.20.0 (`df90745`) and v0.19.0 (`3d52763`). The initial history begins with v0.13.0 (`e99f626`). Resource management was added in v0.14.0 (`bd95e5a`) and extended in v0.14.1 (`dfeca44`).
 - The [old Atlas](https://github.com/null0xxx/atlas-orchestrator/tree/d66321e6041818658060c9a20f03aeaf040b6032) is used to check compatibility and real-world tasks. The architectural sources are [LENREK](https://github.com/null0xxx/lenrek), [WOW](https://github.com/GGNatroshvili/WOW) and [AIWorkHub](https://github.com/shrec/AIWorkHub).
 

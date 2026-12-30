@@ -1,6 +1,6 @@
 # Continue Atlas RS from v0.23.0
 
-Prepared 2026-12-30. Every claim here was true then. Check Git, issues and the working tree before acting on it.
+Updated 2026-12-31. Local branch results are separate from merged work. Check Git, issues and the working tree before acting on it.
 
 ## Opening instruction
 
@@ -14,7 +14,7 @@ A request to continue authorizes offline work on the next step below. A request 
 
 ## Where things stand
 
-v0.23.0 is complete and tagged on GitHub, without a release. Issues #1 to #4 are closed and none are open. The complete offline audit passed on `73560b1`, which holds the final kernel code except for the version. [The study](docs/schedule.md) holds the evidence. The findings that shape the next step are:
+v0.23.0 is complete and tagged on GitHub, without a release. Check the live issue tracker for blockers, including #12, #13, #14, #18, #56, #81 and #85. The complete offline audit passed on `73560b1`, which holds the final kernel code except for the version. [The study](docs/schedule.md) holds the evidence. The findings that shape the next step are:
 
 - Coders in one dependency wave overlap, and critics run in waves of at most three. Scout and Planner run alone.
 - Parallel coders were 13% faster in three pairs on two files and 16% faster in three pairs on three independent files. Tokens did not change. The samples are small.
@@ -36,17 +36,17 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 python3 -IB tools/test_live.py
 ```
 
-Expect 113 Rust tests and 26 harness tests. Explain any difference before editing.
+At a5e84c2 the baseline was 157 Rust tests and 26 harness tests. Count each branch separately. The full audit on that commit stopped at execution with “no local user runtime”. No later stage is proved by that run.
 
 ## Next work
 
-The [architecture, version 2](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2.md) returns the project to the owner's original goal: Atlas v5 rebuilt in Rust, with nothing lost, better results, lower usage, all top languages and LENREK. The owner approved it on 2026-12-30 with all choices in its [decisions](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2-decisions.md). It replaces the first architecture of the same day. The [plan for milestone 0](docs/superpowers/plans/2026-12-30-milestone-0-facts.md) was written for the first one and answers the open questions by experiment. Another session was running it on the owner's computer on 2026-12-30, so ask before starting it a second time. Only the usage split and the kernel model do not need that computer. Its consequences now go into version 2 and not into the first architecture, delivery follows rule 14 there, and section 4 of the [notes](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2-notes.md) holds requests to it. The [specification of milestone 1](docs/superpowers/specs/2026-12-30-milestone-1-one-real-change.md) was approved by the owner on 2026-12-30. Its section 7.6 lists what may start in the cloud before milestone 0 ends. Every part still needs an approved ticket before code.
+The [architecture, version 2](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2.md) returns the project to the owner's original goal: Atlas v5 rebuilt in Rust, with nothing lost, better results, lower usage, all top languages and LENREK. The owner approved it on 2026-12-30 with all choices in its [decisions](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2-decisions.md). It replaces the first architecture of the same day. The [plan for milestone 0](docs/superpowers/plans/2026-12-30-milestone-0-facts.md) was written for the first one and answers the open questions by experiment. The previous session ended. Check the work on codex/m0-facts before repeating any experiments. The Git measurement, recorded usage split and bounded kernel comparison have run. Confinement, offline suites and LENREK remain open. Its consequences now go into version 2 and not into the first architecture, delivery follows rule 14 there, and section 4 of the [notes](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2-notes.md) holds requests to it. The [specification of milestone 1](docs/superpowers/specs/2026-12-30-milestone-1-one-real-change.md) was approved by the owner on 2026-12-30. Its section 7.6 lists what may start in the cloud before milestone 0 ends. Every part still needs an approved ticket before code.
 
-Earlier proposals wait on the list of ideas: repairing the three Atlas v5 defects, where `_changed_paths` still needs a bound for huge hunk counts, and refilling critic slots.
+A branch or an approved issue alone is not evidence of completion. Inspect the current PRs and [working memory](MEMORY.md) first. Keep the probe prototype out of master. Read the owner-specific instructions before using shared projects, external services or the worker pool. A failed owner check is a stop for that check sequence.
 
 ## Working method
 
-Follow the skill rules in AGENTS.md. `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design`, `domain-modeling` and `writing-for-agents` are in the installed Matt Pocock plugin. Read `ask-matt`, `implement`, `to-spec`, `to-tickets` and `handoff` from `$ATLAS_WORK/semantic18/upstream/skills`. Run `code-review` with separate standards and spec reviewers before raising the version.
+Follow the skill rules in AGENTS.md. `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design`, `domain-modeling` and `writing-for-agents` are in the installed Matt Pocock plugin. Start with `ask-matt` from mattpocock/skills at 558baad. Read the skills named by each ticket. Run `code-review` with separate standards and spec reviewers before raising the version.
 
 Things that are easy to get wrong here:
 
@@ -60,4 +60,4 @@ Things that are easy to get wrong here:
 
 ## Finishing
 
-Record what was measured, what was only projected and which checks did not run. Update MEMORY.md and this file, and commit each milestone locally as `null3xxx`. Then ask the owner before pushing.
+Record what was measured, what was only projected and which checks did not run. Update MEMORY.md and this file, and commit each milestone locally as `null0xxx <13431572+null0xxx@users.noreply.github.com>`. Then ask the owner before pushing.
