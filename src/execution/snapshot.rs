@@ -4,8 +4,8 @@ use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
     io::{self, Read, Write},
-    os::unix::fs::{MetadataExt, PermissionsExt},
-    path::Path,
+    os::unix::fs::{DirBuilderExt, MetadataExt},
+    path::{Path, PathBuf},
     time::Duration,
 };
 
@@ -20,44 +20,117 @@ const SKIP: [&str; 7] = [
     ".venv",
     "node_modules",
 ];
-/// Earlier versions used a six-character random suffix, so their copies never match.
 const PREFIX: &str = "atlas-rs-snapshot";
+/// A copy named NAME belongs to Atlas only if NAME.record lies next to it.
+const RECORD: &str = ".record";
+/// Every copy lies here, next to its record. Only the owner can open the folder.
+pub(crate) fn copies() -> PathBuf {
+    let uid = rustix::process::getuid().as_raw();
+    format!("/tmp/atlas-rs-copies-{uid}").into()
+}
+/// Open a directory of this user without following a link.
+fn open_own(path: &Path) -> io::Result<File> {
+    let dir = File::from(rustix::fs::open(
+        path,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?);
+    if dir.metadata()?.uid() != rustix::process::getuid().as_raw() {
+        return Err(io::Error::other("directory of another user"));
+    }
+    Ok(dir)
+}
+/// Open the folder of the copies. A folder that others can open is refused, never repaired.
+fn open_folder(base: &Path) -> io::Result<File> {
+    open_own(base)
+        .ok()
+        .filter(|f| f.metadata().is_ok_and(|m| m.mode() & 0o777 == 0o700))
+        .ok_or_else(|| io::Error::other(format!("{} is not a private folder", base.display())))
+}
 /// A private copy. The lock marks it as in use until its process exits.
 pub struct Private {
-    dir: tempfile::TempDir,
+    path: PathBuf,
+    record: PathBuf,
     _lock: File,
 }
 impl Private {
+    /// Write the record, then create the empty copy. The folder stays locked meanwhile, so
+    /// a clean-up never meets a copy that is recorded but not locked yet.
+    fn create(base: &Path) -> io::Result<Self> {
+        match fs::DirBuilder::new().mode(0o700).create(base) {
+            Err(e) if e.kind() != io::ErrorKind::AlreadyExists => return Err(e),
+            _ => {}
+        }
+        let folder = open_folder(base)?;
+        folder.lock()?;
+        // Until the copy exists, an error takes the record back.
+        let record = tempfile::Builder::new()
+            .prefix(PREFIX)
+            .suffix(RECORD)
+            .tempfile_in(base)?
+            .into_temp_path();
+        let path = record.with_extension("");
+        fs::DirBuilder::new().mode(0o700).create(&path)?;
+        let record = record.keep().map_err(|e| e.error)?;
+        let lock = open_own(&path)?;
+        lock.try_lock().map_err(|_| err())?;
+        Ok(Self {
+            path,
+            record,
+            _lock: lock,
+        })
+    }
     pub fn path(&self) -> &Path {
-        self.dir.path()
+        &self.path
     }
 }
-/// Remove copies abandoned by a killed process. Skip anything locked, recent or
-/// not created by this scheme. Cleanup is best effort and never blocks a run.
+impl Drop for Private {
+    fn drop(&mut self) {
+        let _ = discard(&self.path, &self.record);
+    }
+}
+/// The record goes last, so a copy that is only partly deleted still counts as ours.
+fn discard(copy: &Path, record: &Path) -> io::Result<()> {
+    fs::remove_dir_all(copy)?;
+    fs::remove_file(record)
+}
+/// Remove recorded copies abandoned by a killed process. Skip anything locked, recent or
+/// without a record. Cleanup is best effort and never blocks a run.
 pub(crate) fn sweep(base: &Path, age: Duration) -> usize {
     let mut removed = 0;
+    let Ok(folder) = open_folder(base) else {
+        return 0;
+    };
+    if folder.try_lock().is_err() {
+        return 0;
+    }
     let Ok(items) = fs::read_dir(base) else {
         return 0;
     };
     for item in items.flatten() {
-        if !item.file_name().to_string_lossy().starts_with(PREFIX) {
-            continue;
-        }
-        let path = item.path();
-        let Ok(lock) = rustix::fs::open(
-            &path,
-            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-            Mode::empty(),
-        ) else {
+        let name = item.file_name();
+        let Some(name) = name.to_str().and_then(|n| n.strip_suffix(RECORD)) else {
             continue;
         };
-        let lock = File::from(lock);
-        let abandoned = lock.metadata().is_ok_and(|m| {
-            m.uid() == rustix::process::getuid().as_raw()
-                && m.modified()
-                    .is_ok_and(|t| t.elapsed().is_ok_and(|e| e >= age))
-        }) && lock.try_lock().is_ok();
-        if abandoned && fs::remove_dir_all(&path).is_ok() {
+        if !name.starts_with(PREFIX) || !item.file_type().is_ok_and(|t| t.is_file()) {
+            continue;
+        }
+        let copy = base.join(name);
+        let lock = match open_own(&copy) {
+            Ok(lock) => lock,
+            Err(e) => {
+                // The process died between the record and the copy, or between the two deletions.
+                if e.kind() == io::ErrorKind::NotFound {
+                    let _ = fs::remove_file(item.path());
+                }
+                continue;
+            }
+        };
+        let old = lock.metadata().is_ok_and(|m| {
+            m.modified()
+                .is_ok_and(|t| t.elapsed().is_ok_and(|e| e >= age))
+        });
+        if old && lock.try_lock().is_ok() && discard(&copy, &item.path()).is_ok() {
             removed += 1;
         }
     }
@@ -71,7 +144,7 @@ struct CopyState {
     remaining: u64,
     entries: usize,
     hash: Sha256,
-    links: Vec<(std::path::PathBuf, String)>,
+    links: Vec<(PathBuf, String)>,
 }
 fn err() -> io::Error {
     io::Error::other("unsupported, unstable or oversized source")
@@ -163,6 +236,9 @@ impl CopyState {
     }
 }
 pub(crate) fn take(path: &Path) -> io::Result<Snapshot> {
+    take_in(&copies(), path)
+}
+fn take_in(base: &Path, path: &Path) -> io::Result<Snapshot> {
     let source = File::from(openat2(
         CWD,
         path,
@@ -170,12 +246,7 @@ pub(crate) fn take(path: &Path) -> io::Result<Snapshot> {
         Mode::empty(),
         ResolveFlags::NO_SYMLINKS,
     )?);
-    let dir = tempfile::Builder::new()
-        .prefix(PREFIX)
-        .permissions(fs::Permissions::from_mode(0o700))
-        .tempdir_in("/tmp")?;
-    let lock = File::open(dir.path())?;
-    lock.try_lock().map_err(|_| err())?;
+    let dir = Private::create(base)?;
     if dir.path().starts_with(path.canonicalize()?) {
         return Err(err());
     }
@@ -209,13 +280,14 @@ pub(crate) fn take(path: &Path) -> io::Result<Snapshot> {
         std::os::unix::fs::symlink(target, dest)?;
     }
     Ok(Snapshot {
-        dir: Private { dir, _lock: lock },
+        dir,
         tree: Id(state.hash.finalize().into()),
     })
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
     #[test]
     fn deterministic_and_disposable() {
         let d = tempfile::tempdir().unwrap();
@@ -232,35 +304,129 @@ mod tests {
         drop(s);
         assert!(!path.exists());
     }
+    fn private_folder() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        dir
+    }
+    fn left(base: &Path) -> usize {
+        fs::read_dir(base).unwrap().count()
+    }
     #[test]
-    fn sweep_removes_only_abandoned_snapshots() {
-        let base = tempfile::tempdir().unwrap();
+    fn a_copy_is_recorded_in_a_folder_that_only_the_owner_can_open() {
+        let project = tempfile::tempdir().unwrap();
+        let outer = private_folder();
+        let base = outer.path().join("copies");
+        let s = take_in(&base, project.path()).unwrap();
+        assert_eq!(fs::metadata(&base).unwrap().mode() & 0o777, 0o700);
+        let mut names: Vec<_> = fs::read_dir(&base)
+            .unwrap()
+            .map(|i| i.unwrap().path())
+            .collect();
+        names.sort();
+        let copy = s.dir.path().to_owned();
+        let record = PathBuf::from(format!("{}.record", copy.display()));
+        assert_eq!(names, [copy, record]);
+        drop(s);
+        assert_eq!(left(&base), 0);
+    }
+    #[test]
+    fn an_open_or_linked_folder_is_refused_and_left_alone() {
+        let project = tempfile::tempdir().unwrap();
+        let base = private_folder();
+        let link = project.path().join("link");
+        std::os::unix::fs::symlink(base.path(), &link).unwrap();
+        assert!(take_in(&link, project.path()).is_err());
+        fs::set_permissions(base.path(), fs::Permissions::from_mode(0o755)).unwrap();
+        let refused = take_in(base.path(), project.path()).err().unwrap();
+        assert!(refused.to_string().contains("not a private folder"));
+        assert_eq!(fs::metadata(base.path()).unwrap().mode() & 0o777, 0o755);
+        assert_eq!(left(base.path()), 0);
+    }
+    #[test]
+    fn sweep_removes_only_abandoned_copies() {
+        let base = private_folder();
         let make = |name: &str| {
             let p = base.path().join(name);
             fs::create_dir(&p).unwrap();
             fs::write(p.join("copy"), "x").unwrap();
+            fs::write(base.path().join(format!("{name}.record")), "").unwrap();
             p
         };
         let dead = make("atlas-rs-snapshotdead");
         let live = make("atlas-rs-snapshotlive");
-        let legacy = make("atlas-rs-legacy");
-        let target = make("elsewhere");
+        let target = base.path().join("elsewhere");
+        fs::create_dir(&target).unwrap();
         let link = base.path().join("atlas-rs-snapshotlink");
         std::os::unix::fs::symlink(&target, &link).unwrap();
-        let file = base.path().join("atlas-rs-snapshotfile");
-        fs::write(&file, "x").unwrap();
+        fs::write(base.path().join("atlas-rs-snapshotlink.record"), "").unwrap();
         let guard = File::open(&live).unwrap();
         guard.try_lock().unwrap();
-        // A snapshot being created may not hold its lock yet.
         assert_eq!(sweep(base.path(), Duration::from_secs(60)), 0);
         assert!(dead.exists());
         assert_eq!(sweep(base.path(), Duration::ZERO), 1);
         assert!(!dead.exists());
-        for kept in [&live, &legacy, &target.join("copy"), &link, &file] {
+        for kept in [&live, &target, &link] {
             assert!(kept.symlink_metadata().is_ok());
         }
         drop(guard);
         assert_eq!(sweep(base.path(), Duration::ZERO), 1);
+    }
+    #[test]
+    fn a_record_without_its_copy_is_cleared() {
+        let base = private_folder();
+        fs::write(base.path().join("atlas-rs-snapshotgone.record"), "").unwrap();
+        assert_eq!(sweep(base.path(), Duration::ZERO), 0);
+        assert_eq!(left(base.path()), 0);
+    }
+    #[test]
+    fn a_copy_left_by_a_killed_process_is_removed() {
+        const HOLD: &str = "ATLAS_TEST_HOLD_COPY";
+        if let Some(base) = std::env::var_os(HOLD) {
+            // This is the child process below. It holds a copy until it is killed.
+            let base = PathBuf::from(base);
+            let _copy = take_in(&base.join("copies"), &base.join("project")).unwrap();
+            fs::write(base.join("ready"), "").unwrap();
+            std::thread::sleep(Duration::from_secs(60));
+            return;
+        }
+        let outer = private_folder();
+        fs::create_dir(outer.path().join("project")).unwrap();
+        fs::write(outer.path().join("project/a"), "x").unwrap();
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "execution::snapshot::tests::a_copy_left_by_a_killed_process_is_removed",
+            ])
+            .env(HOLD, outer.path())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        for _ in 0..1000 {
+            if outer.path().join("ready").exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let ready = outer.path().join("ready").exists();
+        let base = outer.path().join("copies");
+        let while_alive = sweep(&base, Duration::ZERO);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(ready);
+        assert_eq!(while_alive, 0);
+        assert_eq!(left(&base), 2);
+        assert_eq!(sweep(&base, Duration::ZERO), 1);
+        assert_eq!(left(&base), 0);
+    }
+    #[test]
+    fn sweep_keeps_a_foreign_folder_with_a_similar_name() {
+        let base = private_folder();
+        let foreign = base.path().join("atlas-rs-snapshot-notes");
+        fs::create_dir(&foreign).unwrap();
+        fs::write(foreign.join("work"), "x").unwrap();
+        assert_eq!(sweep(base.path(), Duration::ZERO), 0);
+        assert!(foreign.join("work").exists());
     }
     #[test]
     fn snapshot_stays_locked_while_in_use() {

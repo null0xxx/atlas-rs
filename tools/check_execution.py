@@ -135,9 +135,12 @@ finally:
             if group.exists() and int((group/"pids.current").read_text())>=5:break
             time.sleep(.01)
         require(group.is_dir(),"service did not start")
-        scratch=Path("/tmp")/unit.removesuffix(".service")
+        scratch=Path(f"/tmp/atlas-rs-copies-{os.getuid()}")/unit.removesuffix(".service")
         original=scratch.lstat()
         require(original.st_uid==os.getuid() and original.st_mode&0o077==0,"snapshot privacy")
+        folder=scratch.parent.lstat()
+        require(folder.st_uid==os.getuid() and folder.st_mode&0o777==0o700,"folder privacy")
+        require(scratch.with_name(scratch.name+".record").is_file(),"snapshot record")
         start=time.monotonic()
         owner.kill()
         owner.communicate(timeout=4)

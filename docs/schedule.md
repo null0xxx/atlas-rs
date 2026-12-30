@@ -119,7 +119,13 @@ The live run used the first version of this change (`2d5cb84`). Review then led 
 
 ## Abandoned snapshots
 
-A coordinator killed by SIGKILL used to leave private project copies in `/tmp`. Copies now carry a lock. The next admission removes unlocked ones older than 60 seconds. The interruption check kills a coordinator and confirms that both of its copies disappear on resume. Copies left by v0.20 or earlier, named `/tmp/atlas-rs-` plus six characters, are not removed automatically.
+A coordinator killed by SIGKILL used to leave private project copies in `/tmp`. Copies now carry a lock. The next admission removes unlocked ones older than 60 seconds. The interruption check kills a coordinator and confirms that both of its copies disappear on resume.
+
+The first version recognized a copy by its name alone, so it also deleted any folder of the user in `/tmp` whose name began with `atlas-rs-snapshot`. Copies now lie in `/tmp/atlas-rs-copies-UID`, a folder with mode 0700. If something else has that name, or others can open the folder, Atlas refuses to make a copy and changes nothing.
+
+- The empty file `NAME.record` is written before the copy `NAME` is created, and deleted after it. The folder stays locked while a copy is created and while the clean-up runs.
+- The clean-up deletes only a recorded copy that is unlocked and older than 60 seconds. A record whose copy is missing is cleared.
+- Copies made by earlier versions have no record. They are not removed automatically. These are `/tmp/atlas-rs-` plus six characters from v0.20 or earlier, and `/tmp/atlas-rs-snapshot` plus six characters from v0.21 to v0.23.
 
 ## Independent job
 
