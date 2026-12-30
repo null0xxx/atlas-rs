@@ -25,7 +25,7 @@ Every "yes" below means: no wrong answer among the cases tried. It is not a proo
 | `unittest` | `python listen_unittest.py <module>.<Class>.<name>` | Has none |
 | Vitest | `vitest run --retry=0 --reporter=<listener> -t '^<name>$' <file>` | An option in the text still wins. In version 5 the group and the name are joined by ` > ` |
 | Jest | `jest --ci --reporters=<listener> --testNamePattern '^<name>$' --runTestsByPath <file>` | No option. `jest.retryTimes` can stand in the text or in a set-up file |
-| `node:test` | `node --test --test-name-pattern='^<name>$' --test-reporter=<listener> --test-reporter-destination=stdout <file>` | None used |
+| `node:test` | `node --test --test-isolation=none --test-name-pattern='^<name>$' --test-reporter=<listener> --test-reporter-destination=stdout <file>` | None used |
 | `cargo test` | `cargo test --test <file> -- --exact <name> --format=pretty --color=never` | None |
 
 Jest and Vitest must know that they run unattended (`--ci`, `CI=1`). Otherwise a comparison with a stored value that does not exist writes the value and passes. `--format=pretty` is needed because a project can switch the report to dots.
@@ -174,6 +174,14 @@ The counts above describe the original scripts. Run `python3 -B tools/test_progr
 - A failed report command must fail the run even with eight positive markers in an unrelated older file.
 
 The original scripts failed to reject the extra test, disguised objects, shadowed literals and stale totals. The additional outcome check separates missing results from failures. These focused checks do not establish that the complete matrix passes after the changes.
+
+## Partial repeat on 2026-12-31
+
+With Node 24.19.0 the default child process reported only a file wrapper even for a named passing test. Each generated file already runs in a fresh Node process. Disabling Node's inner process isolation for that one file restored the named results. This flag does not replace the Atlas sandbox. The original Node 22 measurement used the default isolation.
+
+In sequential runs the listeners matched all 87 expected outcomes. Exit status alone falsely passed 6 of 27 unittest cases, 8 of 27 Cargo cases and 15 of 33 Node cases. The recognizer checks covered 14 pytest, 14 unittest, 12 Cargo and 20 Node examples. The Python and Rust comparison scripts and the synthetic private Rust experiment passed. The Rust comparison still depends on excluding custom Debug implementations.
+
+This repeat did not cover the full pytest plugin set, Jest, Vitest, the external Rust projects or the Atlas sandbox. The original 203 cases above remain historical evidence.
 
 ## Repeat
 

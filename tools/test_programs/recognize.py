@@ -27,7 +27,7 @@ jobs += [("jest", f"gives {k} (made by Node itself), wanted {v}", True, write("j
 def go(j):
     r = run(j[0], {**j[4], FILE[j[0]][0]: j[3]}, *FILE[j[0]]); right = (r[0] == PASSED) if j[2] else refusal_observed(r[0], r[4], r[5], j[5])
     return read(j[3]) == f"strict: fixed shape for {j[0]}", right, r[0], r[4][-600:]
-with cf.ThreadPoolExecutor(4) as pool: res = list(pool.map(go, jobs))
+with cf.ThreadPoolExecutor(1) as pool: res = list(pool.map(go, jobs))
 bad = 0; print("## Texts in the fixed shape, run in the real test programs\n\n| Program | Near values refused | Equal values passed | Recognized |\n| --- | --- | --- | --- |")
 for p in MOD:
     m = [(j, r) for j, r in zip(jobs, res) if j[0] == p]

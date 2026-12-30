@@ -74,7 +74,9 @@ def command(prog, d, file, name):
     if prog == "unittest": return [PY, "-B", HERE / "listen_unittest.py", file[:-3].replace("/", ".") + "." + name]
     if prog == "vitest": return [DEPS / "node_modules/.bin/vitest", "run", "--root", d, "--retry=0", f"--reporter={HERE}/listen_vitest.mjs", "--reporter=json", f"--outputFile={d}/own", "-t", js_pattern(name.replace(" >> ", " > ")), file]     # Vitest searches for this text inside every path, so the file needs a name that no other path contains
     if prog == "jest": return [DEPS / "node_modules/.bin/jest", "--ci", "--rootDir", d, f"--reporters={HERE}/listen_jest.cjs", "--json", f"--outputFile={d}/own", "--testNamePattern", js_pattern(name.replace(" >> ", " ")), "--runTestsByPath", file]
-    if prog == "node": return ["node", "--test", f"--test-name-pattern={js_pattern(name.replace(" >> ", " "))}", f"--test-reporter={HERE}/listen_node.mjs", "--test-reporter-destination=stdout", "--test-reporter=junit", f"--test-reporter-destination={d}/own", file]
+    # One fresh process per generated file. Node 24 on the measured host
+    # otherwise reported only a file wrapper, even for a named passing test.
+    if prog == "node": return ["node", "--test", "--test-isolation=none", f"--test-name-pattern={js_pattern(name.replace(" >> ", " "))}", f"--test-reporter={HERE}/listen_node.mjs", "--test-reporter-destination=stdout", "--test-reporter=junit", f"--test-reporter-destination={d}/own", file]
     return ["cargo", "test", "--offline", "--color=never", "--test", pathlib.Path(file).stem, "--", "--exact", name, "--color=never", "--format=pretty"]
 
 def run(prog, files, file, name, limit=90, env={}, more=()):
@@ -104,7 +106,7 @@ def run(prog, files, file, name, limit=90, env={}, more=()):
 from cases import CASES
 if __name__ == "__main__":
     want = sys.argv[1:]; cases = [c for c in CASES if not want or c[0] in want]; bad = 0
-    with cf.ThreadPoolExecutor(4) as pool: rows = list(pool.map(lambda c: run(c[0], *c[3:4], *c[4], **c[5]), cases))
+    with cf.ThreadPoolExecutor(1) as pool: rows = list(pool.map(lambda c: run(c[0], *c[3:4], *c[4], **c[5]), cases))
     for prog in dict.fromkeys(c[0] for c in cases):
         print(f"\n## {prog}\n\n| Case | E5 must see | Listener | Own report | Exit status alone |\n| --- | --- | --- | --- | --- |"); naive = own = n = 0
         for c, r in zip(cases, rows):

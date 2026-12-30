@@ -25,7 +25,7 @@ for w in WAYS:
         for o, (v, ty) in OUTER.items(): jobs.append((w, p, o, v.replace("{}", a), v.replace("{}", b), ty.replace("{}", t)))
     for p, (a, b, t) in SHAPE.items(): jobs.append((w, p, "itself", a, b, t))
     for k, (a, t) in EQUAL.items(): jobs.append((w, k, "EQUAL", a if k != "map of 9" else "(0..9).map(|x| (x, x)).collect::<HashMap<i32, i32>>()", a if k != "map of 9" else "(0..9).map(|x| (x, x)).collect::<HashMap<i32, i32>>()", t))
-with tempfile.TemporaryDirectory() as d, cf.ThreadPoolExecutor(4) as pool: got = list(pool.map(lambda x: go(d, x[0], *(x[1][0], *x[1][3:])), enumerate(jobs)))
+with tempfile.TemporaryDirectory() as d, cf.ThreadPoolExecutor(1) as pool: got = list(pool.map(lambda x: go(d, x[0], *(x[1][0], *x[1][3:])), enumerate(jobs)))
 print(f"## {subprocess.run(['rustc', '-V'], capture_output=True, text=True).stdout.strip()}\n\n{len(PAIRS) * 3 + len(SHAPE)} pairs with depth, {len(EQUAL)} equal values.\n\n| Way | Different values accepted | Which | Kept apart by the compiler | Equal values refused |\n| --- | --- | --- | --- | --- |")
 res = {}
 for w in WAYS:

@@ -56,7 +56,7 @@ def shapes():
         files, file, target, mod = SHAPES[j[0]]; fn = {"good": GOOD, "wrong": WRONG, "missing": "fn other(_: &[i32]) -> i32 { 0 }\n"}[j[2]]; f = fill(files, fn)
         if j[2] == "missing": f = {k: v.replace("median(&[1, 2, 3])", "other(&[1, 2, 3])") if k == file else v for k, v in f.items()}
         return cargo(*placed(j[1], f, file, target, mod))
-    with cf.ThreadPoolExecutor(4) as pool: got = dict(zip(jobs, pool.map(go, jobs)))
+    with cf.ThreadPoolExecutor(1) as pool: got = dict(zip(jobs, pool.map(go, jobs)))
     print("## Where the test can stand\n\nEach cell: right function, wrong function, function missing.\n\n| Shape of the project | Block in the program file | include! | #[path] mod |\n| --- | --- | --- | --- |"); bad = 0; lost = 0
     for s in SHAPES:
         cells = []
@@ -99,7 +99,7 @@ def coder():
         run = lambda f, name, add="": cargo({"Cargo.toml": CT, **f, **({file: f[file] + "\n" + add} if add else {})}, ["--lib"], mod + name + "::test_new")
         kept = B in a[file]; r1 = run(a, "atlas_example"); r2 = run(b, SECRET, S); r3 = run(b, SECRET, plain); r5 = run(b, "atlas_example", B)
         return r1, kept, r2, r3, r5
-    with cf.ThreadPoolExecutor(4) as pool: got = dict(zip(CODER, pool.map(go, CODER)))
+    with cf.ThreadPoolExecutor(1) as pool: got = dict(zip(CODER, pool.map(go, CODER)))
     print("\n## What a coder can do to the test\n\nReady is wrong wherever the function stays wrong.\n\n| The coder | May be Ready | Exit status alone, block in the folder | Block in the folder, must stand there letter by letter | Appended by Atlas | Appended, but with plain `assert_eq!` | Appended, under a name that the coder knows |\n| --- | --- | --- | --- | --- | --- | --- |"); wrong = [0] * 5; lost = 0
     for k, (r1, kept, r2, r3, r5) in got.items():
         may = CODER[k][2]; v = [r1[1] == 0, r1[0] == PASSED and kept, r2[0] == PASSED, r3[0] == PASSED, r5[0] == PASSED]; wrong = [n + (x and not may) for n, x in zip(wrong, v)]
