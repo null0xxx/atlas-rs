@@ -14,6 +14,18 @@ Measured three times on Git 2.55.0 without filters. A previous trial used a cont
 
 ## Model boundary
 
-[Acceptance.tla](Acceptance.tla) isolates that trace. The variable lost is an observer's fact unavailable to the command. Set AllowEdit to TRUE and LoseIntent to FALSE and check Recognizable and NoUnseenLoss with terminal deadlock checking disabled. The predicted violating sequence is Record, Check, Edit, Git, Observe, Save. Inserting Crash before Observe gives the same observation. With AllowEdit FALSE the predicted counterexample disappears. Setting LoseIntent to TRUE plants a lost intention on a crash, predicted to violate Recognizable. A crash between Observe and Save discards the volatile comparison and forces another observation. TLC has not run here. This fragment cannot establish all crash, undo, protection or patch properties.
+[Acceptance.tla](Acceptance.tla) isolates that trace. The variable lost is an observer's fact unavailable to the command. Set AllowEdit to TRUE and LoseIntent to FALSE and check Recognizable and NoUnseenLoss with terminal deadlock checking disabled. The predicted violating sequence is Record, Check, Edit, Git, Observe, Save. Inserting Crash before Observe gives the same observation. With AllowEdit FALSE the predicted counterexample disappears. Setting LoseIntent to TRUE plants a lost intention on a crash, predicted to violate Recognizable. A crash between Observe and Save discards the volatile comparison and forces another observation. This fragment cannot establish all crash, undo, protection or patch properties.
+
+### Independent cloud review of ad969e6
+
+The review dated 2026-12-30 reports three further reproductions in three trials on Git 2.43.0. The reviewer also ran TLC v1.7.4 on the fragment. The following are reported results from that review. TLC was not rerun locally.
+
+| Configuration | Reported result |
+| --- | --- |
+| AllowEdit TRUE, LoseIntent FALSE | NoUnseenLoss violated by Record, Check, Edit, Git, Observe, Save |
+| AllowEdit FALSE, LoseIntent FALSE | Passed, 10 states |
+| LoseIntent TRUE | Recognizable violated by the planted loss of the intention |
+
+The cloud review also tried two ways to preserve the prior bytes for one file. A hard link preserved three in-place edits out of three and zero of three replacement saves. Atomic exchange retained all twelve injected edits, but a late edit could still go unreported. The experiment did not cover additions, deletions, links, modes, the index, crashes or other file systems. It does not establish section 5.4. The trial script was unavailable here for independent review.
 
 The unguarded observation and a merge guarded only by the Git index lock both leave room for a writer outside Git. Manual handoff avoids Atlas initiating a write, but offers no such guarantee for the person's merge either. No revised protocol or weaker rule is adopted here. Keep the acceptance implementation blocked pending the owner's decision.
