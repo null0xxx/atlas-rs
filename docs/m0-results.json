@@ -1,0 +1,34 @@
+{
+  "root_usage": {
+    "answer": "partly",
+    "evidence": {
+      "new": {
+        "cost_usd": {
+          "claude-opus-5-5": "0.72981059999999994",
+          "claude-sonnet-5-5": "2.7825531000000004"
+        },
+        "root_and_scout_cost_pct": 79.2,
+        "root_and_scout_tokens_pct": 95.5,
+        "tokens": {
+          "claude-opus-5-5": 338727,
+          "claude-sonnet-5-5": 7189988
+        }
+      },
+      "old": {
+        "cost_usd": {
+          "claude-opus-5-5": "1.06252340000000003",
+          "claude-sonnet-5-5": "3.1921641999999997"
+        },
+        "root_and_scout_cost_pct": 75.0,
+        "root_and_scout_tokens_pct": 95.3,
+        "tokens": {
+          "claude-opus-5-5": 472071,
+          "claude-sonnet-5-5": 9632776
+        }
+      }
+    },
+    "limits": [
+      "The scout is included in the root's share"
+    ]
+  }
+}
