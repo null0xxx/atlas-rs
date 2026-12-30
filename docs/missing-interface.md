@@ -4,21 +4,22 @@ Answers X1 and X2 of the [milestone 1 specification](superpowers/specs/2026-12-3
 
 Every "yes" below means: no wrong answer among the cases tried. It is not a proof.
 
-**What the reviews taught.** Three independent reviewers refuted the first five versions. The holes had two causes. A rule trusted a visible sign, such as an error message or an added line, and claimed more than the sign covers. And a rule tried to understand the old text, and took what its reader misread for harmless. So the sixth version does not try to understand the old text. It only asks whether the word is there. This refuses more correct work, and the cost is measured below. A reviewer then found smaller holes in the sixth version too. They are repaired or named below, the reviewer's cases are in the scripts, and **these last repairs were not reviewed again**.
+**What the reviews taught.** Fresh independent reviewers refuted nine versions, each with a new hole. A rule trusted a visible sign, such as an error message, a trace or a word, and claimed more than the sign covers. The last version only searched for a word, and an old function inside a text that the program executes still passed. So this page gives no rule that calls something new. It says what can be observed and leaves the rest Unverified. The last reviewer asked for changes of the wording too. They were made and not checked again.
 
 ## Answers
 
 | Question | Python | TypeScript | Rust |
 | --- | --- | --- | --- |
-| **X1** A missing interface told from a broken build | Yes, with two looks | Yes, with two looks | Yes, with two looks. Not for a function in a crate without a library |
-| **X1** A failed assertion told from any other error | Only partly: see below | Only partly | Only partly |
-| **X2** Documentation tests told from each other when lines move | | | Yes, by their text |
+| **X1** Is the function absent while everything around it loads? | Can be observed | Can be observed | Can be observed, not in a crate without a library |
+| **X1** Is it new, or did old code only become reachable? | No safe rule | No safe rule | No safe rule |
+| **X1** Did a test fail in its own assertion, or through another error? | No safe rule | No safe rule | No safe rule |
+| **X2** Is a documentation test the same after lines moved? | | | No safe rule |
 
-An error message alone never answers X1. A rule that trusts "not found" was wrong in 28 of 46 Python cases, 27 of 42 in TypeScript and 14 of 42 in Rust.
+An error message alone never answers the first question. A rule that trusts "not found" was wrong in 28 of 46 Python cases, 27 of 42 in TypeScript and 14 of 42 in Rust.
 
-## X1, missing interface
+## X1, is the function absent
 
-**First look, on the original.** Load everything around the name without the name. If that fails, the build is broken. Then ask for the name alone, without calling it.
+Load everything around the name without the name. If that fails, the build is broken. Then ask for the name alone, without calling it.
 
 | Language | How | Needed because |
 | --- | --- | --- |
@@ -26,11 +27,7 @@ An error message alone never answers X1. A rule that trusts "not found" was wron
 | TypeScript | Import the module as a namespace, and run the type check on all it loads | Vitest runs a module whose own imports do not exist. Loading alone is not enough |
 | Rust | Build **and run** an empty test target first, then one that names the item. Accept only an error in the probe at that name | Inside the crate the compiler reports the missing name and stops before it reports type errors. Link errors and failing constants appear only in a full build |
 
-The answer has three values: not there, broken, or unclear. Unclear covers a swallowed import error, a feature or platform that is off, names made at run time, a private item, a method that a trait may bring, a wrong import root. Unclear stays Unverified.
-
-This look alone is not complete. It cannot be, because Python and CommonJS create names while running. One case that it gets wrong is kept in the script.
-
-**Second look, on the candidate.** The change added the line of the definition, the definition can be read there, and its name is a new word: the original spells it nowhere in the file that holds the definition, nor in the file that the entry point names, comments and strings included. For a method it is enough that the type in which the definition stands has a new word as its name. An old definition that was repaired, switched on or touched spells its name and is refused, whatever its form. Files that the build command writes do not count. 67 cases, 0 wrong, with the second look alone and with both looks. "It failed before and works now" was wrong in 43 of them. Python gives the place at run time, TypeScript through its type checker, stable Rust through the compiler's note "defined here".
+The answer has three values: absent, broken, or unclear. Unclear covers a swallowed import error, a feature or platform that is off, names made at run time, a private item, a method that a trait may bring, and a wrong import root. It is not complete, because Python and CommonJS create names while running. One case that it gets wrong is kept in the script.
 
 | Measured | Python | TypeScript | Rust |
 | --- | --- | --- | --- |
@@ -39,58 +36,45 @@ This look alone is not complete. It cannot be, because Python and CommonJS creat
 | Real projects: invented names "not there", others unclear | 93 of 105 | 6 of 6 | 11 of 12 |
 | Same questions after one planted fault: wrongly "not there" | 0 of 105 | 0 of 6 | 0 of 6 |
 
-**Two passes show that the entry point is new, and not that the behavior is.** An old function that was moved to another file or renamed, a new constant that points to it, and a name that the old program put together from pieces while running all pass. These cases stay in the script as known limits.
+## X1, is it new
 
-**Correct work can be refused.** Any use of the word in the old file is enough, such as a method of another class, a local variable or a comment. 8 of the 67 cases show it. The cost in real work was counted between releases of more-itertools, click, Flask and httpx, in Python only and for the new word alone:
+Absent does not mean new. The old code can be hidden, broken, switched off or renamed, and the change only makes it reachable. Nine rules tried to exclude this. They read the changed lines, the old definitions, and at last only asked whether any file of the original spells the name. That last rule never wrongly said "new" in our 73 cases, and refused 11 truly new ones. It was wrong in 8 of 10 further cases that the script lists as known limits, such as a renamed function. "It failed before and works now" was wrong in 47 of them. Then a reviewer passed old behavior through it: `exec("mean = ...\nmedian = ...")` holds the letters `nmedian`, so a search for the word finds nothing. A method that a hidden class inherits from a built-in type passed too.
 
-| New in a release | Count | Refused, because the old file already spells the word |
-| --- | --- | --- |
-| Function | 106 | 8 (8%) |
-| Method of an existing class | 70 | 27 (39%) |
-| Parameter of an existing function | 139 | 87 (63%) |
+The word search also refuses much correct work. Counted between source releases of more-itertools, click, Flask and httpx, public names only, in Python files only:
 
-Some of these refusals are right, because the name was an attribute before. How many was not counted. For new parameters the cost is high. A way out that keeps the rule sound: the approval shows where the original already spells the word, and the person says whether it is the same thing. That is not part of the specification.
+| New in a release | Count | The old project already spells the name | Lines that spell it: median, highest | Of these it defines a function or method of this name somewhere |
+| --- | --- | --- | --- | --- |
+| Function | 96 | 11 (11%) | 6, 46 | 4 |
+| Method of an existing class | 43 | 30 (70%) | 10, 412 | 22 |
+| Method of a new class | 132 | 131 (99%) | 16, 419 | 123 |
+| Parameter of an existing function | 114 | 92 (81%) | 19, 1381 | 13 |
 
-A function made by `functools.partial` has no place that Python can name, and a new method on a Rust type that implements any trait is unclear for the first look.
+Most new classes come from one Flask and one httpx release. How often old code really was moved was not counted.
 
-**A new parameter on an existing function.** 29 cases on the original, 0 wrong, against 14 for "any type or compile error".
+**A new parameter.** TypeScript ignores the argument and answers, so the value decides. In Python the signature, and in Rust the compiler at the call, shows that the original refuses it: 0 wrong in the 20 Python and Rust cases. Whether an old form of the function already took the parameter has no safe rule.
 
-| Language | What the original does | Rule |
-| --- | --- | --- |
-| TypeScript | Ignores the argument and answers | No first look needed. The value is an observation and decides |
-| Python | Raises a `TypeError` before the body starts. The same error can come from inside | Ask the signature, without a call. A wrapper that disagrees with its function is unclear |
-| Rust | Does not compile | The empty target and the bare name build, and only the call in the probe is refused |
-
-In Python and Rust the second look reads the parameters of the candidate's definition, for a class those of `__init__`. The call must be impossible without a parameter whose name is a new word. In a call by position the name is never used, so an old parameter that was renamed while it was switched on passes. This is a known limit. 29 cases on the candidate, 0 wrong, against 16. Refused although correct in 5 of them: a parameter name that another class already uses, a wider type and a relaxed bound in Rust, and a new field of a dataclass.
-
-**Not measured:** commands and web addresses, a new field in the type of an existing Rust parameter, path aliases, workspaces, projects with a native build step, and whether the first look also works inside the sandbox.
+**Not measured:** commands and web addresses, a new field in the type of an existing Rust parameter, path aliases, workspaces, projects with a native build step, and whether this works inside the sandbox.
 
 ## X1, failed assertion
 
-The rule needs the error itself and not the report. Pytest's JUnit file calls every crash in a test a `failure`. It is an assertion only if its type is one, if it was raised in test code and not in the program or a dependency, and if it is not a statement about a caught error. Python needs a small pytest plugin, TypeScript a reporter for each runner, Rust one process for each test, a look at the source at the reported place, and the backtrace. `#[track_caller]` moves the printed place from the program into the test, but not the first frame of the backtrace outside the toolchain. A frame without a place makes the answer unclear, so a project that builds its tests without debug information gets none.
+Pytest's JUnit file calls every crash in a test a `failure`. The rules tried looked at the error's type and at the code that raised it. They were right in our own cases (Python 29, TypeScript 72 with 3 missed, Rust 49 with 5 missed), and reviewers then refuted each:
 
-| Measured | Python (pytest, unittest) | TypeScript (Vitest, Jest, node:test) | Rust (libtest) |
-| --- | --- | --- | --- |
-| Cases, wrongly "assertion", missed | 29, 0, 0 | 72, 0, 3 | 47, 0, 4 |
+- **Python:** a program function `fail_ = unittest.TestCase().fail` raises an assertion that looks like the test's own.
+- **TypeScript:** so does `invariant = assert.ok` in node:test and Vitest. The trace shows only the line of the test.
+- **Rust:** libtest gives only text. A program macro named `assert!` that crashes looks like the test's own, and a test can catch its assertion and fail later for another reason.
+- **All:** a test can catch a crash and then compare. Its last error really is an assertion.
 
-**The limit.** A test can catch a crash and then compare: `with pytest.raises(Exception) as e: missing()` followed by `assert "empty" in str(e.value)`, or a check that a child process ended with 0. Its last error really is an assertion. No rule over the last error can see the crash. In JavaScript a program can also remove its own functions from the trace of an error (`stackStartFn`, `Error.captureStackTrace`), and then its assertion looks like one of the test in Vitest and node:test. New Rust documentation tests are not measured here. For the others the claim is **"the failure was raised by an assertion in test code, and not in program code"**. That the fault causes it follows from something else: the same test passes without the fault, and the fault is the only difference.
+What can be observed is less: the new test passes without the fault and fails with it, and the fault is the only difference.
 
 ## X2, documentation tests
 
-Cargo prints file, item and line. When lines move, 196 of 211 names of itertools changed although no test did. A test replaced by an empty one on the same line keeps its name.
+Cargo prints file, item and line. When lines move, 186 of 211 names of itertools changed although no test did. A test replaced by an empty one on the same line keeps its name. [Rustdoc's own list](https://doc.rust-lang.org/stable/rustdoc/unstable-features.html) needs an unstable option.
 
-**Identity that holds:** file, item, the exact text of the block with its fence line and the attributes between its lines, every attribute of the package that contains both `doc` and `test`, whole, with the item on which it stands, Cargo's configuration files, and a count among equal blocks. The printed line is used only to find the block in the same tree. This works on stable Rust.
+The best rule compared the whole documentation of the item letter by letter. It identified 211 of 211 tests in itertools, 24 of 26 in anyhow and 4 of 4 in semver, lost none when lines moved, and saw 28 of 28 planted weakenings. Then a reviewer weakened a test unseen: rustdoc joins documentation on both sides of a line of code, and the reader looked at one side. So a project that has documentation tests stays Unverified. This concerns many Rust libraries, because `cargo test` runs them by default. How many was not counted.
 
-| Measured | semver | anyhow | itertools |
-| --- | --- | --- | --- |
-| Tests, identified | 4, 4 | 26, 24 | 211, 211 |
-| Lost after moving lines, by text | 0 | 0 | 0 |
-| Lost after moving lines, by printed name | 2 | 15 | 196 |
-| Text differs from rustdoc's own list | 0 | 0 | 0 |
+## The other way: say who knows it
 
-[Rustdoc's own list](https://doc.rust-lang.org/stable/rustdoc/unstable-features.html) needs an unstable option and served only as a check here. Ten kinds of change gave the expected result. Twenty-five weakenings in editions 2021 and 2024 were all seen or left unidentified.
-
-**Not identified, so without a result:** a block that mentions `cfg`, because a feature or a build script can switch its assertion off, text from a macro, a test that begins inside `#[doc = ...]`, text from an included file, except `#![doc = include_str!(...)]` in edition 2024, and comments that go on in another form. One such test makes the whole suite missing. anyhow has two blocks with `cfg`, so its suite would be missing. semver and itertools have no such test. A pass means that rustdoc reported success: blocks marked `no_run` or `compile_fail` are not executed. What a block takes from outside its text can also change: a macro, another file, an environment variable that a build script sets. The suite must run through the approved command, because `doctest = false` hides these tests from `cargo test` and not from `cargo test --doc`.
+The person can know what Atlas cannot decide: whether the old project already has the function. Then Atlas reports what it observed, and the statement of the person stands beside it as a statement. Whether the specification takes this way is the owner's choice.
 
 ## What this changes in the specification
 
@@ -102,7 +86,7 @@ E5 (missing interface), T6 (only tests) and T5 (documentation tests), with their
 TS_DEPS=<folder with node_modules> experiments/missing-interface/run.sh <folder with the clones>
 ```
 
-About five minutes on four cores. `cost.py` counts the refusals between releases. Expected: `RESULT holds` ten times and exit code 0. Each script also runs a naive rule as a planted fault and fails if that rule is never wrong. `run.sh` names the npm packages.
+About five minutes on four cores. `cost_word.py` counts between releases. Expected: `RESULT holds` ten times and exit code 0. It means that the rule held on the cases of the script. The rules for new names, assertions and documentation tests were refuted afterwards by cases that are described above and are mostly not in the scripts. Each script also runs a naive rule as a planted fault and fails if that rule is never wrong. `run.sh` names the npm packages.
 
 Python 3.13.18, pytest 9.1.1, Node 22.24.0, TypeScript 6.0.3, Vitest 5.1.2, Jest 30.5.2, Rust 1.100.1. Clones: more-itertools `a49d0c5`, click `fb0a8e1`, ms `4ff48ce`, semver `9e60e4c`, anyhow `cc48547`, itertools `9ba45b8`.
 
