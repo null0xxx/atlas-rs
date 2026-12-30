@@ -44,7 +44,7 @@ These counts cover overlapping suites. Avoid adding them together. External repl
 
 ## Transfer boundaries and next work
 
-1. The repository was private at preparation time. [The milestone and child tickets](https://github.com/null0xxx/atlas-rs/issues/1) require access. The maintainer retains control of publishing, collaborator access and the repository license. No project-wide open-source license was added. Confirm distribution terms and review third-party notices before public release.
+1. The repository and its [tickets](https://github.com/null0xxx/atlas-rs/issues/1) are public. The maintainer retains control of publishing and collaborator access. The license is [AGPL-3.0-only](LICENSE). Before distributing a binary, collect the [notices of its dependencies](THIRD-PARTY-NOTICES.md).
 2. Configure accounts in the recipient's environment. Keep credentials outside project files. Use a disposable copy for installation tests. Never copy a live session or approve a candidate solely because a replay passed.
 3. The persistent graph covers Python call candidates. The optional context policy must be selected explicitly. Review the [limitations](docs/semantic.md) before using it to guide a change.
 4. Evaluate end-to-end task quality and total provider usage under matched workloads before claiming savings. Other open work includes parser isolation, configuration-aware language server integration and C++ macro handling.
