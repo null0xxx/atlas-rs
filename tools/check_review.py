@@ -209,6 +209,28 @@ def single(tmp):
     return seen['tests']
 
 
+def unflushed(job):
+    """The disk fails while the patch is saved. A power cut could then still take it back."""
+    if not shutil.which('strace'):
+        return 'NOT RUN: strace is not installed'
+    patch = job.session/'candidate.patch'
+    job.review()
+    new = patch.read_bytes()
+    earlier = b'an earlier patch\n'
+    # Opening the record flushes a file and a folder. The third flush is the new patch, before
+    # it gets its name. The flush of the session folder comes after that.
+    for option, left in ((['-e', 'inject=fsync:error=EIO:when=3'], earlier),
+                         (['-P', job.session, '-e', 'inject=fsync:error=EIO'], new)):
+        patch.write_bytes(earlier)
+        r = subprocess.run(['strace', '-o', job.folder/'strace', '-e', 'trace=fsync', *option,
+                            kernel, 'review', job.session], capture_output=True, env=env, timeout=90)
+        assert r.returncode == 2 and not r.stdout, (r.returncode, r.stdout[-300:], r.stderr[-300:])
+        assert b'the patch was not saved' in r.stderr, r.stderr[-300:]
+        assert patch.read_bytes() == left, 'another patch is left than expected'
+    job.review()
+    return 'refused, with a whole patch left'
+
+
 def refusals(tmp):
     blocked = Job(tmp, 'blocked', values=(1, 7))
     blocked.run('approve', blocked.approval, '8', code=1)
@@ -256,4 +278,5 @@ with tempfile.TemporaryDirectory() as name:
     report['forgeries_refused'] = forged(job)
     report['single_region_tests'] = single(tmp)
     refusals(tmp)
+    report['failed_flush_of_the_patch'] = unflushed(job)
 print(json.dumps(report))

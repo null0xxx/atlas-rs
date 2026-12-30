@@ -9,6 +9,7 @@ Atlas RS coordinates seven software engineering roles on a single host or across
 - [Live benchmark](docs/live.md) compares two real coding tasks and explains readiness limits.
 - [Schedules](docs/schedule.md) compares serial and parallel schedules offline and in nine live pairs, including concurrent critics.
 - [Paired validation](docs/validation.md) compares legacy and Rust verification on the same tasks and documents the limits of the evidence.
+- [A missing function or a broken build](docs/missing-interface.md) holds the answers to X1 and X2 of the milestone 1 specification and their limits.
 - [Engineering handoff](HANDOFF.md) covers the transfer contents, acceptance checks and open work.
 - [Persistent graph and role context](docs/persistent.md) explains the new commands, cache boundaries and measured costs.
 - [Decision rules](LAW.md) define what can authorize a transition.
@@ -160,3 +161,11 @@ Three candidates that differ from the initial tree are allowed, as are two addit
 - `ProtectedTree` accepts attested aggregates from an unchanged set of checks. `still_passing` must be the size of the **intersection** of the initial and new passing tests. Comparing two total counts is not sufficient for this.
 
 A trial Claude adapter is available in the example. A local journal is used for recovery. `review` hands over a finished session as a patch and `check` confirms what you applied. See [Apply the result](docs/intent.md#apply-the-result). Atlas does not write to the working tree. Signature verification is not yet implemented. The existing Atlas remains the working version.
+
+## License
+
+Copyright (C) 2026 null0xxx.
+
+Atlas RS is licensed under the **GNU Affero General Public License v3.0 only** (`AGPL-3.0-only`). See [LICENSE](LICENSE) for the full text and [third-party notices](THIRD-PARTY-NOTICES.md) for material under other terms. Whoever distributes Atlas RS, or lets others use a modified version over a network, must offer them its source code under the same license.
+
+Running Atlas RS on a project does not put that project under this license. The skill file that `native install` writes remains part of Atlas RS.

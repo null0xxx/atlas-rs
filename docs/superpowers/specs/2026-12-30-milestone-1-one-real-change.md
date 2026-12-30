@@ -1,6 +1,6 @@
 # Milestone 1 specification: one real change
 
-Status: **approved by the owner on 2026-12-30, together with starting group B of section 7.6 early. Reviewed twice by one independent reviewer, last corrections not checked again.** Written on 2026-12-30 against `master` at `ed271fd`, which holds the approved [architecture, version 2](2026-12-30-atlas-rs-architecture-v2.md). It replaces the draft that followed the first architecture. Nothing here is built.
+Status: **approved by the owner on 2026-12-30, together with starting group B of section 7.6 early. Reviewed twice by one independent reviewer, last corrections not checked again.** Written on 2026-12-30 against `master` at `ed271fd`, which holds the approved [architecture, version 2](2026-12-30-atlas-rs-architecture-v2.md). It replaces the draft that followed the first architecture. Nothing here is built. E4, E5, T5, T6 and their lines in 5.3, 5.4 and 7.1 were changed on the same day after X1 and X2 were measured. Reviewers refuted every rule that names the cause of a failure. The owner then chose at 18:14 UTC that Atlas names no cause: the accepted test did not pass before and passes after. Many fresh reviewers, all Claude, refuted earlier versions of this wording. E5 and T6 as they stand in pull request 71 were each read by a fresh reviewer who found nothing that blocks them, E5 first and T6 after its last change. The word "example test" is defined by the change of the architecture in pull request 75. The places listed in 7.8 were approved by the owner on 2026-12-30 at 19:30 UTC.
 
 **How to read it.** "Rule 7" is a rule of the architecture, "choice 12" a choice the owner approved, "N7" a case of the [notes](2026-12-30-atlas-rs-architecture-v2-notes.md) (numbered in section 7.3 in the order in which the notes list them). The architecture goes first: where this text differs from a rule, this text is wrong.
 
@@ -11,6 +11,7 @@ Status: **approved by the owner on 2026-12-30, together with starting group B of
 | **UNKNOWN Q3** | What Git can exclude between a check and a merge. Milestone 0 |
 | **UNKNOWN K** | Whether today's kernel agrees with an independent model of LAW.md. Milestone 0 |
 | **UNKNOWN X1 to X9** | Questions of the notes that milestone 0 does not measure |
+| **UNKNOWN X10 to X12** | Questions about example tests, added here. Section 7.1 names the ticket that answers each |
 | **[policy]** | A number or decision proposed here. No law and no rule of the architecture forces it |
 
 These Q numbers are new and do not match the earlier draft. The LENREK question of milestone 0 does not affect milestone 1.
@@ -41,13 +42,13 @@ Milestone 1 does this for one part, with one coder call and **no refinement**: a
 7. As the owner, I want my request turned into criteria with one example each, so that I can see what will be checked.
 8. As the owner, I want every sentence of my request that no criterion covers to be listed, so that nothing is dropped silently.
 9. As the owner, I want questions only about what my request leaves open, so that Atlas never guesses the right answer.
-10. As the owner, I want to see what the original does today for each example, so that I notice a wrong example before coding.
-11. As the owner, I want to see the exact text of every custom probe and that it has not run yet, so that I know what I accept.
+10. As the owner, I want to see what the original does today for each example with a command or an address, and to be told for a function that this is seen only after my approval and before the coder, so that a wrong example is noticed before coding.
+11. As the owner, I want to see the exact text of every custom probe and every example test and that it has not run yet, so that I know what I accept.
 12. As the owner, I want to approve, adjust or cancel, so that no code is written against my will.
 13. As the owner, I want the approval to say in advance when Ready is out of reach and why, so that I can decide whether the run is worth its cost.
 14. As the owner, I want to see the largest number of calls and whether tokens and money are a hard limit or an estimate, so that I approve the real cost.
 15. As the owner, I want an existing test to change only with its new text in my approval, so that a coder never weakens my tests.
-16. As the owner, I want to write an example in a fixed form inside the request, so that it counts without a further question.
+16. As the owner, I want to write an example in a fixed form inside the request, for a function together with the text of its example test, so that it counts without a further question.
 
 **Without a person**
 
@@ -96,16 +97,16 @@ Milestone 1 does this for one part, with one coder call and **no refinement**: a
 
 ### 4.1 Order: two experiments first
 
-The architecture puts X5 and X7 before everything else, because the central idea depends on them. Both use throwaway code. Neither needs a model call.
+The architecture puts X5 and X7 before everything else, because the central idea depends on them. Both use throwaway code. Neither needs a model call. X5 is measured in the cloud, X7 is not.
 
 | Experiment | What is done | Passes when | Otherwise |
 | --- | --- | --- | --- |
-| **X5** One probe format | For each language, one function, one command and one web address, with the values of decision E3 | In all nine combinations different values stay different on the way to Rust, and an equal value stays equal | The failing combination has no direct probe, and its criteria end as Unverified |
-| **X7** How often a direct probe is possible | At least 30 real past requests from projects the owner names. For each criterion a person writes the example and says whether Rust could carry it out | There is no approved threshold. The number is reported by language and kind of work. **[policy]** Below half, the owner decides again before anything else is built | Same |
+| **X5** One probe format | For each language, one function, one command and one web address, with the values of decision E3 | In all nine combinations different values stay different on the way to Rust, and an equal value stays equal | The failing combination has no direct probe. **Measured in the cloud:** commands pass, functions fail, addresses pass only partly until an established reader is tried. Functions get an example test (E14), and an address stays unverified until then. The numbers are in [one probe format](../../probe-format.md) |
+| **X7** How often an example can be checked | At least 30 real past requests from projects the owner names. For each criterion a person writes the example and says what can check it: a command, an address, an example test, only a custom probe, or nothing | There is no approved threshold. The number is reported by language and kind of work. **[policy]** If a command, an address or an example test can check fewer than half, the owner decides again before anything else is built | Same |
 
 X7 judged by hand shows what is possible. How often the model finds the right example is seen only in the gate. X1 (missing interface), X2 (Rust documentation tests), X3 (duration of a coder) and X4 (cost of large copies) follow before the work that needs them. X6, X8 and X9 have a safe answer below until they are measured.
 
-After the experiments the first complete path is thin: one repair with one direct function probe in one language, from request to acceptance. Then it is widened. This keeps every later step testable from the command line.
+After the experiments the first complete path is thin: one repair with one command as example in one language, from request to acceptance. Example tests for functions come directly after it. Then it is widened. This keeps every later step testable from the command line.
 
 ### 4.2 Modules
 
@@ -120,7 +121,7 @@ Words follow section 3 of the architecture. "New" means that nothing of it exist
 | Pool | Gives memory for a set of workers, all or nothing | Extended: size as a setting, coder and test worker reserved together |
 | Workspace | Takes the original, returns private copies, the measured change and the rebuilt candidate | Extended: whole tree with modes and links, records of copies |
 | Worker | Takes role, prompt and copy, returns reply and usage | Extended: roles with tools on Claude Code, and a scripted stand-in |
-| Runner | Takes a command or probe and a copy, returns evidence with identities | Extended: three languages, probes, disposable writable layer |
+| Runner | Takes a command, a probe or one named test and a copy, returns evidence with identities | Extended: three languages, probes, the same example test on two states, disposable writable layer |
 | Floor | Takes candidate and contract, returns faults and what is missing | New: scope, syntax, cited places, evidence per criterion, scan |
 | Review | Takes the candidate, returns reports | Exists. New: read-only tools, replacements |
 | Delivery | Takes the sealed change and the verdict, hands over, accepts, records | New for branch and acceptance, extended for the patch |
@@ -158,35 +159,69 @@ Waiting for a person is not a crash. Questions, the approval and the acceptance 
 **E1. Fixed forms (N1).** Read by Rust without a model. Values are JSON, so 5 and "5" differ.
 
 ```text
-example: call <entry point> with <values> => returns <value>       or: raises <error>
+example <name>: call <entry point> with <values> => returns <value>   or: raises <error>
+example test <name>: <file> <test>                                 the next lines, between two fences, are its text,
+                                                                   and the fences are longer than any inside it
+example unchanged: tests [<test>, <test>]                          existing tests, as JSON strings
 example: run <command> with input <text> => prints <text>          or: exits <number>
 example: request <method> <path> with <values> => answers <status> <value>
-  then: <another call, run or request, with its own result>
+  then: <another run or request, with its own result>
   then: restart
   then: read <path> => contains <text>
 fact: <module> does not import <module>
 fault: <file>: <old text> => <new text>                            both texts as JSON
 ```
 
-**Changed or unchanged.** Every example has one of these two kinds, and it is part of what is approved. A line that begins with `example:` means changed behavior. `example unchanged:` means unchanged behavior. A model may propose a kind only for its own proposals. If an example for changed behavior is already accepted on the original, it proves nothing: Atlas asks before the coder. In a run without a person, an approved example of this sort stops the run there as an open question. One that is only a proposal is listed, and its criterion stays unverified. If an example for unchanged behavior is refused on the original, the same follows. If either appears only after the approval, rule 3 ends the run without a verdict.
+**Changed or unchanged.** Every example has one of these two kinds, and it is part of what is approved. A line that begins with `example:` or `example <name>:` means changed behavior. `unchanged` and `test` are no names. `example unchanged:` means unchanged behavior. A name may stand in every form (`example unchanged total: ...`), and a function needs one, because its example test refers to it. A model may propose a kind only for its own proposals. If an example for changed behavior is already accepted on the original, it proves nothing: Atlas asks before the coder. In a run without a person, an approved example of this sort stops the run there as an open question. One that is only a proposal is listed, and its criterion stays unverified. If an example for unchanged behavior is refused on the original, the same follows. If either appears only after the approval, rule 3 ends the run without a verdict.
 
 A line that lacks a part is not an example. It is reported and becomes a question. What a model completed from prose is only a proposal. A structural `fact` is offered only for a language in which **UNKNOWN X9** is answered. Until then it stays unverified.
 
-**E2. Entry points (N2).** A function belongs to the project if its module resolves to a file of the original, or is named in the example as new. A command belongs to it if its program is a file of the project, a script that the project's manifest declares, or a program that the manifest builds. The project's own build command counts too, if it comes from the fixed order of E12 or from the person. It is started as a list of arguments and never through a shell, so shell text in a value is only text. An address is requested on the project's own server inside the sandbox. Before the approval all this runs only on a disposable copy without network. Any other proposed command of a dependency or the system is not run.
+**A function has a line and a text.** The line says for people what is expected, and `<name>` ties the text to it. For a function the values in the line may be written in the project's language, because JSON has no tuple, struct or `undefined`. Rust shows them and compares them only as text, to notice two different results for one example. The acceptance rule is the text (E14). Rust does not check that line and text say the same, and the approval says so. A line without a text approves the example only, and its criterion then needs an accepted text, a custom probe or, if unchanged, existing tests.
 
-**E3. Values (N3).** Supported: nothing, true and false, whole numbers of any size, floating point numbers by exact value, text, bytes, lists, maps and a named error. The type counts at every depth. A tolerance is part of the rule and applies to both sides. An adapter for a language counts only after a check with pairs of nearly equal values. Any other value makes the criterion unverified. Today's comparison treats `[1]` and `[true]` as equal, and it is not reused.
+**Existing tests as example.** `example unchanged: tests ...` names tests by the identity of T4. They must be kept with their text, at least one must have passed actively on the original, and all that passed there must pass on the candidate.
 
-**E4. The report shows more than the value (N46, N55).** An operation counts only if the approved entry point itself was reached and the process ended as the example says, normally by default. A right value followed by a crash is a failure. If the entry point is missing and something else answered, there is no observation. Unexpected output is shown and is not a fault unless the example names the output.
+**E2. Entry points (N2).** A function belongs to the project if its module resolves to a file of the original, or is named in the example as new. A command belongs to it if its program is a file of the project, a script that the project's manifest declares, or a program that the manifest builds. The project's own build command counts too, if it comes from the fixed order of E12 or from the person. It is started as a list of arguments and never through a shell, so shell text in a value is only text. An address is requested on the project's own server inside the sandbox. A function is never called by Rust. Its example test reaches it in the way that its text says. Before the approval commands and addresses run only on a disposable copy without network. Any other proposed command of a dependency or the system is not run.
 
-**E5. Missing interface (N4).** New behavior may be refused on the original because the named entry point is missing, but only if everything around it loads. How each language tells this from a broken build is **UNKNOWN X1**. Until it is answered for a language, such a criterion is unverified there.
+**E3. Values (N3).** For commands and addresses Rust compares. Supported: nothing, true and false, whole numbers of any size, floating point numbers by exact value, text, bytes, lists, maps and a named error. The type counts at every depth. A tolerance is part of the rule and applies to both sides. An adapter for a language counts only after a check with pairs of nearly equal values. Any other value makes the criterion unverified. Today's comparison treats `[1]` and `[true]` as equal, and it is not reused. For a function the comparison happens in the text of the example test, in its language, and is only as strict as that text. **Measured:** `unittest` in Python accepts `[True]` as `[1]` and 5 as 5.0, `assert_eq!` in Rust accepts -0.0 as 0.0, and the strict comparison of `node --test` keeps 0 and -0 apart. JavaScript has one number for 5 and 5.0. Vitest, Jest and pytest were not measured. The language profile lists the ways of comparing that were shown to be strict, with pairs of nearly equal values. If a text uses none of them, approval and report say that a value of another type could pass. Which ways are strict at every depth, and whether Rust can recognize them in a text, is **UNKNOWN X10**. Until it is answered for a language, this sentence stands beside every example test there.
 
-**E6. Sequences (N6).** `then` runs further steps on the same disposable copy, and `restart` starts a new process on it. Two changes at the same time, "exactly once" and limits on time or memory cannot be shown this way and are unverified.
+**E4. The report shows more than the value (N46, N55).** An operation counts only if the approved entry point itself was reached and the process ended as the example says, normally by default. A right value followed by a crash is a failure. If the entry point is missing and something else answered, there is no observation. For an example test E5 decides instead, and a crash of the candidate after the passed test is a failure there too. Whether an example test reached the right function is shown only as far as its text shows it. Unexpected output is shown and is not a fault unless the example names the output.
 
-**E7. Open or only unapproved (N54).** The model must point to the place in the request that states the expected result, and Rust checks that this text is there. If there is one, the example is a proposal, and without a person its criterion is unverified. If there is none, the question is open and a run without a person stops. Two different results for the same example are always an open question. The coder is told which values are approved and which are only proposed.
+**E5. What refuses the original (N4).** Atlas names no cause. An example test, that is a test whose exact text the person accepted, runs alone, without other tests, twice on each side, one run after the other, each in a fresh copy. The two runs are one attempt.
 
-**E8. Custom probes (N33, N50).** The approval shows the text and says that it has not run on the original. After the approval it runs there before the coder starts. A different result than approved ends the run without a verdict. If it was cut off and no attempt is left, the criterion is unverified and the run goes on. In a run without a person it runs only if the policy contains exactly this text.
+Three words are defined strictly. Whatever fits none of them is unclear, and unclear is unverified:
 
-**E9. Example beside criterion (N51).** Approval and report always show them together, because the wording can say more than the example.
+- **Passed.** The run ends by itself with exit status zero. The test program reports exactly this test, once, as passed. Nothing in the whole run is reported as a failure or an error, also not outside this test. No part of this test is reported as skipped, repeated, expected to fail or passed against expectation.
+- **Failed.** The test program reports a failure or an error on this test itself. Its own setup, teardown and subtests are parts of it, and a setup or teardown shared with other tests only if the program reports the error on this test. This holds also if the run is cut off afterwards, and if the program repeats the test after a failure and then reports it as passed. A failure that the program reports as expected is not failed but unclear.
+- **No result.** The run ends by itself, and the test program reports no result for this test. That the test started or is pending is not a result. A reported skip of the file or group that holds the test is unclear, not no result.
+
+The first row that fits decides:
+
+| Side | What the two runs show | Meaning |
+| --- | --- | --- |
+| Candidate | At least one is failed | Refused |
+| Candidate | At least one reports this test as an ordinary pass and also reports a failure or an error elsewhere, even if it is cut off afterwards, or ends by itself with an exit status that is not zero, for example after a crash at the end | Refused, as in E4 |
+| Candidate | Both are passed | Accepted |
+| Original | The name is reported more than once | Unverified |
+| Original | Both are failed | Refused |
+| Original | Both have no result, for example because the text cannot be built or loaded there. And the test command, on the original without the text, reported at least one existing test as passed (T1) | Refused |
+| Original | Both are passed | Not refused. For changed behavior E1 says what follows |
+| Either | Anything else, such as a run that is cut off without a reported failure, a skipped test, two different results on the original, or no result on the candidate | Unverified |
+
+Rule 9 says whether a refused candidate is a fault. A warning is not an error. The report that Atlas reads must show the results and errors outside this test too. If it cannot, no run is passed. How each test program reports these things is part of the language profile and is tested there with planted cases. A report that the profile does not know is unclear. Tests that were not selected do not count as skipped. The name is the name without parameters, so a test with several parameter sets is reported more than once. Setup, teardown, subtests and repeats of one execution are one report. Atlas does not read the text to judge it. So a text that tells the program to expect a failure and is then reported as an ordinary pass, such as `test.fails` or `should_panic`, is passed, because the person accepted that text. Only a run that is cut off by time without a reported failure allows the second attempt of L1. A test program that ends with an error although every test passed, for example because of a limit on coverage, needs a test command without that limit.
+
+For changed behavior the report says: "This text did not pass in two runs on the original and passed in two runs on the candidate. Why it did not pass was not examined." It shows the output of both. It never says that a function is new or that a comparison failed.
+
+So a repair, a new function and a new parameter can all become Ready. Beside the risks that section 8 of the architecture names for every check, Ready can still be wrong in three known ways: the accepted text is too weak, it does not pass on the original for an unrelated reason that hides how weak it is, or a function whose answer changes with chance or time passes twice although nothing was repaired. The approval says this beside each text.
+
+A custom probe refuses the original only if the program reported a value there and the value is not the one of the example. If it reported none, the criterion is unverified. For an example that is not an example test, a missing command or web address is unverified too, because this was not measured (**UNKNOWN X1**). The measurements are in [a missing function or a broken build](../../missing-interface.md).
+
+**E6. Sequences (N6).** `then` runs further steps on the same disposable copy, and `restart` starts a new process on it. Both hold for commands and addresses, and so does reading a stored file. Several steps of a function are possible only inside one example test. Function steps across a restart or mixed with commands need a custom probe, otherwise they are unverified. Two changes at the same time, "exactly once" and limits on time or memory cannot be shown this way and are unverified.
+
+**E7. Open or only unapproved (N54).** An example of a function states the whole interface: the file or module, the enclosing type if there is one, the name, and the arguments with their names where the language uses them. The coder receives it. The model must point to the place in the request that states the expected result, and Rust checks that this text is there. If there is one, the example is a proposal, and without a person its criterion is unverified. If there is none, the question is open and a run without a person stops. Two different results for the same example are always an open question. The coder is told which values are approved and which are only proposed. If an example is approved and the text of its test is not, the coder gets the example and is told that nothing accepted checks it. The text is not given to it.
+
+**E8. Custom probes and example tests (N33, N50).** Both live by the same rules. The approval shows the text and says that it has not run on the original. After the approval it runs there before the coder starts. A different result than approved ends the run without a verdict. If it was cut off and no attempt is left, the criterion is unverified and the run goes on. In a run without a person a custom probe runs only if the policy contains exactly this text, and an example test only if the request, an answer or the policy does. If a text is approved and its example is not, the text is not run and the criterion is unverified.
+
+**E9. Example beside criterion (N51).** Approval and report always show them together, with the text of the example test, because the wording can say more than the example.
 
 **E10. Who approves.** Approval, acceptance, policy and allowance are given in a terminal. These commands refuse to run when they are not started from one, so a host's model that starts `atlas accept` by itself is refused (N22). Accepting stays one step. Whether Claude Code can pass on the person's own message is **UNKNOWN X6**. If it can, the approval moves into the host. This guards against a mistaken model and not against a malicious one, as the architecture assumes.
 
@@ -194,21 +229,40 @@ A line that lacks a part is not an example. It is reported and becomes a questio
 
 **E11. Changed tests (N49, N35).** The scout proposes the exact new text as data, and the person approves or replaces it. Rust puts it into the coder's starting state. If the need appears only later, the coder's word changes nothing: the unchanged test fails and the result is Blocked, or the test was changed without approval, which is also a fault. The report names the test, so that a new run can start with it. The text for `lenrek amend` belongs to milestone 4, because protected projects are refused here.
 
-**E12. Test command.** It comes from the person or from a fixed order of known project files, never from a model.
+**E12. Test command.** It comes from the person or from a fixed order of known project files, never from a model. A project that names none and has no tests gets the test program of its language as the last place in that order, if it is installed. The approval names it as Atlas's choice, and a policy must cover it. It runs the example tests and does not turn the project into one with a suite (T9).
 
-**E13. Policy for runs without a person.** It names projects, scope, commands, provider, the largest numbers, allowed assumptions, and the exact text of allowed custom probes. As in v5, assumptions may concern only naming, style, equivalent implementations and the place of tests. An open question stops the run before the coder. The answers continue it.
+**E13. Policy for runs without a person.** It names projects, scope, commands, provider, the largest numbers, allowed assumptions, and the exact text of allowed custom probes and example tests. As in v5, assumptions may concern only naming, style, equivalent implementations and the place of tests. An open question stops the run before the coder. The answers continue it.
+
+**E14. Example tests (M1-01).** An example test checks one example of a function. The scout proposes its text, or the person writes it. The coder never does. E5 says how it runs and what its result means. E14 says what surrounds it.
+
+| Point | Decision |
+| --- | --- |
+| Place | One new test file for each example test, at a path where the test command finds it. A path that exists in the original is refused. Whatever it needs beyond existing files stands in its text |
+| One test | The text holds one test without sets of parameters, because E5 leaves a name that is reported more than once unverified. Otherwise the approval says so and advises one test for each example |
+| What it reads | A test can read any file of the project, also through a fixture, and Rust does not try to find out which. Therefore, in a run with an example test, an existing file that is neither program code nor a test is changed only if the approved scope names this file itself and not only its folder. Otherwise the change is a fault. Test files are frozen by T5. The report lists every new or changed file beside the one of the function and says that the test may have read it |
+| What it replaces | Rust lists the calls for mocks and the fixtures in the text that the profile knows, and the scout adds others. C2 decides about each. If the function itself is replaced, the example has no check and its criterion is unverified |
+| Before the approval | Rust reads the text without running it. A text that cannot be read as the language is shown as such and cannot be accepted |
+| How it is started | With the test command of the contract, limited to this one test by file and name. The language profile says how, and the way is the same on both sides. Repeating a failed test is switched off. If the command cannot run one test and report its name, no example test is possible, and the approval says so |
+| When it runs | On the original after the approval and before the coder. If E5 leaves the criterion unverified there, the run goes on as in E8: the test is not run on the candidate and not handed over |
+| In the result | A test that E5 counts as refused by the original, or for unchanged behavior as passed there, goes into the coder's starting state and is handed over with the change, so that the project keeps it. Its path is in the scope through the approval. If the coder changes, moves or removes it, that is a fault. How this behaves in real projects is **UNKNOWN X11** |
+
+**Unchanged behavior.** The original must pass by E5, and so must the candidate. If the original refuses the text, E1 and rule 3 end the run.
+
+**A project without tests** has no existing test that passes. By E5 a text that gives no result on the original is then unverified, for example one that names a new function while its file is loaded. The approval says so in advance. In Python and TypeScript the text can name the function inside the body of the test, and the test program then reports a failed test. Rust does not build such a text.
+
+**Limits.** A function that a test file of its own cannot reach, such as a private one in Rust or one in a crate without a library, has no example test until **UNKNOWN X12** is answered. Its criterion needs a command, a custom probe or existing tests.
 
 ### 4.5 Tests, candidate and evidence
 
 **One principle for faults.** If Rust measured that a requirement is broken, it is a **fault**. If it could not measure, the evidence is **missing**. Milestone 1 applies this everywhere below.
 
-**T1. Original (N21, N30).** The suite runs on the original in a disposable copy. If it is green, it runs once. If anything fails, a second and separate check, "stability of the original", runs it once more to find tests that fail only sometimes. It removes no failure of the first. Such tests are listed as unstable and count as red on the original.
+**T1. Original (N21, N30).** The suite runs on the original in a disposable copy. If it is green, it runs once. If anything fails, a second and separate check, "stability of the original", runs it once more to find tests that fail only sometimes. It removes no failure of the first. Such tests are listed as unstable and count as red on the original. Example tests are no part of this run, because they are not approved yet. Their own runs are in E5.
 
 **T2. Time and memory (N8).** An attempt cut off by time is repeated once. One stopped by memory is not. After that the suite is missing. If this already happens on the original, the approval says that Ready is out of reach.
 
 **T3. Totals (N8).** Without names there is never a pass. More failures than on the original are a fault. The same number or fewer leaves the check unverified. If the original showed no failure, any failure is a fault.
 
-**T4. Identity and fate (N19, N40, N53).** The identity of a test contains its file, its name and its parameters.
+**T4. Identity and fate (N19, N40, N53).** The identity of a test contains its file, its name and its parameters. An example test has no counterpart on the original. In the suite of the candidate it must pass like a new test, and its evidence for the criterion is its own runs (E5).
 
 | On the candidate | Result |
 | --- | --- |
@@ -228,17 +282,17 @@ A line that lacks a part is not an example. It is reported and becomes a questio
 | A test of the original that the command never runs | The approval names it and proposes a command that includes it. Otherwise it has no result, so the suite is missing |
 | A new test of the coder fails | Fault |
 
-**T5. What belongs to the tests (N5, N19).** The language profile lists test files, fixtures, stored snapshots and test configuration. The text of existing test items and of everything they share is frozen unless the contract contains a new one. New test items may be added, also in an existing test file or test module, if every existing item keeps its text and nothing shared changes. A new file that changes how existing tests run counts as a change of configuration. In Rust the existing content of a test module is frozen, and the program code in the same file is free. Where tests and code cannot be separated, the file counts as a test file, so changing its existing text needs approval, and its change is never "only tests". Rust documentation tests are **UNKNOWN X2**. A project whose command runs them stays unverified until X2 is answered.
+**T5. What belongs to the tests (N5, N19).** The language profile lists test files, fixtures, stored snapshots and test configuration. An example test may use them, and its own file is frozen with its approval. The text of existing test items and of everything they share is frozen unless the contract contains a new one. New test items may be added, also in an existing test file or test module, if every existing item keeps its text, nothing shared changes, and no new item takes a name that the file already uses. A new import in an existing test file counts as something shared, because existing tests can see it. A new test that needs one goes into a new file. In Python a second test of the same name replaces the first one unseen. A new file that changes how existing tests or an example test run counts as a change of configuration. The profile lists such files: fixture and set-up files that the test program loads by itself, folders of mocks, and a module that hides one of the project or of a dependency. In Rust the existing content of a test module is frozen, and the program code in the same file is free. Where tests and code cannot be separated, the file counts as a test file, so changing its existing text needs approval, and its change is never "only tests". Rust documentation tests have no identity that holds: Cargo prints only file, item and line, and reviewers weakened a test unseen under every rule that read its text (X2). So a project that has them stays unverified.
 
-**T6. Only tests (N52).** Everything outside the test items must be equal to the original. The new tests pass on the candidate and at least one fails in its assertion with the approved fault. A new test that also fails without the fault is a fault of the candidate. Telling an assertion from another error depends on **UNKNOWN X1**.
+**T6. Only tests (N52).** Everything outside what belongs to the tests (T5) must be equal to the original. Inside it, T5 says what may be added. Otherwise the criterion is unverified. The old text of the approved fault must occur exactly once in the original file, and that place must lie outside what belongs to the tests. Only that place is changed. Otherwise the criterion is unverified too. A new test is one that the test command (E12) reports on the candidate and not on the original. Each new test runs alone, twice in each state, as in E5. Here each parameter set is a test of its own, as in T4. At least one new test passes in both runs without the approved fault and is reported as failed, not skipped, in both runs with it. No result does not count here, because every test that needs the build would catch a fault that breaks it. A new test that the candidate rows of E5 refuse without the fault is a fault of the candidate. If the request names several faults, each is applied alone, and each must be caught. An example test (E14) does not count as a new test here. If no new test catches the fault, the criterion is unverified. The report shows the messages and does not say that a comparison failed. It is not told apart whether only an import, a call without a comparison or a shared setup failed, or whether the test failed by chance or with time.
 
 **T7. Refactoring (N20).** Whether a change contains new behavior cannot be decided in general. Rust lists new public names, commands and addresses that no criterion covers. A new command or address makes the result Unverified. For each new name the correctness critic must answer whether it is new behavior or only moved code. New behavior, or no answer, makes the result Unverified. The report names all of them.
 
-**T8. A suite that cannot be built (N32).** The repair is proved by an example such as `run <build command> => exits 0`. The original has no list of tests, so nobody can show that none vanished. The suite is missing and the result is at best Unverified.
+**T8. A suite that cannot be built (N32).** The repair is proved by an example such as `run <build command> => exits 0`. The original has no list of tests, so nobody can show that none vanished. The suite is missing and the result is at best Unverified. If no existing test passes there, an example test without a result on the original is unverified too (E5).
 
-**T9. No tests (choice 3).** Approval and report say plainly that no older behavior is protected. Ready is possible through the examples. Tests that the coder adds need an approved test command, otherwise they have no result and the suite is missing. If tests exist but not one of them passes actively on the original, approval and report say the same sentence. If at least one passed there, a candidate without an active pass has a fault by T4. If the candidate has tests and none passes actively, the suite is missing.
+**T9. No tests (choice 3).** Approval and report say plainly that no older behavior is protected. Ready is possible through the examples, also through example tests with the command of E12. An example test does not protect older behavior. The command of E12 also runs tests that the coder adds. Without an approved command they have no result and the suite is missing. If tests exist but not one of them passes actively on the original, approval and report say the same sentence. If at least one passed there, a candidate without an active pass has a fault by T4. If the candidate has tests and none passes actively, the suite is missing.
 
-**C1. Candidate.** Rust stops the coder, measures the change against the copy that it was given, builds the commit or patch, and rebuilds the project from it in a fresh place. Contents, executable bits, links and binary files are part of the identity (N10, N58). Every file that Git tracks belongs to the original, whatever its folder is called. An unchanged original is not a candidate: the run ends without a verdict and says that nothing was changed.
+**C1. Candidate.** Rust stops the coder, measures the change against the copy that it was given, builds the commit or patch, and rebuilds the project from it in a fresh place. The sealed change consists of what the coder changed or the run took over (D8) and of the files that Atlas put in place with the approval: replaced tests (E11) and example tests (E14). Contents, executable bits, links and binary files are part of the identity (N10, N58). Every file that Git tracks belongs to the original, whatever its folder is called. If nothing was changed or taken over, there is no candidate: the run ends without a verdict and says that nothing was changed.
 
 **C2. What a command writes (N7).** Each execution starts from a fresh disposable layer. Afterwards Rust compares.
 
@@ -247,9 +301,9 @@ A line that lacks a part is not an example. It is reported and becomes a questio
 | Caches and build products that the profile knows and Git does not track | None |
 | A file that is handed over, such as a bundle the coder forgot to rebuild or generated documentation | The pass does not count, so the check is missing. A failure still counts. The report names the file |
 | The same, but the example names the file with `read` as stored data | Allowed for that example |
-| Another new file, such as a configuration with a fake service | On the original: named in the approval as a replaced part. New on the candidate and not named in the approval: the checks that ran with it are missing, and the report names it |
+| Another new file, such as a configuration with a fake service | On the original: named in the approval as a replaced part, like a mock in an example test. New on the candidate and not named in the approval: the checks that ran with it are missing, and the report names it |
 
-The scout says which criteria depend on a replaced part, and a critic can add one later. Such a criterion is unverified. This is a judgment and is named as a risk.
+The scout says which criteria depend on a replaced part, and a critic can add one later. Such a criterion is unverified. This is a judgment and is named as a risk. A file that only an example test wrote is seen after the approval. If it is a cache, a build product or a temporary file that the profile knows and Git does not track, it has no effect. Otherwise a run that is passed by E5 does not count and leaves the criterion unverified, also on the original, where the run goes on as in E14. Everything else counts as in E5. A replaced part that an existing fixture brings is treated like any other. The project's normal test build, with the features it turns on, is not a replaced part. The claim in 5.4 names it.
 
 **C3. Environment (N45).** Locale, time zone and the list of variables are fixed and are part of the identity of every result. A result is used only within its own run. After a crash the recorded results of the same candidate, contract and environment count, rule 23. No pass from another run is reused. Failures follow D8.
 
@@ -271,7 +325,7 @@ The scout says which criteria depend on a replaced part, and a critic can add on
 
 **V5. Damaged replies (N34).** An unusable reply is never a pass. If Rust can read a complete High or Critical finding in it, that finding counts, because it can only make the verdict worse. Otherwise the report says that a damaged reply exists.
 
-**V6. Every report** names the three risks that no rule removes: an example can miss what was meant, a candidate can recognize the example, and code can behave differently in ordinary use. It also says that code running beside a check could forge its report.
+**V6. Every report** with an example test names the three ways of E5. **Every report** names the three risks that no rule removes: an example can miss what was meant, a candidate can recognize the example, and code can behave differently in ordinary use. It also says that code running beside a check could forge its report.
 
 ### 4.7 Handing over and accepting
 
@@ -302,7 +356,7 @@ Then Git runs `merge --ff-only --no-overwrite-ignore`, or applies the patch. Wha
 
 **D7. After a no (N36).** Branch or patch stays until the person deletes it.
 
-**D8. The project moved on (N23).** A new run can start from an earlier one. It takes over criteria, examples and the change as a proposal and needs a new approval. If the change can be applied, the coder is skipped. A High or Critical finding belongs to the project state and not to the run. A recorded failure holds for the same state and the same check, which means the same example, test text, scope and environment. If the new candidate is the same state, both block it from the start, and Atlas says so before any call. If the new contract no longer contains that check, the failure is listed with this reason. For a different state both are listed with what shows that they are gone, or that nothing shows it. If the person changes an example, the finished change is judged against the new one.
+**D8. The project moved on (N23).** A new run can start from an earlier one. It takes over criteria, examples, the texts of example tests and the change as a proposal and needs a new approval. If the change can be applied, the coder is skipped. A High or Critical finding belongs to the project state and not to the run. A recorded failure holds for the same state and the same check, which means the same example, test text, scope and environment. The scope is always compared without the paths of example tests. While the scope and environment of the suite are the same, a failure of an example test in it goes only if the new contract no longer holds its text, and every other failure of the suite stays. Otherwise the failures of the suite go. Each failure that goes is listed with its reason. Every finding stays, also a finding about a wrong test text, because Rust cannot judge what a finding is about. So the same program state stays blocked by it after the text was corrected, and the approval of the new run says so. If the new candidate is the same state, both block it from the start, and Atlas says so before any call. If the new contract no longer contains that check, the failure is listed with this reason. Before a change is taken over, Rust removes the example tests of the earlier run from it, and two states are compared without them, so that a corrected test text neither meets its old version nor hides a finding. For a different state both are listed with what shows that they are gone, or that nothing shows it. If the person changes an example, the finished change is judged against the new one.
 
 ### 4.8 Calls, limits and crashes
 
@@ -314,7 +368,7 @@ Then Git runs `merge --ff-only --no-overwrite-ignore`, or applies the patch. Wha
 | Coder calls | 1 | 30 minutes, **UNKNOWN X3** |
 | Critic calls | 3 | 10 minutes each |
 | Replacements after approval, for all roles together | 2 | As the replaced call |
-| Attempts at one check | 2, the second only without a conclusive result | 60 to 3,600 seconds |
+| Attempts at one check | 2, the second only without a conclusive result. The two runs of an example test on one side are one attempt (E5) | 60 to 3,600 seconds |
 | Test runs by the coder's tool | 5 | Inside the coder's deadline |
 | Attempts to hand over | 3 | 5 minutes each |
 | Closing after a crash | 5 | 10 minutes each |
@@ -327,7 +381,7 @@ So a run needs four calls after approval and never makes more than six. The cont
 
 **L4. Requests inside a call (N13).** The number of calls is a hard maximum. The number of requests inside one is counted and shown where Claude Code reports it. Whether tokens or money can be limited for a call with tools is **UNKNOWN X8**. Until then the approval calls them an estimate.
 
-**L5. Replies (N48, N59).** A complete reply that lies in the store counts as long as neither a replacement nor giving up was recorded, also after the deadline. Once a replacement is recorded, only that one can fulfil the duty. Once the duty is given up, nothing can. A later reply then only settles the account and can make the verdict worse. The order in the record decides. The same receipt twice is counted once. Two different receipts for one call are a conflict: the full charge stays and every High finding in either counts. Usage in an unusable reply is recorded. A proof that a call was refused without cost is always accepted, however often it happened.
+**L5. Replies (N48, N59).** A complete reply that lies in the store counts as long as neither a replacement nor giving up was recorded, also after the deadline. Once a replacement is recorded, only that one can fulfil the duty. Once the duty is given up, nothing can. An attempt is running until its answer or its end is recorded. The record after which no attempt of an open duty is running and the contract allows no further one also gives this duty up. Answers that already lie in the store are recorded before anything is replaced or given up. A later reply then only settles the account and can make the verdict worse. The order in the record decides. The same receipt twice is counted once. Two different receipts for one call are a conflict: the full charge stays and every High finding in either counts. Usage in an unusable reply is recorded. A proof that a call was refused without cost is always accepted, however often it happened.
 
 **L6. After a crash (N14, N25, N43, N48).** A small record holds only the counters. The next command raises its counter there and flushes it before it reads anything else. Then a fixed sequence follows: end programs of this run that are still alive, settle what is recorded, treat an answer that was saved but not indexed as answered, charge open calls in full, seal the coder's copy if its reply is recorded and no candidate exists, count open checks as missing, give the verdict by rule 12 if a candidate was sealed, hand over, report. If the counter is used up, the run is ended for good: "ended without a reported verdict, closing failed five times", with every recorded fault that can be read and what is missing. If the store cannot be read, the report says that faults may be missing from it.
 
@@ -358,7 +412,7 @@ The owner approved three places (choice 6). No other seam is added.
 | Seam | Used for | Prior art in the repository |
 | --- | --- | --- |
 | Command line, with a scripted worker | Whole runs in three languages, all stops, delivery, acceptance, crashes by kill | The replayed Claude worker and the black-box check scripts |
-| Interface of the kernel | Every combination of results in every order | The tests of the laws and of replay |
+| Interface of the kernel | Every combination of endings in every order | The tests of the laws and of replay |
 | File layer of the store | Loss of power | The recovery tests, which kill processes but do not lose unflushed data |
 
 Tests with the real sandbox, pool and Git run on the owner's computer. A cloud result for them does not count.
@@ -368,9 +422,10 @@ Tests with the real sandbox, pool and Git run on the owner's computer. A cloud r
 | Group | Must hold |
 | --- | --- |
 | Promises | For each of P1 to P7 at least one attempt to break it. P4 only as far as refusing. P6 without any network |
-| False Ready | In each language: wrong fix, empty suite, skipped test, removed test, weakened test, changed fixture, build failure shown as a reproduction, probe answered by a fallback |
+| False Ready | In each language: wrong fix, empty suite, skipped test, removed test, weakened test, changed fixture, build broken for all tests, so that the example test has no result, shown as a reproduction, probe answered by a fallback. Example test that is not collected, is skipped, is repeated until it passes, replaces its function in a way that the profile knows, or is changed by the coder. A new fixture file, a hiding module, or a changed data file that the scope does not name itself |
+| Said and not refused | The three known ways of E5. The accepted text counts as too weak also when it compares loosely, when it replaces a part of the project by a mock that Atlas did not recognize, or when it takes the expected value from a new or changed file in the scope. The approval names a loose comparison where the profile sees it, and the report lists the files |
 | Original untouched | After every ending before acceptance the files, index and existing branches are byte for byte the same |
-| Verdict | All results of all checks in all orders give the verdict of rule 12 (N9). The table is generated |
+| Verdict | All endings of all checks in all orders give the verdict of rule 12 (N9). The table is generated |
 | Confinement | Each forbidden action of each role is really tried and fails |
 | Critics | Runs that differ only in another critic's reply give identical requests |
 | Account | Every started call is in it after every ending |
@@ -398,9 +453,10 @@ Accepted when each model passes and each deliberately wrong variant fails. A pas
 
 | Check | A pass shows | It does not show |
 | --- | --- | --- |
-| Criterion with an example | The frozen rule refused the original and accepted the candidate, or accepted both for unchanged behavior | That the example says everything the person meant, or that the program does not recognize the example |
+| Criterion with an example | The frozen rule refused the original and accepted the candidate, or accepted both for unchanged behavior. For an example test of changed behavior: this text did not pass in two runs on the original and passed in two runs on the candidate (E5) | That the example says everything the person meant, or that the program does not recognize the example. For an example test of changed behavior also: why it did not pass on the original |
+| Example test | As in the row above, with this test command. For unchanged behavior: this text passed in two runs on each side | That the shipped program, which can be built differently, or another caller gets the same. That the comparison is strict, unless the report says so. That nothing was replaced beyond what the approval names. That no new or changed file supplied the expected value. That the text says what the example says |
 | Custom probe | This program reported this value | That it observes what its description says |
-| Only tests | At least one new test fails in its assertion with this fault | Anything about other faults |
+| Only tests | At least one new test is reported as passed without this fault and as failed with it, in two runs each | Anything about other faults, that a comparison noticed the fault, or that chance played no part |
 | Structural fact | The named relation is absent | That the design is better |
 | Suite | The frozen command ran on this candidate, and every named test met its fate | That the code is right, or that the report was not forged by code running beside it |
 | Scope | Rust measured no change outside the approved paths | That the change is needed or harmless |
@@ -413,7 +469,7 @@ For each claim at least one planted fault makes it false, and the check must ref
 ### 5.5 The gate
 
 1. **Before it:** the owner approves 12 real tasks, separate from the later 75, of the supported kinds and from all three languages, sealed with hidden tests before either system runs. The owner also approves models, number of calls and spending. With the numbers above Atlas RS needs at most 12 calls for each task, so at most 144. The cost of v5 is unknown.
-2. **Both systems** run each task once without a person, with the same request, starting state, models, limit and deadline. Because nobody approves during the run, the request itself must contain its examples in the fixed forms.
+2. **Both systems** run each task once without a person, with the same request, starting state, models, limit and deadline. Because nobody approves during the run, the request itself must contain its examples in the fixed forms, for a function with the text of its example test. Both systems get the same text, and v5 may use it. The hidden tests differ from it.
 3. **Passed when** no Ready is false, Atlas RS has not fewer correct results than v5, and there is at least one correct Ready in each language.
 4. **Otherwise** the cause is found before anything else is built.
 5. **Usage** is reported for both, failures included. It does not decide.
@@ -442,13 +498,17 @@ Twelve tasks cannot show that Atlas RS is better, only that something is wrong. 
 | Q2 suites offline | Stand as written | That language or kind of project leaves milestone 1, and "one correct Ready in each language" cannot be reached. The owner decides again |
 | Q3 Git | A yes in the host may accept, if X6 allows it | `atlas accept` in the terminal, with the sentence about the short moment |
 | K kernel | The old reducer keeps its use, and the method is known to work | Its fault is repaired first. K1 is checked by itself in both cases |
-| X1 missing interface | New behavior and only-tests can become Ready | They stay Unverified in that language |
-| X2 documentation tests | Rust projects with them are supported | They stay Unverified |
+| X1 missing interface | New behavior and only-tests can become Ready | **Answered: no safe rule names the cause.** The owner chose to name none, so functions and only-tests can become Ready with the smaller claim of E5 and T6. Missing commands and web addresses that a probe checks were not measured and stay Unverified |
+| X2 documentation tests | Rust projects with them are supported | **Answered: no safe rule found.** They stay Unverified (T5) |
 | X3, X4 | Numbers in L1 and L8 are corrected | Same |
-| X5, X7 | Work goes on | Section 4.1 |
+| X5 one probe format | **Answered in the cloud:** commands yes, functions no. The run in the owner's sandbox is open | Functions are checked by example tests (E14). Addresses stay unverified until an established reader passes (M1-16) |
+| X7 how often | Work goes on | Section 4.1 |
 | X6 person's message | Approval inside Claude Code | Terminal. If the model can also start `/atlas` by itself, this is named as a risk that costs at most the allowance |
 | X8 ceiling | Tokens or money become a hard maximum | Estimate, and the approval says so |
 | X9 imports | Structural facts count | Unverified |
+| X10 strict comparison in the language | Rust names a loose comparison before the approval | The sentence of E3 stands beside every example test. Measured in M1-53 |
+| X11 example test in the result | It is handed over as in E14 | The owner decides again whether it stays outside the result. M1-52, then M1-36 and M1-38 for their languages |
+| X12 private functions in Rust | They get an example test | They need a command, a custom probe or existing tests. Measured in M1-53, used in M1-38 |
 
 ### 7.2 Decisions the owner should see
 
@@ -464,7 +524,7 @@ They follow from no rule, or a reader may not expect them.
 
 | Case | Rule | From the notes | Decided in |
 | --- | --- | --- | --- |
-| N1 | 2 | The exact fixed forms of an example in a request, with values as JSON. An example that a model completed is only a proposal | E1 |
+| N1 | 2 | The exact fixed forms of an example in a request, with values as JSON. An example that a model completed is only a proposal | E1, E14 |
 | N2 | 3 | Which entry points count as belonging to the project. A proposed maintenance command, shell text in a value, a command that needs network | E2 |
 | N3 | 4, 6 | Values compared without loss: whole numbers of any size, floating point, text, bytes, lists, maps, named errors, types at every depth. An adapter counts only after different values were shown to stay different | E3 |
 | N4 | 4 | A missing interface told apart from a broken build (X1) | E5 |
@@ -496,7 +556,7 @@ They follow from no rule, or a reader may not expect them.
 | N30 | 9, 10 | A test that fails only sometimes: whether the suite runs more than once on the original | T1 |
 | N31 | 9, 11 | A red test that nobody asked to repair and that turns green | T4 |
 | N32 | 4, 9 | An original whose suite cannot be built, and exactly this is to be repaired | T8 |
-| N33 | 3 | A custom probe that is cut off on the original and has no attempt left | E8 |
+| N33 | 3 | A custom probe that is cut off on the original and has no attempt left | E8, E5 |
 | N34 | 19 | An unusable reply that still visibly contains a High finding | V5 |
 | N35 | 7 | What ends a run early when an existing test must change, other than the coder's word | E11 |
 | N36 | 13, 14 | What counts as a difference from the original: new ignored files, a checked-out `atlas/<run>`. What happens to the branch or patch after a no | D4, D7 |
@@ -509,7 +569,7 @@ They follow from no rule, or a reader may not expect them.
 | N43 | 21 | Who fixes the deadlines. The largest number of continuations is used up while checks are open | L1, L6 |
 | N44 | 25 | A withheld file must not look deleted in the measured change. A secret in a file name, a path or an encoded error | R2 |
 | N45 | 23 | A result recorded under another locale, time zone or variable | C3 |
-| N46 | 4 | A right value followed by an abnormal exit or by unexpected output. Equal values and different diagnostics | E4 |
+| N46 | 4 | A right value followed by an abnormal exit or by unexpected output. Equal values and different diagnostics | E4, E5 |
 | N47 | 13, 14 | A branch `atlas/<run>` that exists already. A branch or patch that was changed after it was handed over. Two `atlas accept` at the same time | D1, D4 |
 | N48 | 19, 22 | A receipt that arrives twice. A replacement and the original reply that arrive at the same moment. An answer recorded but not yet indexed when a crash comes | L5, L6 |
 | N49 | 7, 26 | Who writes the text of a changed test before the approval, or the text for `lenrek amend` | E11 |
@@ -518,7 +578,7 @@ They follow from no rule, or a reader may not expect them.
 | N52 | 5 | A new test catches the approved fault but also fails on the healthy candidate | T6 |
 | N53 | 7, 9 | A parametrized test whose set of parameters changes while its text and name stay. A suite that reports success and then loses its list of tests | T4 |
 | N54 | 2 | The same example stands twice in the request with two different values. The request says what to build and leaves the expected value open: when this is an open question that stops the run, and when only an example without approval. The coder never gets a guessed value as if it were approved | E7 |
-| N55 | 4, 6 | A probe gets the right value from a fallback while the approved entry point is missing | E4 |
+| N55 | 4, 6 | A probe gets the right value from a fallback while the approved entry point is missing | E4, E5 |
 | N56 | 12, 13, 23 | A crash after the verdict and before the first report. A crash after the branch or patch was created and before this was recorded. Handing over is impossible, for example because the disk is full: what the report says | D3 |
 | N57 | 12, 16 | A late finding on a candidate that a new run took over | V4 |
 | N58 | 14 | Only the executable bit of a file changed. A look with Git refreshes the index of the person | C1, D1 |
@@ -600,3 +660,7 @@ Two groups differ. **Group A** may start as soon as its tickets are approved, be
 - **Review:** one reviewer with fresh context, also a Claude model, tried to refute the text and found 4 blocking, 12 major and 4 minor faults. All were corrected. Its second look, at the corrections only, found 1 blocking, 3 major and 2 minor new faults, 2 gaps in earlier repairs and 4 faults in section 7.6. These were corrected too and **not** checked again. Codex has not seen it, and every call to it needs the owner's yes.
 - **Not verified here:** everything marked UNKNOWN, all numbers marked [policy], which scanner v5 uses, and every behavior that needs the owner's computer.
 - **Nothing was run** for this text except reading and a check that all 59 cases have a decision.
+
+### 7.8 Example tests for functions
+
+Written on 2026-12-30 after M1-01 was measured and the owner chose example tests for functions. The wording of the architecture was approved with the merge of pull request 75. New: E14, X10 to X12. Changed: user stories 10, 11 and 16, section 4.1, the Runner, E1 to E4, E6 to E9, E12, E13, T1, T4 to T6, T8, T9, C1, C2, V6, D8, L1, and sections 5.3 to 5.5, 7.1 and 7.3. **Unknown:** everything marked X10 to X12. Each needs a check with planted faults in the ticket named in 7.1. No example test has run in Atlas yet.

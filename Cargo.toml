@@ -3,6 +3,7 @@ name = "atlas-kernel"
 version = "0.23.0"
 edition = "2024"
 publish = false
+license = "AGPL-3.0-only"
 description = "Atlas decision kernel and offline replay verifier"
 
 [dependencies]
@@ -20,3 +21,7 @@ tree-sitter-typescript = "0.23.2"
 tree-sitter-java = "0.23.5"
 tree-sitter-php = "0.26.0"
 tree-sitter-cpp = "0.23.4"
+
+# Every run hashes its own program file. Without this the tests spend most of their time there.
+[profile.dev.package.sha2]
+opt-level = 3
