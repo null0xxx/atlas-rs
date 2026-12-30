@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -11,12 +12,6 @@ from git_merge import GIT_ENV, fixture, must, scratch
 
 
 def observe(repo, base, tip, edit):
-    # Delay the first checkout only. The filter does not touch the edited path.
-    (repo / '.git/info/attributes').write_text('added filter=hold\n')
-    must(repo, 'config', 'filter.hold.smudge',
-         'touch .git/entered; while ! test -f .git/go; do sleep 0.02; done; cat')
-    must(repo, 'config', 'filter.hold.clean', 'cat')
-    must(repo, 'config', 'filter.hold.required', 'true')
     must(repo, 'update-index', '--refresh')
     if (must(repo, 'status', '--porcelain') or must(repo, 'rev-parse', 'main') != base
             or (repo / 'data').read_bytes() != b'base\n'):
@@ -26,12 +21,16 @@ def observe(repo, base, tip, edit):
     with subprocess.Popen(command, cwd=repo, env=GIT_ENV, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE) as merge:
         try:
-            for _ in range(500):
-                if (repo / '.git/entered').exists():
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                if (repo / 'added').exists():
+                    merge.send_signal(signal.SIGSTOP)
+                    _, status = os.waitpid(merge.pid, os.WUNTRACED)
+                    if not os.WIFSTOPPED(status):
+                        raise RuntimeError('merge already exited')
                     break
                 if merge.poll() is not None:
                     raise RuntimeError('missing checkout pause')
-                time.sleep(.01)
             else:
                 raise TimeoutError('checkout pause')
             path = repo / 'data'
@@ -45,7 +44,7 @@ def observe(repo, base, tip, edit):
                 if path.read_bytes() != b'editor\n':
                     raise RuntimeError('edit not observed')
         finally:
-            (repo / '.git/go').touch()
+            merge.send_signal(signal.SIGCONT)
             stdout, stderr = merge.communicate(timeout=10)
     tree = must(repo, 'rev-parse', tip + '^{tree}')
     files = {p.name: (p.read_bytes(), p.stat().st_mode)
@@ -59,7 +58,16 @@ def observe(repo, base, tip, edit):
 
 def compare(root):
     seed = root / 'seed'
-    base, tip = fixture(seed)
+    base, _ = fixture(seed)
+    # Ordinary text files widen the checkout window without filters or hooks.
+    for i in range(128):
+        (seed / f'added{i:03}').write_text('new\n')
+    (seed / 'added').write_text('first\n')
+    (seed / 'data').write_text('candidate\n')
+    must(seed, 'add', '.')
+    must(seed, 'commit', '-qm', 'ordinary candidate')
+    tip = must(seed, 'rev-parse', 'HEAD')
+    must(seed, 'reset', '--hard', base)
     def trial(label, edit):
         return observe(shutil.copytree(seed, root / label), base, tip, edit)
     baseline = trial('baseline', False)

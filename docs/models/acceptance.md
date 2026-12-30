@@ -6,11 +6,11 @@
 
 Run `python3 -IB experiments/m0/accept_window.py`. A successful experiment reproduces a **failure of the proposed guarantee**. The script uses two disposable copies of the same history, and never merges in the caller's checkout.
 
-1. Both copies start clean at the same base. Both fast forwards run with hooks disabled, fast-forward only and no overwrite of ignored files. A pass-through checkout filter pauses on the first added path. It does not modify the second path.
-2. In the control the second path still has its original contents. In the other run the parent writes different contents to the second path, flushes them, calls fsync, closes the file and reads the change back before letting Git proceed.
+1. Both copies start clean at the same base. Both fast forwards run with hooks disabled, fast-forward only and no overwrite of ignored files. The parent waits for the first added file to appear, stops its own Git child with SIGSTOP and confirms the stop with waitpid. Another 128 ordinary text files widen this window. There are no content filters.
+2. In the control the tracked path `data` still has its original contents. In the other run the parent writes different contents to the tracked path `data`, flushes them, calls fsync, closes the file and reads the change back before letting Git proceed.
 3. Both commands return zero. The second file now contains the candidate in both. The checked-out branch, HEAD, index tree, clean status, working file bytes and modes, stdout and stderr agree.
 
-Measured three times on Git 2.55.0. The earlier Q3 editor trial paused on the edited path itself. It preserved the edit and failed the merge. Moving the pause to the preceding path exposes a different ordering. This is a witness, not a frequency estimate.
+Measured three times on Git 2.55.0 without filters. A previous trial used a content filter, excluded by the milestone 1 scope, and is superseded. The earlier Q3 editor trial paused on the edited path itself. It preserved the edit and failed the merge. Moving the pause to the preceding path exposes a different ordering. This is a witness, not a frequency estimate.
 
 ## Model boundary
 
