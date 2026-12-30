@@ -79,7 +79,12 @@ import {double} from './calc.js';
     if case != 'empty':
         source += f"test('{NAME}', () => assert.equal(double(3), 6, '{FAULT}'));"
     (root / 'check.mjs').write_text(source)
-    result = run(['node', '--test', '--test-isolation=none', '--test-reporter=junit', 'check.mjs'],
+    for flag in ('--test-isolation=none', '--experimental-test-isolation=none'):
+        if run(['node', flag, '--version'], timeout=10).returncode == 0:
+            break
+    else:
+        raise RuntimeError('Node supports neither test isolation option')
+    result = run(['node', '--test', flag, '--test-reporter=junit', 'check.mjs'],
                  cwd=root)
     return junit(result.stdout, result.returncode, case, 'node')
 

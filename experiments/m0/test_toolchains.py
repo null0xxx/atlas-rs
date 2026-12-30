@@ -1,6 +1,8 @@
 """Milestone 0 Task 3. Exercise real runners on generated inputs only."""
 from pathlib import Path
 import os
+import shutil
+from unittest.mock import patch
 import sys
 import subprocess
 import unittest
@@ -52,6 +54,30 @@ class Controls(unittest.TestCase):
             self.assertIn(b'RuntimeError: unrelated', report)
             with self.assertRaises(ValueError):
                 junit(report, 1, 'wrong', 'pytest')
+
+    def test_legacy_node_option(self):
+        # A forwarding wrapper reproduces the Node 22 option restriction only.
+        # The real installed Node still has to execute the test and produce JUnit output.
+        with scratch() as tmp:
+            wrapper = Path(tmp) / 'node'
+            wrapper.write_text("""#!/bin/sh
+testing=no
+legacy=no
+for arg do
+    if [ "$arg" = --test ]; then testing=yes; fi
+    if [ "$arg" = --experimental-test-isolation=none ]; then legacy=yes; fi
+    if [ "$arg" = --test-isolation=none ]; then
+        echo "node: bad option: $arg" >&2
+        exit 9
+    fi
+done
+if [ "$testing" = yes ] && [ "$legacy" != yes ]; then exit 10; fi
+exec "$REAL_NODE" "$@"
+""")
+            wrapper.chmod(0o700)
+            env = dict(os.environ, REAL_NODE=shutil.which('node'), PATH=str(tmp) + ':' + os.environ['PATH'])
+            with patch.dict(os.environ, env):
+                self.assertEqual(control('typescript'), ('test_double', 'test_double', None, 'test_double'))
 
     def test_typescript(self):
         self.assertEqual(control("typescript"), ("test_double", "test_double", None, "test_double"))
