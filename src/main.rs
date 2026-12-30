@@ -180,7 +180,8 @@ fn run_job(
         }
     }
 }
-/// Return the exit code. Callers may hold private copies that only a normal return removes.
+/// Return the exit code: 0 success, 1 a negative verdict, 3 a pause for more calls. `main`
+/// turns an error into 2. Callers may hold private copies that only a normal return removes.
 fn run() -> Result<u8, String> {
     let args: Vec<_> = std::env::args().collect();
     #[cfg(target_os = "linux")]

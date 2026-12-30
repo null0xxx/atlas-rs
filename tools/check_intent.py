@@ -5,6 +5,7 @@ import select
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -16,6 +17,8 @@ report = json.loads((base / 'docs/intent-results.json').read_bytes())
 assert subprocess.check_output(['git','-C',project,'rev-parse','HEAD']).decode().strip() == report['source']
 assert not subprocess.check_output(['git','-C',project,'status','--porcelain'])
 summary = {}
+env = dict(os.environ, ATLAS_RECOVERY_OWNER='intent-audit')
+env.pop('ATLAS_EXPECT_HEAD', None)
 
 
 def exits():
@@ -43,24 +46,41 @@ def exits():
                 input=b'Fix the amount\nunit0.amount() -> 1', timeout=30))
 
             def run(action, grant, code):
-                r = subprocess.run([kernel, action, session, draft['approval'], str(grant)],
-                                   capture_output=True, env=env, timeout=90)
-                assert r.returncode == code, (name, action, r.returncode, r.stderr[-300:])
-                left = list(Path('/tmp').glob(f'atlas-rs-snapshot*/{marker}'))
-                assert not left, f'{name}: exit {code} left {left}'
-                return r
+                def copies():
+                    return list(Path('/tmp').glob(f'atlas-rs-snapshot*/{marker}'))
 
-            r = run('approve', 0, 3)
-            assert json.loads(r.stderr.splitlines()[-1])['reason'] == 'local allowance exhausted'
+                with (folder/'out').open('w+b') as out, (folder/'err').open('w+b') as err:
+                    child = subprocess.Popen([kernel, action, session, draft['approval'], str(grant)],
+                                             stdout=out, stderr=err, env=env)
+                    try:
+                        seen, limit = False, time.monotonic()+90
+                        while child.poll() is None:
+                            assert time.monotonic() < limit, 'run did not finish'
+                            seen = seen or bool(copies())
+                            time.sleep(.002)
+                    finally:
+                        if child.poll() is None:
+                            child.kill()
+                            child.wait()
+                out, err = (folder/'out').read_bytes(), (folder/'err').read_bytes()
+                assert child.returncode == code, (name, action, child.returncode, err[-300:])
+                # Without this, a renamed or moved copy would make the next check pass.
+                assert seen or not grant, 'the running copy was never found'
+                assert not copies(), f'{name}: exit {code} left {copies()}'
+                return out, err
+
+            _, err = run('approve', 0, 3)
+            assert json.loads(err.splitlines()[-1])['reason'] == 'local allowance exhausted'
             run('approve', 0, 2)
-            r = run('continue', 6, end)
-            assert json.loads(r.stdout)['result']['phase'].lower() == name
+            card = json.loads(run('continue', 6, end)[0])['result']
+            assert card['phase'].lower() == name
+            reason = card['checks'][-1]['observation']['reason']
+            assert reason == ('TestSignal' if name == 'ready' else 'TestFailure'), reason
             codes[name] = dict(exit=end, calls=len(calls(folder/'cli')))
+            assert codes[name]['calls'] == (6 if name == 'ready' else 3)
     return dict(codes, paused=3, refused=2, copies_left=0)
 
 
-env = dict(os.environ, ATLAS_RECOVERY_OWNER='intent-audit')
-env.pop('ATLAS_EXPECT_HEAD', None)
 summary['exits'] = exits()
 for case, live in report['runs'].items():
     with tempfile.TemporaryDirectory() as tmp:

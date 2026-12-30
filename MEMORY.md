@@ -2,7 +2,7 @@
 
 ## Resume from here
 
-Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.21.0**, completed on 2026-12-30 and pushed to the private GitHub `master`. It has no tag or release. See [schedules](docs/schedule.md). All approved live calls have been used. No live calls are pending or authorized. The proposed next milestone is v0.22, listed in CONTINUE.md.
+Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.21.0**, completed on 2026-12-30 and pushed to the private GitHub `master`. It has no tag or release. See [schedules](docs/schedule.md). All approved live calls have been used. No live calls are pending or authorized. The v0.22 milestone is in progress. CONTINUE.md lists its steps.
 
 GitHub `master` and the local checkout matched after the 2026-12-30 push of v0.19 through v0.21. Recheck Git before acting. The [transfer archives](HANDOFF.md) still describe v0.18. No newer archive, publication or deployment is implied.
 
@@ -16,6 +16,8 @@ Private supporting material lives under `~/.local/share/atlas-rs`. These externa
 export ATLAS_WORK="$HOME/.local/share/atlas-rs/work"
 export ATLAS_V5="$ATLAS_WORK/atlas-orchestrator"
 export AIWORKHUB="$ATLAS_WORK/AIWorkHub"
+export GRAPHIFY="$ATLAS_WORK/semantic17/graphify"
+export WOW="$ATLAS_WORK/WOW"
 export CARGO_TARGET_DIR="$PWD/target"
 ```
 
@@ -26,7 +28,7 @@ export CARGO_TARGET_DIR="$PWD/target"
 | `$ATLAS_WORK/trial` | Legacy linked worktree with pre-existing local edits. Preserve them |
 | `$ATLAS_WORK/semantic18/upstream/skills` | Matt Pocock fallback at `558baad`. See engineering and productivity |
 | `$ATLAS_WORK/venv` and `$ATLAS_WORK/semantic18/measure` | Python environments for experiments |
-| `$ATLAS_WORK/v19`, `$ATLAS_WORK/v20` and `$ATLAS_WORK/v21` | Private experiment artifacts. Use sanitized reports in docs for handoff |
+| `$ATLAS_WORK/v19`, `$ATLAS_WORK/v20`, `$ATLAS_WORK/v21` and `$ATLAS_WORK/v22` | Private experiment artifacts. Use sanitized reports in docs for handoff |
 | `$ATLAS_WORK/atlas-build` | Historical Cargo output. Use a fresh build for current work |
 | `~/.local/share/atlas-rs/outputs` | Historical archives, binaries and checksums |
 
@@ -115,4 +117,11 @@ The [live comparison](docs/schedule-live.json) ran three alternating pairs of th
 
 Two independent reviews of 6e15497..2d5cb84 found no serious defect. Both noted that a directory removed during a call went unnoticed. The kernel now records such a change and stops the run. It also removes project copies left in `/tmp` by a killed coordinator. The complete offline audit passed on v0.21.0. It needs tiktoken, so run it with `PYTHON="$ATLAS_WORK/venv/bin/python"`.
 
-An intent run that pauses or is not Ready exits through `process::exit` and leaves its project copy in `/tmp` until the next admission at least 60 seconds later. This predates v0.21. A direct fix would return the exit code to `main` first.
+## v0.22 • In progress
+
+Steps 1 and 2 of [CONTINUE.md](CONTINUE.md) are done, reviewed against 8cc3ae2. The version is still 0.21.0.
+
+- `run` in `src/main.rs` returns its exit code to `main`, so a paused or blocked intent run removes its project copy. The new check failed on the old kernel first.
+- `tools/audit.sh` takes the pinned Graphify and WOW checkouts as optional arguments 4 and 5. Everything except timings must equal `docs/persistent-results.json`. An altered record was rejected in a trial.
+
+Used implement guidance from the upstream checkout, plus tdd and code-review from the installed plugin. The standards and specification reviews found nothing serious. Their small findings were fixed after the audit: a proof that the running copy is visible, the cause of the blocked case, fixed project labels and earlier argument checks. The complete audit passed in six minutes before those fixes. Afterwards the intent and persistent checks, the audit argument checks, the harness tests and Clippy were rerun and passed. The complete audit was not repeated. No live calls were made.

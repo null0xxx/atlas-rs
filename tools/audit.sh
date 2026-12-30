@@ -6,21 +6,22 @@ set -euo pipefail
 atlas=$(realpath "${1:?Atlas checkout}")
 hub=$(realpath "${2:?AIWorkHub checkout}")
 out=${3:?new report directory}
+(($# == 3 || $# == 5)) || { echo "expected 3 or 5 arguments" >&2; exit 2; }
 graphs=()
 if (($# > 3)); then
-    # Both or neither. A named checkout that is missing is an error, never a skip.
+    # A named checkout that is missing is an error, never a skip.
     # Assign separately: a failure inside an array literal would go unnoticed.
     graphify=$(realpath -e "$4")
-    wow=$(realpath -e "${5:?WOW checkout}")
+    wow=$(realpath -e "$5")
     graphs=("$graphify" "$wow")
 fi
+python=${PYTHON:-python3}
+"$python" -Ic 'import tiktoken' # Needed by late stages. Fail now instead.
 mkdir -m 700 "$out"
 out=$(realpath "$out")
 bin=$(realpath "${CARGO_TARGET_DIR:-target}")/debug
 trial="$bin/examples/agent_trial"
 kernel="$bin/atlas-kernel"
-python=${PYTHON:-python3}
-"$python" -Ic 'import tiktoken' # Needed by late stages. Fail now instead.
 cargo fmt --check
 "$python" -IB tools/test_live.py
 cargo test --locked --offline -q

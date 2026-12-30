@@ -32,7 +32,7 @@ def stable(row):
     return {k: v for k, v in row.items() if not k.endswith('_ms')}
 
 
-def compare(root, file, symbol):
+def compare(project, root, file, symbol):
     clean(root)
 
     def run(cmd, *extra, project=root):
@@ -72,7 +72,7 @@ def compare(root, file, symbol):
             restored, _ = run("graph")
             assert restored["graph"] == reference
         full = tokens({'semantic_context': reference})
-        return dict(project=root.name, revision=subprocess.check_output(
+        return dict(project=project, revision=subprocess.check_output(
             ['git', '-C', root, 'rev-parse', 'HEAD'], text=True).strip(), file=file, symbol=symbol,
             cold=cold['cache'], warm=warm['cache'], changed=changed['cache'],
             update_ms=update_ms, edited_and_restored_equal=True, provider_usage="unmeasured", graph_equal=True, nodes=len(reference['nodes']),
@@ -82,9 +82,9 @@ def compare(root, file, symbol):
             selected_callers={r: len(b['callers']) for r, b in packets.items()})
 
 
-results = [compare(atlas, 'scripts/runcheck.py', 'green'),
-           compare(graphify, 'graphify/affected.py', 'affected_nodes'),
-           compare(wow, 'src/wow/twin/code_verifier.py', '_require_int')]
+results = [compare('atlas-orchestrator', atlas, 'scripts/runcheck.py', 'green'),
+           compare('graphify', graphify, 'graphify/affected.py', 'affected_nodes'),
+           compare('WOW', wow, 'src/wow/twin/code_verifier.py', '_require_int')]
 print(json.dumps(results, indent=2))
 for root in (atlas, graphify, wow):
     clean(root)
