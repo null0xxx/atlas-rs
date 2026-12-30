@@ -1,7 +1,7 @@
 """Check that every entry of Atlas v5 has a place. Prints the number without one.
 
-V1, V2 and so on are the rows of the capability table in their order. N and W are
-the rows and details that the census added below it. This proves assignment, not that a row is enough.
+V1, V2 and so on are the rows of the capability table in their order. The rows
+from V43 and the details W were added below it by the census. This proves assignment, not that a row is enough.
 """
 from collections import Counter
 from pathlib import Path
@@ -18,7 +18,7 @@ def known(notes):
     table, _, added = section.partition('\n### ')
     rows = [line for line in table.splitlines() if line.startswith('| ')][2:]
     return ({f'V{n}' for n in range(1, len(rows) + 1)}
-            | set(re.findall(r'^\| ([NW]\d+) \|', added, re.M)))
+            | set(re.findall(r'^\| ([VW]\d+) \|', added, re.M)))
 
 
 def faults(inventory, places, ids):

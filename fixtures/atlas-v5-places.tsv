@@ -49,7 +49,7 @@ dist/antigravity/agents/planner.md	V21	Antigravity package: role text of the pla
 dist/antigravity/agents/security-critic.md	V13	Antigravity package: role text of the security critic
 dist/antigravity/hooks.json	V39	Antigravity package: registers the hooks for Antigravity, with the command guard
 dist/antigravity/hooks/guard-destructive.sh	V39	Antigravity package: command guard against deleting and formatting
-dist/antigravity/hooks/init-env.sh	dropped	Antigravity package: environment for the Python steps, a single binary needs none. It also hands over the session name that N1 depends on
+dist/antigravity/hooks/init-env.sh	dropped	Antigravity package: environment for the Python steps, a single binary needs none. It also hands over the session name that V43 depends on
 dist/antigravity/hooks/session-resume.sh	V39	Antigravity package: hint about an unfinished run
 dist/antigravity/hooks/telemetry.sh	V39	Antigravity package: records tool calls and errors
 dist/antigravity/references/rubric.md	V24,V13	Antigravity package: the six lenses and what blocks
@@ -84,7 +84,7 @@ dist/antigravity/scripts/ctxevents.py	V39,V35,V27	Antigravity package: writes ma
 dist/antigravity/scripts/ctxstore.py	V33,V41	Antigravity package: entry to the record of a run
 dist/antigravity/scripts/differential.py	V21,W14	Antigravity package: names tests that pass alone and fail together
 dist/antigravity/scripts/difftool.py	V15	Antigravity package: complete change with new, deleted and renamed files
-dist/antigravity/scripts/dispatchlog.py	V35,V31,N8	Antigravity package: who did what on which model, one repetition, quick reviews
+dist/antigravity/scripts/dispatchlog.py	V35,V31,V50	Antigravity package: who did what on which model, one repetition, quick reviews
 dist/antigravity/scripts/doesitrun.py	V6	Antigravity package: runs the tests and then the comparison with the original
 dist/antigravity/scripts/dogfood_weave.py	internal	Antigravity package: scripted run of the whole weave as a test
 dist/antigravity/scripts/floorsynth.py	V24,V13,W15,W16	Antigravity package: turns every failed or missing check into a blocking finding
@@ -99,27 +99,27 @@ dist/antigravity/scripts/langfloor.py	V12,V37	Antigravity package: finds the tes
 dist/antigravity/scripts/lintlens.py	V25	Antigravity package: findings of ruff, shellcheck and gofmt, only shown
 dist/antigravity/scripts/nativefloor.py	V24	Antigravity package: parses Ruby, PHP, Go and shell files without running them
 dist/antigravity/scripts/pathcheck.py	V23,V24	Antigravity package: a cited path must exist
-dist/antigravity/scripts/plandag.py	V21,W14,N2	Antigravity package: order, separate files and criteria of the parts
-dist/antigravity/scripts/planstage.py	N2	Antigravity package: a plan that cannot be used becomes one ordinary run
-dist/antigravity/scripts/pluginroot.py	N7	Antigravity package: refuses a project that overlaps the installation
+dist/antigravity/scripts/plandag.py	V21,W14,V44	Antigravity package: order, separate files and criteria of the parts
+dist/antigravity/scripts/planstage.py	V44	Antigravity package: a plan that cannot be used becomes one ordinary run
+dist/antigravity/scripts/pluginroot.py	V49	Antigravity package: refuses a project that overlaps the installation
 dist/antigravity/scripts/presnap.py	V15	Antigravity package: separates earlier uncommitted work from the work of the coder
 dist/antigravity/scripts/proccap.py	V7,W8,W16	Antigravity package: memory and time limit, ends the whole process tree
 dist/antigravity/scripts/quality.py	V13,V24,W3	Antigravity package: form of a review, place of a finding, missing tests
 dist/antigravity/scripts/redgreen.py	V6,V24	Antigravity package: new tests against the original and against the change
 dist/antigravity/scripts/reproduction.py	V5	Antigravity package: runs the reproduction of a bug on the original
 dist/antigravity/scripts/reqcoverage.py	V23,V24	Antigravity package: words of a criterion that do not occur in the change
-dist/antigravity/scripts/resume.py	V33,N1	Antigravity package: which unfinished run to continue
+dist/antigravity/scripts/resume.py	V33,V43	Antigravity package: which unfinished run to continue
 dist/antigravity/scripts/review_axis.py	V13,W1	Antigravity package: what each critic sees and which standards count
 dist/antigravity/scripts/rollback_driver.py	V34	Antigravity package: returns the isolated copy to a saved state
 dist/antigravity/scripts/rubric.py	internal	Antigravity package: shared names of dimensions and severities
-dist/antigravity/scripts/run_ledger.py	V33,V1,N1	Antigravity package: record, stages, owner and final status of a run
+dist/antigravity/scripts/run_ledger.py	V33,V1,V43	Antigravity package: record, stages, owner and final status of a run
 dist/antigravity/scripts/runcaps.py	V21	Antigravity package: at most 12 parts, depth 4, 36 dispatches
 dist/antigravity/scripts/runcheck.py	V12,V18,V24	Antigravity package: runs the test command, with network, and demands counted passes
 dist/antigravity/scripts/runlimits.py	V7,W19	Antigravity package: 256 to 8,192 MiB, 60 to 3,600 seconds
 dist/antigravity/scripts/runsignal.py	V37,V19	Antigravity package: reads the output of nine test programs
 dist/antigravity/scripts/safewrap.py	V36,V27	Antigravity package: marks text from outside as data (SAFE-2)
 dist/antigravity/scripts/sast.py	V23,V24	Antigravity package: security scan with semgrep
-dist/antigravity/scripts/scheduler.py	V21,V28,N3	Antigravity package: which parts run now, late replies, repeated work
+dist/antigravity/scripts/scheduler.py	V21,V28,V45	Antigravity package: which parts run now, late replies, repeated work
 dist/antigravity/scripts/scratch.py	V36	Antigravity package: private folder per run for texts from outside, refuses links and folders of others
 dist/antigravity/scripts/skillpkgs.py	internal	Antigravity package: file walk for the document checks of v5
 dist/antigravity/scripts/stop_completeness.py	V39	Antigravity package: stop guard, the Rust program replaces it
@@ -131,27 +131,27 @@ dist/antigravity/scripts/uniontree.py	V21,V28	Antigravity package: starting poin
 dist/antigravity/scripts/validate.py	V24,V29	Antigravity package: form of the data that passes between the steps
 dist/antigravity/scripts/verdict.py	V13,V17	Antigravity package: merges the reviews, decides pass and refinement
 dist/antigravity/scripts/verification_harness.py	V13,V24	Antigravity package: the gate itself: which conditions a pass needs
-dist/antigravity/skills/atlas-resume/SKILL.md	V40,V33,N1	Antigravity package: command that continues a run for Antigravity
-dist/antigravity/skills/atlas-resume/references/01-what-to-do-at-session-start.md	V33,N1	Antigravity package, section of the atlas-resume command: what to do at the start
+dist/antigravity/skills/atlas-resume/SKILL.md	V40,V33,V43	Antigravity package: command that continues a run for Antigravity
+dist/antigravity/skills/atlas-resume/references/01-what-to-do-at-session-start.md	V33,V43	Antigravity package, section of the atlas-resume command: what to do at the start
 dist/antigravity/skills/atlas-resume/references/02-graph-run-atlas-weave-re-derive-the-frontier-by.md	V33,V28	Antigravity package, section of the atlas-resume command: continuing several parts
 dist/antigravity/skills/atlas-resume/references/03-single-change-run-atlas-the-original-path.md	V33	Antigravity package, section of the atlas-resume command: continuing one change
 dist/antigravity/skills/atlas-resume/references/04-safety.md	V33	Antigravity package, section of the atlas-resume command: a damaged record never blocks a new run
 dist/antigravity/skills/atlas-resume/references/05-resume-an-interrupted-clarify-interview.md	V1,V33	Antigravity package, section of the atlas-resume command: continuing the questions
-dist/antigravity/skills/atlas-weave/SKILL.md	V40,V21,N2,N3,N4	Antigravity package: command for several parts for Antigravity
+dist/antigravity/skills/atlas-weave/SKILL.md	V40,V21,V44,V45,V46	Antigravity package: command for several parts for Antigravity
 dist/antigravity/skills/atlas-weave/references/01-claude-code-platform-facts-read-first.md	internal	Antigravity package, section of the atlas-weave command: facts about the host
 dist/antigravity/skills/atlas-weave/references/02-the-invariants-you-must-preserve-never.md	internal	Antigravity package, section of the atlas-weave command: rules for the steps
 dist/antigravity/skills/atlas-weave/references/03-state-machine.md	internal	Antigravity package, section of the atlas-weave command: order of the stages
-dist/antigravity/skills/atlas-weave/references/04-decomposed-plan-the-dag-1-fenced-llm-decision.md	V21,N2	Antigravity package, section of the atlas-weave command: splitting the work
+dist/antigravity/skills/atlas-weave/references/04-decomposed-plan-the-dag-1-fenced-llm-decision.md	V21,V44	Antigravity package, section of the atlas-weave command: splitting the work
 dist/antigravity/skills/atlas-weave/references/05-budgeted-size-the-spend-never-gate.md	V22	Antigravity package, section of the atlas-weave command: size of the spending
-dist/antigravity/skills/atlas-weave/references/06-schedule-drain-the-pool-flat-w-3-repeats-per.md	V21,V28,V22,N3	Antigravity package, section of the atlas-weave command: running the parts
+dist/antigravity/skills/atlas-weave/references/06-schedule-drain-the-pool-flat-w-3-repeats-per.md	V21,V28,V22,V45	Antigravity package, section of the atlas-weave command: running the parts
 dist/antigravity/skills/atlas-weave/references/07-integrate-the-combined-tree-sink-the-headline.md	V21,W14	Antigravity package, section of the atlas-weave command: the combined check
-dist/antigravity/skills/atlas-weave/references/08-aggregate-the-one-pure-fold-no-llm.md	V21,N3	Antigravity package, section of the atlas-weave command: the verdict on the whole
+dist/antigravity/skills/atlas-weave/references/08-aggregate-the-one-pure-fold-no-llm.md	V21,V45	Antigravity package, section of the atlas-weave command: the verdict on the whole
 dist/antigravity/skills/atlas-weave/references/09-output-human-gate-no-auto-apply.md	V4	Antigravity package, section of the atlas-weave command: the last question
 dist/antigravity/skills/atlas-weave/references/10-live-dogfood-manual-in-claude-code.md	internal	Antigravity package, section of the atlas-weave command: how a developer tries weave by hand
-dist/antigravity/skills/atlas/SKILL.md	V40,V1,V2,V3,V4,V14,W2,W4,W10,N4	Antigravity package: command for one change for Antigravity
+dist/antigravity/skills/atlas/SKILL.md	V40,V1,V2,V3,V4,V14,W2,W4,W10,V46	Antigravity package: command for one change for Antigravity
 dist/antigravity/skills/atlas/references/01-claude-code-platform-facts-read-first.md	internal	Antigravity package, section of the atlas command: facts about the host
 dist/antigravity/skills/atlas/references/02-state-machine.md	internal	Antigravity package, section of the atlas command: order of the stages
-dist/antigravity/skills/atlas/references/03-init-intent-captured.md	V33,N1,W2,V7	Antigravity package, section of the atlas command: start of a run
+dist/antigravity/skills/atlas/references/03-init-intent-captured.md	V33,V43,W2,V7	Antigravity package, section of the atlas command: start of a run
 dist/antigravity/skills/atlas/references/04-clarify-conditional-cmp-04.md	V1,V2,W5	Antigravity package, section of the atlas command: questions before the work
 dist/antigravity/skills/atlas/references/05-triaged.md	V26,W7	Antigravity package, section of the atlas command: kind of work
 dist/antigravity/skills/atlas/references/06-grounded.md	V8,V10,V5,W6	Antigravity package, section of the atlas command: reading the project
@@ -160,7 +160,7 @@ dist/antigravity/skills/atlas/references/08-coded.md	V11,V5,V7,V26,V30,V34,V35,V
 dist/antigravity/skills/atlas/references/09-verified-the-full-6-lens-verification-harness.md	V13,V24,V31	Antigravity package, section of the atlas command: the checks and the critics
 dist/antigravity/skills/atlas/references/10-refine-conditional-provably-halting-hard-cap.md	V17,V30	Antigravity package, section of the atlas command: refinement
 dist/antigravity/skills/atlas/references/11-checkpoints-rollback-phase-3-two-phase-forward.md	V34	Antigravity package, section of the atlas command: saving and returning
-dist/antigravity/skills/atlas/references/12-output-terminal-the-third-and-last-sanctioned.md	V4,W4,W9,N8	Antigravity package, section of the atlas command: the last question and the report
+dist/antigravity/skills/atlas/references/12-output-terminal-the-third-and-last-sanctioned.md	V4,W4,W9,V50	Antigravity package, section of the atlas command: the last question and the report
 dist/antigravity/skills/atlas/references/13-timeout-handling-f3.md	V33,V7,W10,W16	Antigravity package, section of the atlas command: a role or a test run that runs out of time or memory
 dist/antigravity/skills/atlas/references/14-degradation-ladder-intelligent-never.md	V10,V31	Antigravity package, section of the atlas command: what happens when a step fails
 docs/adr/0001-suiterun-trusted-boundary.md	internal	decision about the code of v5
@@ -214,7 +214,7 @@ docs/superpowers/specs/2026-07-25-security-audit-remediation-design.md	internal	
 hooks.json	V39	registers the hooks for Antigravity, with the command guard
 hooks/guard-destructive.sh	V39	command guard against deleting and formatting
 hooks/hooks.json	V39	registers the hooks for Claude Code
-hooks/init-env.sh	dropped	environment for the Python steps, a single binary needs none. It also hands over the session name that N1 depends on
+hooks/init-env.sh	dropped	environment for the Python steps, a single binary needs none. It also hands over the session name that V43 depends on
 hooks/session-resume.sh	V39	hint about an unfinished run
 hooks/stop-completeness.sh	V39	starts the stop guard
 hooks/telemetry.sh	V39	records tool calls and errors
@@ -274,7 +274,7 @@ references/host-sources/skills/atlas-resume.md.tmpl	internal	template of the atl
 references/host-sources/skills/atlas-weave.md.tmpl	internal	template of the atlas-weave command
 references/host-sources/skills/atlas.md.tmpl	internal	template of the atlas command
 references/host-sources/sources.json	internal	list of templates
-references/host-support.json	V38,N5	supported hosts and the oldest OpenCode
+references/host-support.json	V38,V47	supported hosts and the oldest OpenCode
 references/kimi-runtime.md	dropped	facts about the retired Kimi host
 references/live-validation.md	internal	records of early real runs
 references/orchestration.md	internal	order of the stages
@@ -320,20 +320,20 @@ runtimes/codex/roles/elite-coder.md	V11	role text of the coder for Codex
 runtimes/codex/roles/integration-critic.md	V21,W14	role text of the fourth critic for Codex
 runtimes/codex/roles/planner.md	V21	role text of the planner for Codex
 runtimes/codex/roles/security-critic.md	V13	role text of the security critic for Codex
-runtimes/codex/skill/atlas-resume/SKILL.md	V40,V33,N1	command that continues a run for Codex
-runtimes/codex/skill/atlas-weave/SKILL.md	V40,V21,N2,N3,N4	command for several parts for Codex
-runtimes/codex/skill/atlas/SKILL.md	V40,V1,V2,V3,V4,V14,W2,W4,W10,N4	command for one change for Codex
+runtimes/codex/skill/atlas-resume/SKILL.md	V40,V33,V43	command that continues a run for Codex
+runtimes/codex/skill/atlas-weave/SKILL.md	V40,V21,V44,V45,V46	command for several parts for Codex
+runtimes/codex/skill/atlas/SKILL.md	V40,V1,V2,V3,V4,V14,W2,W4,W10,V46	command for one change for Codex
 runtimes/opencode/README.md	V38,V32	text for users of OpenCode
-runtimes/opencode/agent/code-quality-critic.md	V13,W1,N6	role text of the quality critic for OpenCode
-runtimes/opencode/agent/context-scout.md	V8,N6	role text of the scout for OpenCode
-runtimes/opencode/agent/correctness-critic.md	V13,N6	role text of the correctness critic for OpenCode
-runtimes/opencode/agent/elite-coder.md	V11,N6	role text of the coder for OpenCode
-runtimes/opencode/agent/integration-critic.md	V21,W14,N6	role text of the fourth critic for OpenCode
-runtimes/opencode/agent/planner.md	V21,N6	role text of the planner for OpenCode
-runtimes/opencode/agent/security-critic.md	V13,N6	role text of the security critic for OpenCode
-runtimes/opencode/skill/atlas-resume/SKILL.md	V40,V33,N1	command that continues a run for OpenCode
-runtimes/opencode/skill/atlas-weave/SKILL.md	V40,V21,N2,N3,N4	command for several parts for OpenCode
-runtimes/opencode/skill/atlas/SKILL.md	V40,V1,V2,V3,V4,V14,W2,W4,W10,N4	command for one change for OpenCode
+runtimes/opencode/agent/code-quality-critic.md	V13,W1,V48	role text of the quality critic for OpenCode
+runtimes/opencode/agent/context-scout.md	V8,V48	role text of the scout for OpenCode
+runtimes/opencode/agent/correctness-critic.md	V13,V48	role text of the correctness critic for OpenCode
+runtimes/opencode/agent/elite-coder.md	V11,V48	role text of the coder for OpenCode
+runtimes/opencode/agent/integration-critic.md	V21,W14,V48	role text of the fourth critic for OpenCode
+runtimes/opencode/agent/planner.md	V21,V48	role text of the planner for OpenCode
+runtimes/opencode/agent/security-critic.md	V13,V48	role text of the security critic for OpenCode
+runtimes/opencode/skill/atlas-resume/SKILL.md	V40,V33,V43	command that continues a run for OpenCode
+runtimes/opencode/skill/atlas-weave/SKILL.md	V40,V21,V44,V45,V46	command for several parts for OpenCode
+runtimes/opencode/skill/atlas/SKILL.md	V40,V1,V2,V3,V4,V14,W2,W4,W10,V46	command for one change for OpenCode
 scripts/__init__.py	internal	empty package marker
 scripts/activation_contract.py	V26,W7	picks a skill by stage, role and kind of work, checks its hash
 scripts/astlens.py	V24	Python: syntax, undefined names, unused imports
@@ -349,14 +349,14 @@ scripts/check_release_discipline.py	internal	no new version before the last one 
 scripts/check_rename_residue.py	internal	finds the former project name in the v5 repository
 scripts/checkpoint.py	V34	saves a green state without a Git identity
 scripts/coder_telemetry.py	V35	records what the coder claims about its own tests
-scripts/codex_roles.py	N5,N6,V32,W13	runs one role on Codex in its sandbox
+scripts/codex_roles.py	V47,V48,V32,W13	runs one role on Codex in its sandbox
 scripts/contextgraph.py	V27,V30	state of the run for the coder, its size limit is not connected
 scripts/corpusbuild.py	internal	collects recorded runs for the measurement of the floor
 scripts/ctxevents.py	V39,V35,V27	writes marks of the run that no hook writes
 scripts/ctxstore.py	V33,V41	entry to the record of a run
 scripts/differential.py	V21,W14	names tests that pass alone and fail together
 scripts/difftool.py	V15	complete change with new, deleted and renamed files
-scripts/dispatchlog.py	V35,V31,N8	who did what on which model, one repetition, quick reviews
+scripts/dispatchlog.py	V35,V31,V50	who did what on which model, one repetition, quick reviews
 scripts/doesitrun.py	V6	runs the tests and then the comparison with the original
 scripts/dogfood_weave.py	internal	scripted run of the whole weave as a test
 scripts/floorsynth.py	V24,V13,W15,W16	turns every failed or missing check into a blocking finding
@@ -380,15 +380,15 @@ scripts/leaseclock.py	V28	deadline of a worker
 scripts/lintlens.py	V25	findings of ruff, shellcheck and gofmt, only shown
 scripts/mutpolarity.py	internal	plants faults in the checks of v5 and expects its tests to fail
 scripts/nativefloor.py	V24	parses Ruby, PHP, Go and shell files without running them
-scripts/opencode_roles.py	V38,N6	checks the rights in the OpenCode role files
+scripts/opencode_roles.py	V38,V48	checks the rights in the OpenCode role files
 scripts/opencode_tiers.py	V32,W13	picks a model by ability and tries it with one real call
-scripts/opencode_version.py	N5	refuses an OpenCode that is too old
+scripts/opencode_version.py	V47	refuses an OpenCode that is too old
 scripts/ownership.py	V38,W11	proves that a file belongs to Atlas before it is moved
 scripts/pathcheck.py	V23,V24	a cited path must exist
-scripts/plandag.py	V21,W14,N2	order, separate files and criteria of the parts
-scripts/planstage.py	N2	a plan that cannot be used becomes one ordinary run
+scripts/plandag.py	V21,W14,V44	order, separate files and criteria of the parts
+scripts/planstage.py	V44	a plan that cannot be used becomes one ordinary run
 scripts/plugin_meta.py	internal	reads the version of the package
-scripts/pluginroot.py	N7	refuses a project that overlaps the installation
+scripts/pluginroot.py	V49	refuses a project that overlaps the installation
 scripts/predcov.py	internal	measures how often each check of the floor fires, blocks nothing
 scripts/predcov_controls_write.py	internal	refreshes line numbers in the controls of that measurement
 scripts/presnap.py	V15	separates earlier uncommitted work from the work of the coder
@@ -397,11 +397,11 @@ scripts/quality.py	V13,V24,W3	form of a review, place of a finding, missing test
 scripts/redgreen.py	V6,V24	new tests against the original and against the change
 scripts/reproduction.py	V5	runs the reproduction of a bug on the original
 scripts/reqcoverage.py	V23,V24	words of a criterion that do not occur in the change
-scripts/resume.py	V33,N1	which unfinished run to continue
+scripts/resume.py	V33,V43	which unfinished run to continue
 scripts/review_axis.py	V13,W1	what each critic sees and which standards count
 scripts/rollback_driver.py	V34	returns the isolated copy to a saved state
 scripts/rubric.py	internal	shared names of dimensions and severities
-scripts/run_ledger.py	V33,V1,N1	record, stages, owner and final status of a run
+scripts/run_ledger.py	V33,V1,V43	record, stages, owner and final status of a run
 scripts/run_negative_gate.py	internal	planted faults for the critics and the scanner, its cases are worth reusing
 scripts/run_weave_negative_gate.py	internal	seven planted faults for the combined check, its cases are worth reusing
 scripts/runcaps.py	V21	at most 12 parts, depth 4, 36 dispatches
@@ -411,7 +411,7 @@ scripts/runsignal.py	V37,V19	reads the output of nine test programs
 scripts/runtime_discovery.py	V40,W12	checks that a host lists each command exactly once, run by hand and by the acceptance test
 scripts/safewrap.py	V36,V27	marks text from outside as data (SAFE-2)
 scripts/sast.py	V23,V24	security scan with semgrep
-scripts/scheduler.py	V21,V28,N3	which parts run now, late replies, repeated work
+scripts/scheduler.py	V21,V28,V45	which parts run now, late replies, repeated work
 scripts/scratch.py	V36	private folder per run for texts from outside, refuses links and folders of others
 scripts/skillpkgs.py	internal	file walk for the document checks of v5
 scripts/stop_completeness.py	V39	stop guard, the Rust program replaces it
@@ -423,9 +423,9 @@ scripts/uniontree.py	V21,V28	starting point of a part and the combined tree
 scripts/validate.py	V24,V29	form of the data that passes between the steps
 scripts/verdict.py	V13,V17	merges the reviews, decides pass and refinement
 scripts/verification_harness.py	V13,V24	the gate itself: which conditions a pass needs
-skills/atlas-resume/SKILL.md	V40,V33,N1	command that continues a run for Claude Code
-skills/atlas-weave/SKILL.md	V40,V21,N2,N3,N4	command for several parts for Claude Code
-skills/atlas/SKILL.md	V40,V1,V2,V3,V4,V14,W2,W4,W10,N4	command for one change for Claude Code
+skills/atlas-resume/SKILL.md	V40,V33,V43	command that continues a run for Claude Code
+skills/atlas-weave/SKILL.md	V40,V21,V44,V45,V46	command for several parts for Claude Code
+skills/atlas/SKILL.md	V40,V1,V2,V3,V4,V14,W2,W4,W10,V46	command for one change for Claude Code
 tests/corpus/dirty/changelog-50-57/item.json	internal	recorded run used to measure the floor
 tests/corpus/dirty/changelog-50-57/tree.paths	internal	recorded run used to measure the floor
 tests/corpus/failopen/critic-schema/item.json	internal	recorded run used to measure the floor
@@ -624,9 +624,9 @@ tests/test_check_artifact_naming.py	dropped	tests check_artifact_naming: on purp
 tests/test_check_shell.py	internal	the shell check of the v5 repository finds a broken script
 tests/test_checkpoint.py	V34	tests checkpoint: saves a green state without a Git identity
 tests/test_coder_telemetry.py	V35	tests coder_telemetry: records what the coder claims about its own tests
-tests/test_codex_execution.py	N5,N6,V32,W13	tests codex_roles: runs one role on Codex in its sandbox
+tests/test_codex_execution.py	V47,V48,V32,W13	tests codex_roles: runs one role on Codex in its sandbox
 tests/test_codex_packaging.py	V38,V40	the Codex package names exactly three commands
-tests/test_codex_roles.py	N5,N6,V32,W13	tests codex_roles: runs one role on Codex in its sandbox
+tests/test_codex_roles.py	V47,V48,V32,W13	tests codex_roles: runs one role on Codex in its sandbox
 tests/test_codex_runtime_contract.py	V38,V40	Codex runs the same steps as the other hosts
 tests/test_contextgraph.py	V27,V30	tests contextgraph: state of the run for the coder, its size limit is not connected
 tests/test_contextgraph_schema.py	V27,V30	tests contextgraph: state of the run for the coder, its size limit is not connected
@@ -638,7 +638,7 @@ tests/test_ctxstore_atomic.py	V33	a write that is cut off leaves no half file
 tests/test_differential.py	V21,W14	tests differential: names tests that pass alone and fail together
 tests/test_difftool.py	V15	tests difftool: complete change with new, deleted and renamed files
 tests/test_dispatch_completeness_wiring.py	V35	every dispatch leaves a mark
-tests/test_dispatchlog.py	V35,V31,N8	tests dispatchlog: who did what on which model, one repetition, quick reviews
+tests/test_dispatchlog.py	V35,V31,V50	tests dispatchlog: who did what on which model, one repetition, quick reviews
 tests/test_doc_fictions.py	internal	four sentences in the documents of v5 match its code
 tests/test_doc_testcount.py	internal	no fixed number of tests in the documents of v5
 tests/test_docs_naming_scope.py	dropped	the naming rule of v5 is only a hint in another project
@@ -655,7 +655,7 @@ tests/test_grilling_gate.py	V1,W5	tests grilling_state: keeps the tree of questi
 tests/test_grilling_state.py	V1,W5	tests grilling_state: keeps the tree of questions and answers
 tests/test_grounding.py	V8,V9,V10,W6	tests grounding: terms of the project, facts from outside, form of the digest
 tests/test_guard_destructive.py	V39	command guard
-tests/test_h5_session_collision.py	V33,N1	two runs of one session stay apart
+tests/test_h5_session_collision.py	V33,V43	two runs of one session stay apart
 tests/test_headless_ask_is_not_impossible.py	internal	texts of v5 describe questions without a person correctly
 tests/test_headless_gate.py	V2,W9	tests headless_gate: may assume or must stop when nobody is there
 tests/test_hooks_manifest.py	V39	registration of the hooks
@@ -680,9 +680,9 @@ tests/test_mutation_polarity.py	internal	tests mutpolarity: plants faults in the
 tests/test_nativefloor.py	V24	tests nativefloor: parses Ruby, PHP, Go and shell files without running them
 tests/test_open_defects.py	internal	tests check_open_defects: keeps the list of open defects of the v5 repository from growing
 tests/test_open_defects_shallow.py	internal	tests check_open_defects: keeps the list of open defects of the v5 repository from growing
-tests/test_opencode_roles.py	V38,N6	tests opencode_roles: checks the rights in the OpenCode role files
+tests/test_opencode_roles.py	V38,V48	tests opencode_roles: checks the rights in the OpenCode role files
 tests/test_opencode_tiers.py	V32,W13	tests opencode_tiers: picks a model by ability and tries it with one real call
-tests/test_opencode_version.py	N5	tests opencode_version: refuses an OpenCode that is too old
+tests/test_opencode_version.py	V47	tests opencode_version: refuses an OpenCode that is too old
 tests/test_output_gate_honesty.py	V4	the last question offers only what can be done
 tests/test_output_missing_mandatory_stage_blocks.py	V13	a skipped stage is never a success
 tests/test_output_missing_stage_is_reported_not_written.py	V13	a gap in the record is reported and not filled in
@@ -691,11 +691,11 @@ tests/test_outward_claims.py	internal	public texts of v5 match the hosts it supp
 tests/test_ownership.py	V38,W11	tests ownership: proves that a file belongs to Atlas before it is moved
 tests/test_pathcheck.py	V23,V24	tests pathcheck: a cited path must exist
 tests/test_phase0_packet_by_reference.py	internal	how the text of a role reaches it on Claude Code
-tests/test_plandag.py	V21,W14,N2	tests plandag: order, separate files and criteria of the parts
-tests/test_planstage.py	N2	tests planstage: a plan that cannot be used becomes one ordinary run
+tests/test_plandag.py	V21,W14,V44	tests plandag: order, separate files and criteria of the parts
+tests/test_planstage.py	V44	tests planstage: a plan that cannot be used becomes one ordinary run
 tests/test_plugin_manifest.py	internal	tests check_plugin_manifest: checks the Claude Code manifest before a release
 tests/test_plugin_meta.py	internal	tests plugin_meta: reads the version of the package
-tests/test_pluginroot.py	N7	tests pluginroot: refuses a project that overlaps the installation
+tests/test_pluginroot.py	V49	tests pluginroot: refuses a project that overlaps the installation
 tests/test_predcov.py	internal	tests predcov: measures how often each check of the floor fires, blocks nothing
 tests/test_presnap.py	V15	tests presnap: separates earlier uncommitted work from the work of the coder
 tests/test_proccap.py	V7,W8,W16	tests proccap: memory and time limit, ends the whole process tree
@@ -707,14 +707,14 @@ tests/test_release_tag_exists.py	internal	the version in the README of v5 has a 
 tests/test_rename_residue.py	internal	tests check_rename_residue: finds the former project name in the v5 repository
 tests/test_reproduction.py	V5	tests reproduction: runs the reproduction of a bug on the original
 tests/test_reqcoverage.py	V23,V24	tests reqcoverage: words of a criterion that do not occur in the change
-tests/test_resume.py	V33,N1	tests resume: which unfinished run to continue
+tests/test_resume.py	V33,V43	tests resume: which unfinished run to continue
 tests/test_resume_trailing_refine.py	V33	continuing after a refinement goes back to the coder
 tests/test_review_axis.py	V13,W1	tests review_axis: what each critic sees and which standards count
 tests/test_rollback.py	V34	tests rollback_driver: returns the isolated copy to a saved state
 tests/test_rollback_realgit.py	V34	tests rollback_driver: returns the isolated copy to a saved state
 tests/test_rubric.py	internal	tests rubric: shared names of dimensions and severities
-tests/test_run_identity.py	V33,N1	a refused start leaves no run behind
-tests/test_run_ledger.py	V33,V1,N1	tests run_ledger: record, stages, owner and final status of a run
+tests/test_run_identity.py	V33,V43	a refused start leaves no run behind
+tests/test_run_ledger.py	V33,V1,V43	tests run_ledger: record, stages, owner and final status of a run
 tests/test_run_negative_gate.py	internal	tests run_negative_gate: planted faults for the critics and the scanner, its cases are worth reusing
 tests/test_run_weave_negative_gate.py	internal	tests run_weave_negative_gate: seven planted faults for the combined check, its cases are worth reusing
 tests/test_runcaps.py	V21	tests runcaps: at most 12 parts, depth 4, 36 dispatches
@@ -726,7 +726,7 @@ tests/test_runtime_parity.py	V38	the hosts run the same steps
 tests/test_safe2_enumeration.py	V36,V27	tests safewrap: marks text from outside as data (SAFE-2)
 tests/test_safewrap.py	V36,V27	tests safewrap: marks text from outside as data (SAFE-2)
 tests/test_sast.py	V23,V24	tests sast: security scan with semgrep
-tests/test_scheduler.py	V21,V28,N3	tests scheduler: which parts run now, late replies, repeated work
+tests/test_scheduler.py	V21,V28,V45	tests scheduler: which parts run now, late replies, repeated work
 tests/test_scratch.py	V36	tests scratch: private folder per run for texts from outside, refuses links and folders of others
 tests/test_session_resume_hook.py	V39	hint about an unfinished run
 tests/test_skill_floor_contract.py	internal	the skill text calls the checks correctly

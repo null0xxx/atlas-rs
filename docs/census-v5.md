@@ -3,7 +3,7 @@
 Ticket S1. Nobody may discover after the replacement that something v5 did is missing. The [inventory](../fixtures/atlas-v5.tsv) lists the 757 entries of [Atlas 5.1.1](https://github.com/null0xxx/atlas-orchestrator/tree/d66321e6041818658060c9a20f03aeaf040b6032). The [places](../fixtures/atlas-v5-places.tsv) give each one a row of the [capability table](superpowers/specs/2026-12-30-atlas-rs-architecture-v2-notes.md#1-where-each-capability-of-v5-goes), or say that it is internal or dropped, with a reason.
 
 - **V1 to V42** are the rows of the capability table in their order.
-- **N1 to N8** are rows that the census added, **W1 to W21** details that a row must keep. The owner accepted all of them on 2026-12-30.
+- **V43 to V50** are rows that the census added, **W1 to W21** details that a row must keep. The owner accepted all of them on 2026-12-30.
 - **internal** means that v5 needs it to be built, tested, released or explained, and that no person or host using v5 would miss it. A test of a capability has the row of that capability.
 - **dropped** means that it is not carried over, for the reason beside it.
 
@@ -105,7 +105,7 @@ For Atlas RS this means: facts from the record, always fresh, marked as data, ne
 
 ## 2. New rows
 
-No row of the table spoke of N1 to N8. The owner accepted them on 2026-12-30, and they stand [below the table](superpowers/specs/2026-12-30-atlas-rs-architecture-v2-notes.md#rows-added-by-the-census).
+No row of the table spoke of V43 to V50. The owner accepted them on 2026-12-30, and they stand [below the table](superpowers/specs/2026-12-30-atlas-rs-architecture-v2-notes.md#rows-added-by-the-census).
 
 ## 3. Sharper wording
 

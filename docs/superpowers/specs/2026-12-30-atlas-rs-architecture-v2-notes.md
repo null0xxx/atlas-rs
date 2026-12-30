@@ -53,18 +53,18 @@ The last column says in which milestone the row is completed. `docs/parity.md` s
 
 ### Rows added by the census
 
-The owner accepted these rows and details on 2026-12-30, from the [census of v5](../../census-v5.md). They count like the rows above, which are V1 to V42 in their order. **Asked** means that v5 only asks it of the model in a skill text. Paths are paths of v5, and `SKILL.md` is `skills/atlas/SKILL.md`. **M** was measured, **R** read.
+The owner accepted these rows and details on 2026-12-30, from the [census of v5](../../census-v5.md). They continue the rows above, which are V1 to V42 in their order. **Asked** means that v5 only asks it of the model in a skill text. Paths are paths of v5, and `SKILL.md` is `skills/atlas/SKILL.md`. **M** was measured, **R** read.
 
 | | v5 | Atlas RS | Milestone | Evidence |
 | --- | --- | --- | --- | --- |
-| N1 | If this session owns exactly one unfinished run, that one continues. Otherwise the person chooses. Without a person nothing continues unless the caller names the run. Asking and listing are asked. A run of another session only after a yes. A new request leaves the others alone | Same, chosen by the name of the run, and other open runs are always named | 2 | `resume.py:75`, `atlasrun.py:893` (M) |
-| N2 | Weave: a plan that is too large, overlaps, has a cycle or gives a criterion to no part becomes one ordinary run | Same, and the approval says why the split was given up | 2 | `planstage.py:63`, `:103` (M) |
-| N3 | Weave: a lost worker gets one second attempt. When a part fails, independent parts continue, its dependents do not start, and every unfinished part is named. A part that waits for an answer ends as failed | Same, but a part continues after the answer, and the whole is never Ready while one is open | 2 | `scheduler.py:374` (R) |
-| N4 | `ping` or an empty request answers that Atlas is loaded and starts nothing (asked) | Answered by the program: version, host, place | 1, all hosts in 5 | `skills/atlas/SKILL.md:22` (R) |
-| N5 | OpenCode: a version that is too old or cannot be read is refused. Codex: a role whose sandbox did not start is refused even if the host reports success, recognized by phrases never tested on a real failure | Both on every host, before the first call and after each one | 1, all hosts in 5 | `opencode_version.py:94`, `codex_roles.py:180` (R) |
-| N6 | Codex: roles run without the person's own MCP servers, plugins, hooks, nested agents, `OPENAI_API_KEY` and `CODEX_API_KEY`. Every other secret in the environment still reaches the role | On every host, with a list of what may pass instead of what may not | 1, all hosts in 5 | `codex_roles.py:264` (R) |
-| N7 | Codex, OpenCode and Antigravity: a project that contains the running Atlas installation, or lies in it, is refused, so that it cannot change its own judge. Claude Code has no such check | On every host, for the program and its data folder | 1 | `pluginroot.py:104` (R) |
-| N8 | A hint (asked) when a critic's review took under 20 seconds or read less than half of its material. Silent when the host states neither time nor tokens | Same hint, never blocking | 2 | `dispatchlog.py:614` (R) |
+| V43 | If this session owns exactly one unfinished run, that one continues. Otherwise the person chooses. Without a person nothing continues unless the caller names the run. Asking and listing are asked. A run of another session only after a yes. A new request leaves the others alone | Same, chosen by the name of the run, and other open runs are always named | 2 | `resume.py:75`, `atlasrun.py:893` (M) |
+| V44 | Weave: a plan that is too large, overlaps, has a cycle or gives a criterion to no part becomes one ordinary run | Same, and the approval says why the split was given up | 2 | `planstage.py:63`, `:103` (M) |
+| V45 | Weave: a lost worker gets one second attempt. When a part fails, independent parts continue, its dependents do not start, and every unfinished part is named. A part that waits for an answer ends as failed | Same, but a part continues after the answer, and the whole is never Ready while one is open | 2 | `scheduler.py:374` (R) |
+| V46 | `ping` or an empty request answers that Atlas is loaded and starts nothing (asked) | Answered by the program: version, host, place | 1, all hosts in 5 | `skills/atlas/SKILL.md:22` (R) |
+| V47 | OpenCode: a version that is too old or cannot be read is refused. Codex: a role whose sandbox did not start is refused even if the host reports success, recognized by phrases never tested on a real failure | Both on every host, before the first call and after each one | 1, all hosts in 5 | `opencode_version.py:94`, `codex_roles.py:180` (R) |
+| V48 | Codex: roles run without the person's own MCP servers, plugins, hooks, nested agents, `OPENAI_API_KEY` and `CODEX_API_KEY`. Every other secret in the environment still reaches the role | On every host, with a list of what may pass instead of what may not | 1, all hosts in 5 | `codex_roles.py:264` (R) |
+| V49 | Codex, OpenCode and Antigravity: a project that contains the running Atlas installation, or lies in it, is refused, so that it cannot change its own judge. Claude Code has no such check | On every host, for the program and its data folder | 1 | `pluginroot.py:104` (R) |
+| V50 | A hint (asked) when a critic's review took under 20 seconds or read less than half of its material. Silent when the host states neither time nor tokens | Same hint, never blocking | 2 | `dispatchlog.py:614` (R) |
 
 ### Details that a row must keep
 
