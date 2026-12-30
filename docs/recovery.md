@@ -14,6 +14,7 @@ In two reviews with Claude, we examined the opposite case. If the record has alr
 | paused | A new limit sufficient for the next group is required |
 | uncertain | The full reserve remains on an unconfirmed request. A receipt or quota-refusal is required |
 | unusable | A reply arrived and reported its usage, but it cannot answer the call. Its real usage is recorded. This run cannot continue |
+| refused | A call was refused at all four allowed attempts. status names the call and the reason under refused. This run cannot continue |
 | finished | result shows the historical outcome. resume is blocked |
 | reload_required | Persistence could not be confirmed. The process must be closed and the record reopened |
 
@@ -36,7 +37,7 @@ A value of 0–12 new requests is allowed. The exit code for exhausting the loca
 For an uncertain request, use only one of the following operations, whichever applies.
 
 * `atlas-kernel receipt "$STATE" < original.ndjson` accepts the original response with the same request, host, model, session, usage and body fields.
-* `atlas-kernel quota-refusal "$STATE" proof.json` accepts the request, host, model, executed=false, charged_tokens=0 and evidence fields. request and evidence are 32-byte JSON arrays. evidence must refer to unique proof that the host has verified. Rust checks that the values match, while the host itself is responsible for the truthfulness of its claim. An HTTP 429 or a timeout alone is not sufficient. At most three such refusals are accepted for one position. After that, resume issues a new ID.
+* `atlas-kernel quota-refusal "$STATE" proof.json` accepts the request, host, model, executed=false, charged_tokens=0 and evidence fields. request and evidence are 32-byte JSON arrays. evidence must refer to unique proof that the host has verified. Rust checks that the values match, while the host itself is responsible for the truthfulness of its claim. An HTTP 429 or a timeout alone is not sufficient. Such a proof is accepted however many came before it, because it only settles the account. Only another attempt is limited. One call is sent at most four times. resume gives every new attempt a new ID. When the fourth attempt is refused as well, the run ends with the phase refused, and resume stops with the reason before anything is sent. If another call of the group is still open, the phase stays uncertain until its receipt or proof arrives. The phases unusable and overrun also go before refused. The refused call is listed under refused in every case.
 
 If no evidence can be found, keep the old state and verify the cost with the host. Starting again in another directory is new work and creates additional cost. This release does not include automatic import of old Python sessions, recovery of a corrupted record from a backup copy or migration between versions.
 

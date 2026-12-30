@@ -14,6 +14,8 @@ use std::{
     path::{Path, PathBuf},
 };
 const MAX: u64 = 2 * 1024 * 1024;
+/// One call of a run is sent at most this often. Proofs of non-execution are never limited.
+const ATTEMPTS: usize = 4;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct QuotaProof {
@@ -63,6 +65,10 @@ impl Entry {
         self.refusals
             .last()
             .is_some_and(|f| f.request == self.original)
+    }
+    /// The last allowed attempt was refused too, so nothing can answer this call any more.
+    fn exhausted(&self) -> bool {
+        self.refusals.len() >= ATTEMPTS
     }
     /// What the host reported for this call, with or without a usable answer.
     fn reported(&self) -> Option<&Answer> {
@@ -255,8 +261,12 @@ impl Store {
         let mut charged = 0u128;
         let mut pending = vec![];
         let mut unusable = vec![];
+        let mut refused = vec![];
         let mut answered = 0;
         for e in &s.entries {
+            if e.exhausted() {
+                refused.push(json!({"request":e.original,"prompt_hash":e.prompt,"ticket":e.ticket,"reason":format!("refused {} times without being carried out, no attempt is left",e.refusals.len())}));
+            }
             if e.refused() {
                 continue;
             }
@@ -281,12 +291,14 @@ impl Store {
             "uncertain"
         } else if !unusable.is_empty() {
             "unusable"
+        } else if !refused.is_empty() {
+            "refused"
         } else if s.paused {
             "paused"
         } else {
             "open"
         };
-        json!({"confirmed_no_charge":s.entries.iter().map(|e|e.refusals.len()).sum::<usize>(),"run":s.run,"phase":phase,"generation":s.generation,"head":self.frame.head,"answered":answered,"pending":pending,"unusable":unusable,"charged_tokens":charged.to_string()})
+        json!({"confirmed_no_charge":s.entries.iter().map(|e|e.refusals.len()).sum::<usize>(),"run":s.run,"phase":phase,"generation":s.generation,"head":self.frame.head,"answered":answered,"pending":pending,"unusable":unusable,"refused":refused,"charged_tokens":charged.to_string()})
     }
     pub fn finish(&mut self, card: Value) -> Result<(), String> {
         self.healthy()?;
@@ -357,6 +369,7 @@ impl Store {
         self.sync()
     }
     /// Trusted parent only. A timeout or an HTTP status by itself is insufficient.
+    /// The number of earlier refusals never matters here. It only limits another attempt.
     pub fn quota_refusal(&mut self, proof: QuotaProof) -> Result<(), String> {
         self.healthy()?;
         let s = &mut self.frame.state;
@@ -380,9 +393,8 @@ impl Store {
             !e.refused()
                 && e.reported().is_none()
                 && e.ticket.host == proof.host
-                && e.ticket.model == proof.model
-                && e.refusals.len() < 3,
-            "wrong, repeated or excessive quota refusal",
+                && e.ticket.model == proof.model,
+            "wrong or repeated quota refusal",
         )?;
         e.refusals.push(proof);
         s.paused = true;
@@ -406,6 +418,10 @@ impl Store {
         check(
             s.entries.iter().all(|e| e.unusable.is_none()),
             "unusable reply, its usage is recorded and this run cannot continue",
+        )?;
+        check(
+            !s.entries.iter().any(Entry::exhausted),
+            "no attempt left, a call was refused too often and this run cannot continue",
         )?;
         check(
             s.entries.iter().all(|e| e.answer.is_some() || e.refused()),

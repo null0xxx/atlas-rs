@@ -152,5 +152,21 @@ with tempfile.TemporaryDirectory() as tmp:
         out,err=p.communicate(timeout=90)
         assert p.returncode==3,(p.returncode,err[-400:])
     assert status()['charged_tokens']==usage(1) and status()['confirmed_no_charge']==1
+    # The fourth refusal of one call is accepted too, and a fifth attempt never starts.
+    store=folder/'refused'
+    for n in range(4):
+        with spawn('resume' if n else 'start',1) as p:
+            try:
+                old=get(p)
+            finally:
+                p.kill()
+                p.wait()
+        path.write_text(json.dumps(proof|dict(request=old['request'],evidence=digest(b'no-send-%d'%n))))
+        invoke('quota-refusal',store,path)
+    ended=status()
+    assert ended['phase']=='refused' and ended['charged_tokens']=='0' and ended['confirmed_no_charge']==4
+    assert 'no attempt is left' in ended['refused'][0]['reason']
+    stopped=invoke(*args('resume',1),code=2)
+    assert 'no attempt left' in stopped.stderr and status()==ended
     print(json.dumps(dict(simulated_quota_retry_new_id=True,live_calls=[4,4],live_usage=[int(usage(4)),int(usage(8))-int(usage(4))],new_requests_per_process=[2,2,2,2],confirmed_at_crash=3,uncertain_at_crash=1,automatic_reissues=0,reconciled_original=1,active=101,phase='Ready',same_tree=True,charged=int(usage(8))),indent=2))
 clean()
