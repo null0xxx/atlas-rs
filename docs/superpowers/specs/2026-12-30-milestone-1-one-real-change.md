@@ -332,7 +332,7 @@ So a run needs four calls after approval and never makes more than six. The cont
 
 **L4. Requests inside a call (N13).** The number of calls is a hard maximum. The number of requests inside one is counted and shown where Claude Code reports it. Whether tokens or money can be limited for a call with tools is **UNKNOWN X8**. Until then the approval calls them an estimate.
 
-**L5. Replies (N48, N59).** A complete reply that lies in the store counts as long as neither a replacement nor giving up was recorded, also after the deadline. Once a replacement is recorded, only that one can fulfil the duty. Once the duty is given up, nothing can. A later reply then only settles the account and can make the verdict worse. The order in the record decides. The same receipt twice is counted once. Two different receipts for one call are a conflict: the full charge stays and every High finding in either counts. Usage in an unusable reply is recorded. A proof that a call was refused without cost is always accepted, however often it happened.
+**L5. Replies (N48, N59).** A complete reply that lies in the store counts as long as neither a replacement nor giving up was recorded, also after the deadline. Once a replacement is recorded, only that one can fulfil the duty. Once the duty is given up, nothing can. An attempt is running until its answer or its end is recorded. The record after which no attempt of an open duty is running and the contract allows no further one also gives this duty up. Answers that already lie in the store are recorded before anything is replaced or given up. A later reply then only settles the account and can make the verdict worse. The order in the record decides. The same receipt twice is counted once. Two different receipts for one call are a conflict: the full charge stays and every High finding in either counts. Usage in an unusable reply is recorded. A proof that a call was refused without cost is always accepted, however often it happened.
 
 **L6. After a crash (N14, N25, N43, N48).** A small record holds only the counters. The next command raises its counter there and flushes it before it reads anything else. Then a fixed sequence follows: end programs of this run that are still alive, settle what is recorded, treat an answer that was saved but not indexed as answered, charge open calls in full, seal the coder's copy if its reply is recorded and no candidate exists, count open checks as missing, give the verdict by rule 12 if a candidate was sealed, hand over, report. If the counter is used up, the run is ended for good: "ended without a reported verdict, closing failed five times", with every recorded fault that can be read and what is missing. If the store cannot be read, the report says that faults may be missing from it.
 
@@ -363,7 +363,7 @@ The owner approved three places (choice 6). No other seam is added.
 | Seam | Used for | Prior art in the repository |
 | --- | --- | --- |
 | Command line, with a scripted worker | Whole runs in three languages, all stops, delivery, acceptance, crashes by kill | The replayed Claude worker and the black-box check scripts |
-| Interface of the kernel | Every combination of results in every order | The tests of the laws and of replay |
+| Interface of the kernel | Every combination of endings in every order | The tests of the laws and of replay |
 | File layer of the store | Loss of power | The recovery tests, which kill processes but do not lose unflushed data |
 
 Tests with the real sandbox, pool and Git run on the owner's computer. A cloud result for them does not count.
@@ -375,7 +375,7 @@ Tests with the real sandbox, pool and Git run on the owner's computer. A cloud r
 | Promises | For each of P1 to P7 at least one attempt to break it. P4 only as far as refusing. P6 without any network |
 | False Ready | In each language: wrong fix, empty suite, skipped test, removed test, weakened test, changed fixture, build failure shown as a reproduction, probe answered by a fallback |
 | Original untouched | After every ending before acceptance the files, index and existing branches are byte for byte the same |
-| Verdict | All results of all checks in all orders give the verdict of rule 12 (N9). The table is generated |
+| Verdict | All endings of all checks in all orders give the verdict of rule 12 (N9). The table is generated |
 | Confinement | Each forbidden action of each role is really tried and fails |
 | Critics | Runs that differ only in another critic's reply give identical requests |
 | Account | Every started call is in it after every ending |
