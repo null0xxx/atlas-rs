@@ -29,3 +29,7 @@ Atlas organizes code changes, independent review and verification.
 **Review**, as a command, proves a finished candidate again and hands it over as a patch. The person applies the patch. It is separate from the review by critics.
 
 **Check** proves that the project holds exactly the verified code after the person applied it. The generated regressions stay outside the project.
+
+**Foundation** is a proved theorem or confirmed law whose assumptions are met here. It limits designs and never chooses one.
+
+**Forced**, **policy** and **assumption** are the three labels of a rule. A forced rule follows from a foundation, a policy is our choice, and an assumption is something we trust without proof.

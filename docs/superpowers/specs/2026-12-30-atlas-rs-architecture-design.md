@@ -14,8 +14,8 @@ A person gives a rough coding request in their own project and gets back verifie
 | R2 Better results | On the same tasks and hidden tests: no more false greens than v5, and at least as many correct results |
 | R3 Lower usage | Total tokens and estimated cost per correct task are lower than v5, failures included |
 | R4 All top languages | Each language in the list has a real project that passes the language check |
-| R5 No memory failures | No run ends through host memory exhaustion. Low memory waits or stops with a resumable state |
-| R6 Founded on laws | Every rule traces to a foundation below and has an executable check. LENREK guards protected projects |
+| R5 No memory failures | Atlas limits all its processes, including its own, and starts nothing without measured headroom. Its state survives a kill at any point. Other programs can still exhaust the host |
+| R6 Founded on laws | Every rule is labelled forced, policy or assumption. Forced rules and policies have executable checks. LENREK guards protected projects |
 
 **Not goals:** guaranteeing correct software, replacing human approval, a graphical interface, supporting macOS or Windows as the machine that runs Atlas.
 
@@ -65,17 +65,21 @@ Rust decides every arrow. A model never chooses the next stage, a permission, a 
 
 **The test command** comes from the person, or from Rust's fixed detection order for known project files. A model may not supply it.
 
-**Without a person** the run needs an explicit command or a detected one. It proceeds on the private copy only, records every assumption and lists them at the end. If the scope or criteria are missing, it stops and names them.
+**Without a person** a run needs a policy that the person approved earlier. It bounds projects, scope, provider, calls and spending, and lists which assumptions are allowed. Rust freezes a contract only inside these bounds and records every assumption. The test command must be explicit or detected. Without such a policy, or when scope or criteria are missing, the run stops and names what is missing. An unattended run ends with a branch or patch. It never merges.
 
 ### What Ready requires
 
 | Kind of change | Evidence in addition to a green suite, the floor and all critics |
 | --- | --- |
-| Bug fix | A test that failed on the original for the reported reason and passes now |
-| Feature | New tests for each criterion that do not pass on the original |
+| Bug fix | A reproducer frozen before coding: the test, the assertion that fails and the observed value. It reports the observed value, and Rust compares it with the approved expectation. The original must give the wrong value and the candidate the expected one. No reported value is not a pass. A failure to load, build or set up is not a reproduction |
+| Feature | For each criterion, a new test and the failure it is expected to show on the original, such as a missing interface or a wrong value. The original must show that failure. An unrelated load or setup failure is inconclusive |
 | Refactoring | The same identified tests pass before and after |
 
-The coder writes the new tests, and the correctness critic judges whether they prove the criteria. A criterion without a test is Unverified. Removing, skipping or changing an existing test blocks the candidate, unless the approved contract names that test. This is stricter than v5, where failing first was advisory.
+For a bug fix the reproducer comes from the grounding stage and is part of what the person approves. The coder cannot change it. That the change removed the cause, and not only the symptom, is a judgment of the critics and is reported as one.
+
+For other changes the coder writes the new tests in files that did not exist before, and the correctness critic judges whether they prove the criteria. A criterion without a test is Unverified. **Existing tests are frozen by content**, with their fixtures and configuration, because a test can keep its name and lose its assertion. Every test that ran on the original must still be identified and pass. An exception is one exact change that the person approved. Naming a file grants nothing. This is stricter than v5, where failing first was advisory.
+
+**Assumption about tests.** Candidate code runs in the same process as its tests in most languages, so it could forge a passing report. By F6 no check of the output alone can exclude that. The sandbox contains the damage, the harness files stay outside the candidate's reach, and the critics look for tampering. The remaining risk is named in every report.
 
 ### Delivery after Ready
 
@@ -83,7 +87,7 @@ The verified change arrives as one commit on its own branch. The person decides 
 
 1. Atlas builds the commit from the verified tree with its own temporary index and creates the branch `atlas/<run>` on the frozen base commit. The person's files, index and current branch stay untouched. The commit message names the run and its evidence.
 2. Atlas shows the change, evidence, findings and open risks, and asks once whether to merge.
-3. On yes, Git performs a fast-forward merge into the current branch, and Atlas confirms that the resulting tree is the verified one. If the branch has moved on, or local edits overlap, Git refuses and nothing changes. A moved branch needs a new verification, because the combined code was never tested.
+3. On yes, Atlas merges the exact commit it showed, not the branch name. Before that it requires the same destination branch, still at the frozen base commit, clean working files, and no ignored or untracked file at a path that the change adds. Git performs a fast-forward merge with `--no-overwrite-ignore`. Atlas then confirms branch, commit and files. If anything differs beforehand, nothing is merged. A moved branch needs a new verification, because the combined code was never tested.
 4. Otherwise the branch stays for review, a pull request or deletion. Atlas never pushes. After a merge, `git revert` takes the change back.
 
 | Project | Delivery |
@@ -92,39 +96,56 @@ The verified change arrives as one commit on its own branch. The person decides 
 | Uncommitted work in the project, or no Git | A patch with `review` and `check`, as in version 0.23 |
 | Protected by LENREK | LENREK applies the change, see below |
 
-This was tried in a throwaway repository with Git 2.55.0. Creating the branch changed no file, index entry or branch, and ran no hooks. An overlapping local edit and a moved base were both refused. The merged tree equalled the candidate, and a revert restored the base tree. Because the project's commit hooks do not run, Atlas says so and lists the ones it found.
+This was tried in a throwaway repository with Git 2.55.0. Creating the branch changed no file, index entry or branch, and ran no hooks. An overlapping local edit and a branch that had moved on were both refused. A branch that had been moved back was **not** refused by Git and silently regained the removed commit, which is why step 3 compares the exact base. By default Git also overwrote an ignored local file without a warning. The option above refused.
 
-**Why this and not a direct write.** A direct write mixes the machine's change with the person's work and leaves no history. A branch keeps one complete, attributable and reversible unit, and it is how reviewed work normally enters a main branch. Git already guarantees each step, so Atlas needs no writer of its own. ADR 0003 rejected a branch because it assumed that the index and working files would be touched and that uncommitted work would be lost. The first is now disproved, and the patch covers the second.
+Atlas merges only when it can exclude competing changes to the destination from the check to the end of the merge. Milestone 0 finds out whether that is possible with Git. If it is not, Atlas delivers the branch and the person merges it with the printed command.
+
+**Why this and not a direct write.** A direct write mixes the machine's change with the person's work and leaves no history. A branch keeps one complete, attributable and reversible unit, and it is how reviewed work normally enters a main branch. Creating the branch is one atomic reference change. Updating the working files is not atomic: after a crash there, `git status` shows the difference and Atlas reports it and repairs nothing. Git owns both steps, so Atlas needs no writer of its own. ADR 0003 rejected a branch because it assumed that the index and working files would be touched and that uncommitted work would be lost. The first is now disproved, and the patch covers the second.
 
 ## Foundations
 
-A law here is a result that holds whatever we decide: a theorem or a physical limit. Rules that we chose are listed separately and must follow from these. Each foundation states what it forces on the design. If a design contradicts one, the design is wrong.
+A principle is a foundation only if it passes three tests: it is a proved theorem or an experimentally confirmed law, its assumptions are literally met here, and what the implementation must do for it is stated together with the limits of checking it. A resemblance is an analogy. It may inspire a question and decides nothing.
 
-| | Result | What it forces |
-| --- | --- | --- |
-| F1 | **Undecidability** (Turing, Rice). No algorithm decides every nontrivial property of what programs do | `Ready` can only mean that named evidence passed. It never means correct |
-| F2 | **Refutation is asymmetric** (logic). One counterexample disproves a general claim. No finite number of passes proves it | A real failure cannot be outvoted by passes, scores or critics |
-| F3 | **Induction.** If the start satisfies an invariant and every step preserves it, every reachable state satisfies it | One small reducer owns all transitions, and each is checked against the invariants. No other path changes state |
-| F4 | **Well-founded descent** (Floyd). A natural number cannot decrease forever | Every loop has a measure that strictly falls. A run ends because of arithmetic, not good behavior |
-| F5 | **Correctness does not compose by itself.** Two changes can each satisfy a property and break it together | The combined tree is always verified. A moved base needs a new verification |
-| F6 | **Two generals.** Over a channel that can lose messages, no protocol gives both sides certainty | A lost reply is unknown, not failed. Its cost stays reserved and it is never repeated blindly |
-| F7 | **Data processing inequality** (Shannon). Processing a message cannot add information about its source | A summary is weaker evidence than its artifact. Verdicts use the measured artifact, never a model's report |
-| F8 | **Only injective maps have an inverse.** Overwriting forgets | What must be undone is preserved before it is changed |
-| F9 | **Matter is finite.** Memory in use cannot exceed memory present | Capacity is reserved before work starts, and the sum of reservations stays within it |
-| F10 | **Joint probability.** The chance that all reviewers miss a fault is the product of their chances only if they are independent | Critics that share a model are correlated. Agreement is never turned into a confidence number |
-| F11 | **Amdahl.** The serial part limits any speedup | Speed work starts from the measured serial part |
+Foundations constrain a design. They never select one. Every rule in Atlas is therefore labelled as **forced** by a foundation, as a **policy** we chose, or as an **assumption** we trust.
 
-**What they already correct in this design.** By F2 and the binomial distribution, 18 runs without a false green only show, at 95% confidence, that the true rate is below about 15%. With 30 runs the limit is about 10%. A claim of below 1% needs 299 clean runs. Milestone 1 can therefore refute the design but cannot prove it safe, and reports must state this limit with every result.
+| | Exact statement | Forced here | Policy we add |
+| --- | --- | --- | --- |
+| F1 Rice | Every nontrivial property of the function a program computes is undecidable over arbitrary programs | No total algorithm decides the correctness of arbitrary programs. A sound but incomplete check remains possible | `Ready` means that the named evidence passed |
+| F2 Refutation | One valid counterexample refutes a universal claim. Passing cases alone establish it only by covering the whole domain, unless a further argument shows that they suffice | A genuine failure cannot be outvoted | Any failure of a required check blocks that tree |
+| F3 Induction | If every initial state satisfies an invariant and every transition preserves it, all reachable states satisfy it | A proof must cover every initial state and every transition that could violate the invariant | One reducer owns all transitions, so that covering them is possible |
+| F4 Ranking | A transition relation with a strictly decreasing rank in a well-founded order has no infinite sequence | Termination also needs steps that end and no unbounded activity outside the ranked relation | A frozen transition budget, see below |
+| F5 Interference | Two changes can each preserve a property and break it together | Separate verification does not cover a combination | The combined tree is verified |
+| F6 Indistinguishability | If two histories give the same observations but need different verdicts, no decision based on those observations is always right | A decision must see the difference or decline to decide. Without a further signal, a lost request and a lost reply look the same | Unknown is a verdict of its own. Unknown cost stays reserved in full, and nothing is repeated without a receipt |
+| F7 Data processing | For a Markov chain X → Y → Z, mutual information satisfies I(X;Z) ≤ I(X;Y) | Processing an artifact cannot increase the information about the run | Verdicts use the artifact. Evidence is the output that the runner wrote and Rust collected. A summary, or a claim by a model, is not |
+| F8 Injectivity | A change can be undone exactly only if enough information to distinguish the previous states is kept | Undo needs retained information | The previous state is stored before a change |
+| F9 Causal order | Happened-before is the transitive closure of process order and of sending before receiving. Concurrent events may be unordered (Lamport) | A history that puts an effect before its cause is invalid | Each event commits to the previous one |
+| F10 Linearizability | A history is linearizable if its operations fit one legal sequential order that respects real time. The property composes across objects | An operation claimed to be linearizable must admit such an order | This is required for the run record, the reservations, the worker pool and the branch reference, each with a named point of effect. Updating working files is excluded and is described under delivery |
+| F11 Noninterference | Executions that agree on the permitted inputs give equal outputs, whatever the prohibited inputs are | One controlled counterexample refutes it. Sampled pairs cannot establish it in general | Critics never receive peer findings. Paired runs of the packet builder try to refute this |
+| F12 Pigeonhole | More inputs than representations force a collision | No fixed-size identifier guarantees uniqueness over a larger domain | SHA-256 is used, and its collision resistance is a named assumption |
+| F13 Work and span | With total work W, longest dependent path D and p equal workers, time is at least max(W/p, D) | More workers cannot beat the longest path | Speed work starts from the measured path |
 
-By F4 the conductor needs one explicit measure. It is the ordered triple of remaining refinements, remaining stages and remaining calls. Every transition must lower it in dictionary order.
+**Resource inequality.** If every running unit is confined to a hard limit and the limits add up to no more than the capacity set aside, the units together stay within it. This is arithmetic. The confinement is an assumption about the Linux kernel, and each unit checks it before it starts.
 
-**Limits of this list.** SHA-256 identity rests on a well-tested assumption, not on a theorem, because a finite hash cannot be unique. No chemical law constrains this software, so none is claimed. Metaphysical or occult principles may inspire a question. They cannot decide anything here, because no experiment could show them wrong, and the owner requires that only confirmed facts are put into practice.
+**Termination.** The approved contract contains one natural number, the transition budget, computed from the largest run it allows. Every accepted transition lowers it by one. When no unreserved transition is left, an unfinished run stops as Unverified. The final verdict and all settlements are reserved from the start, and a verdict already given is never replaced. Before a call is sent, the transitions that settle its cost are reserved, so a run that ends can still account for it. Late receipts settle accounts and never reopen a verdict. Every external step has a deadline and a limit on refused events. Waiting for a person or for memory suspends the run after a bounded number of attempts, and only a new command continues it. The stages before approval have their own small budget under the same rule.
 
-**How each is enforced.** Milestone 0 adds one executable check per foundation that applies to the kernel: exhaustive exploration of small states where possible, otherwise generated histories. A foundation without a check is marked as unproven in Atlas, even though the theorem itself holds.
+**Independence and statistics.** Mutual independence would give the product of single failure rates. Critics that share a model may be dependent, and we have not measured how much. Atlas therefore never reports a confidence number from agreement.
+
+**Analogies and rejected candidates.** Conservation laws, Noether symmetry, least action, quantum uncertainty, Landauer, finite signal speed, mass conservation, catalysis, Le Chatelier, Gödel, CAP and FLP either do not have their assumptions met here or force no decision. Finite signal speed is true of the hardware, but stale observations matter only when something can interfere and the specification needs the condition at the moment of effect. F10 already states that. Of the seven Hermetic principles two have an exact counterpart that qualifies by itself:
+
+| Principle | Exact counterpart used here |
+| --- | --- |
+| Correspondence, "as above, so below" | Refinement: every step of the implementation maps to an allowed step of the specification |
+| Cause and effect | Causal order, F9 |
+
+The counterpart carries the authority, not the principle. The other five have none that applies.
+
+**Refinement** is therefore required between this specification, the kernel and its records: replaying a recorded run through the specification must accept every step.
+
+**Enforcement.** Each forced item and each policy has an executable check or appears in a public list of unproven items. A release may not claim R6 while that list is not empty. Exhaustive exploration of small state spaces proves only those spaces. Generated histories can refute and cannot prove.
 
 ## Kernel rules
 
-The six founding rules in [LAW.md](../../../LAW.md) stay. These additions need the owner's approval with this document:
+The six founding rules in [LAW.md](../../../LAW.md) stay in force for the reducer, which still never writes to the project. Delivery is a separate step that a person starts, and this document replaces ADR 0003 for projects that qualify for a branch. These additions need the owner's approval with this document:
 
 1. Coordination belongs to the kernel. A model supplies a proposal, a finding or a fact.
 2. Only a coder may write, and only in its private copy. Every other role has read-only tools enforced by the sandbox, not by instructions.
@@ -150,7 +171,7 @@ Each module hides one decision. The first four exist and keep their interfaces.
 | Module | Hides | State |
 | --- | --- | --- |
 | Kernel | Which transition is legal | Exists |
-| Store | Durable calls, usage, recovery | Exists |
+| Store | Durable calls, usage, recovery | Exists. Its limit of twelve calls must follow the approved contract, because one part with two refinements already needs thirteen |
 | Pool | Memory, concurrency, admission | Exists. Limits become part of the contract |
 | Review | Independent critics in waves | Exists |
 | Conductor | The order of a run, from request to Ready | New, replaces the function-only driver |
@@ -169,11 +190,13 @@ The function-replacement driver and its phrase compiler stay until the conductor
 
 The kernel knows no language. It receives evidence at one of three levels:
 
-| Level | Meaning | Can be Ready |
+| Level | Meaning | Supports |
 | --- | --- | --- |
-| Identified | Each test has a name and a result, from a machine-readable report | Yes |
-| Counted | A known summary gives passed and failed counts | Yes, and the report says so |
-| Exit only | Only the exit code is known | No. The result is Unverified |
+| Identified | Each test has a name and a result, from a machine-readable report | That the named tests ran with these results. Whether they are the right tests is a separate obligation, below |
+| Counted | A summary gives passed and failed counts | Failure only. Tests A and B and tests A and C give the same count, so by F6 a count cannot show that no test disappeared |
+| Exit only | Only the exit code is known | Failure only |
+
+A run with counted or exit-only evidence ends as Unverified with its report. v5 accepted counts, so each profile must reach the identified level to keep the capability.
 
 The list: Python, JavaScript, TypeScript, Java, Kotlin, C#, C, C++, Go, Rust, PHP, Ruby, Swift and Dart. JUnit XML covers many tools at once and is the preferred format. A project in another language works if its command can produce JUnit XML or TAP.
 
@@ -187,12 +210,13 @@ Tests run without network. Dependencies must be installed before the run, and th
 
 LENREK stays a separate program with its own repository and AGPL license. Atlas starts it and does not copy its code.
 
-- **Unprotected project:** Atlas delivers a patch, as today.
-- **Protected project**, one with a `lenrek.toml`: its rules and protected paths join the frozen contract. A candidate that touches them is blocked before review. After Ready, the person starts the delivery. LENREK applies exactly the approved patch in its shadow copy, runs its own checks, and admits or rejects it. LENREK's history provides undo.
+- **Unprotected project:** delivery by branch or patch, as described above.
+- **Protected project**, one with a `lenrek.toml`: its rules and protected paths join the frozen contract. A candidate that touches them is blocked before review. The only exception is a protected test addition that the person approved exactly. After Ready, the person starts the delivery. LENREK applies exactly the approved patch in its shadow copy, runs its own checks, and admits or rejects it. LENREK's history provides undo.
 - Atlas can propose a starting `lenrek.toml`. Only the person adopts it.
-- **New tests in a protected path** go first. Atlas shows them as a separate change to the rules, and the person accepts it with `lenrek amend`. The code follows as an ordinary step. The new test fails before the code and passes after it, which is what LENREK accepts as an improvement.
+- **New tests in a protected path** are named in the contract that the person approves. The run verifies tests and code together. For delivery they become two steps in a fixed order: the person accepts the tests with `lenrek amend`, then the code follows as an ordinary step. The tree between the steps must equal the original plus the approved tests, and the final tree must equal the verified candidate.
+- **Atlas tries both steps first** in a disposable copy. It offers delivery only if LENREK admits both there. This matters when one LENREK check covers a whole suite that is red for another reason: the new test then brings no improvement, and LENREK refuses. If the second step fails in the real project, Atlas offers to take back the first.
 - When all checks already pass, LENREK asks the person to confirm. Atlas passes this question on and never answers it.
-- When checks are failing and the change fixes none of them, LENREK rejects it. Atlas reports this before coding, as soon as it is known, and delivers only a patch proposal.
+- When checks are failing and the change fixes none of them, LENREK rejects it. Atlas reports this and delivers only a patch proposal.
 - Accepted steps already have a complete record. LENREK needs one addition: the same structured record for a dry run and for a rejection.
 
 ## Capabilities of v5
@@ -223,7 +247,7 @@ LENREK stays a separate program with its own repository and AGPL license. Atlas 
 | Hooks: resume hint, run record, bounded stop, optional command guard | No. The conductor replaces the stop and the record | 5 |
 | Three commands: `atlas`, `atlas-weave`, `atlas-resume` | Other commands | 5 |
 
-One command can cover `atlas` and `atlas-weave`, because the planner decides. The old names keep working.
+One command can cover `atlas` and `atlas-weave`. The planner proposes parts, and Rust accepts one or several by fixed rules. The old names keep working.
 
 ## Milestones
 
@@ -231,21 +255,24 @@ A milestone starts only when the gate before it has passed. Live calls need the 
 
 | | Delivers | Gate |
 | --- | --- | --- |
-| 0. Facts | Answers to the four questions below, in throwaway experiments | Each has a measured answer, or the design changes |
-| 1. One real change | Request to Ready in one Python, one TypeScript and one Rust project, with one coder and three critics | The comparison below. **If it fails, stop and rethink** |
-| 2. Whole workflow | Refine, parts, floor, skills, resume | Recorded v5 scenarios and crash tests pass. Milestone 1 results hold |
+| 0. Facts | Answers to the five questions below, in throwaway experiments | Each has a measured answer, or the design changes |
+| 1. One real change | Request to Ready in one Python, one TypeScript and one Rust project, with one coder and three critics, and every check that Ready requires for these three | The comparison below. **If it fails, stop and rethink** |
+| 2. Whole workflow | Refine, parts, the rest of the floor, skills, resume | Recorded v5 scenarios and crash tests pass. Milestone 1 results hold |
 | 3. Languages | The full list | The language check passes for every entry |
 | 4. LENREK | Receipt, protected delivery | Stale base, protected file, killed process and undo are tested |
 | 5. Replacement | Four hosts, install, old command names | 30 real tasks in five groups, against v5 and one plain agent. R1 to R6 hold |
 
-**Comparison for milestone 1.** Six tasks: the four from the v5 evaluation, one TypeScript and one Rust. Three runs each for v5.1.1 and Atlas RS, in alternating order, with the same model for each role and the same hidden tests. Atlas RS passes when it has no false green, at least as many correct results as v5, at least 50% fewer total tokens including cache reads, and no higher estimated cost. Failed runs count. Usage before approval counts. Three runs show large differences only, so a result near a limit is repeated and not argued.
+**Comparison for milestone 1.** Twelve different tasks, fixed in advance: the four from the v5 evaluation and eight new ones in Python, TypeScript and Rust. One run each for v5.1.1 and Atlas RS, in random order, with the same model for each role and the same hidden tests. Nothing is repeated or dropped after seeing a result. A result is correct when it is Ready, delivered, and passes the hidden tests. Refusals, crashes and timeouts are not correct. A false green is a Ready result that fails the hidden tests. Atlas RS passes when it has no false green, at least nine correct results with at least two in each language, no fewer than v5, at least 50% fewer total tokens including cache reads, and a lower estimated cost. All usage counts, also from failed runs and before approval.
+
+This is a benchmark result. It says nothing about tasks in general. If tasks were drawn independently from real use, twelve clean results would bound the rate of false greens per task at about 22% at 95% confidence, 30 at about 10%, 59 at 5% and 299 at 1%. Repeating the same task does not lower the bound. Every report states the number of different tasks.
 
 **Questions for milestone 0:**
 
 1. How much of a v5 run on Claude is the root model?
 2. Can each host's coder use its tools while the sandbox confines writes to one private copy? Network must stay open for the provider only.
 3. Can one sandbox run real Python, Node and Cargo test suites offline with their installed dependencies?
-4. Does LENREK accept an Atlas patch in a disposable protected project, with a new protected test added first?
+4. Can Atlas exclude other Git commands on the destination while it merges?
+5. Does LENREK accept an Atlas patch in a disposable protected project, with a new protected test added first?
 
 ## Keeping the direction
 
@@ -275,6 +302,10 @@ These are our own rules, not laws. They describe how decisions are made so that 
 7. **Move in complete, reversible steps.** Each step works on its own, has its test and can be taken back.
 8. **Invite refutation.** Before acceptance, an independent reviewer tries to break the design and the code. Findings are answered with evidence.
 9. **Stop honestly.** A failed gate stops the work. It is reported as it is, and the design is reconsidered.
+
+## Independent critique
+
+Codex 0.179.0 (gpt-6.3-astra) attacked this design in three read-only rounds on 2026-12-30: reject, reject, then accept with repairs. The repairs are included above. Confirmed by experiment in throwaway repositories: Git restored a removed commit when the branch had been moved back, and overwrote an ignored local file by default. Confirmed by reading or arithmetic: the store's limit of twelve calls, the blindness of test counts, the faulty termination argument and the misuse of repeated runs as statistics. The author claimed that finite signal speed forces revalidation and lost that argument to a counterexample. The final repairs have not been reviewed again.
 
 ## Calls made by the author
 
