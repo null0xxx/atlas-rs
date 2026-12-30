@@ -491,6 +491,6 @@ fn v5_gate_matches_actual_reducer_on_normalized_observations() {
 }
 
 #[test]
-fn planted_format_fault() {
-  assert_eq!("atlas".len(), 5);
+fn planted_test_fault() {
+    assert_eq!("atlas".len(), 6);
 }
