@@ -1,10 +1,10 @@
-//! Everything the store writes goes through here, so that a test can cut the power.
-//! The order of the calls belongs to the store. See ADR 0005.
+//! Everything the store writes goes through here, and so does the patch of a review, so that
+//! a test can cut the power. See ADR 0005.
 use std::{
     fs::{self, File},
     io::{self, Write},
     os::unix::fs::DirBuilderExt,
-    path::Path,
+    path::{Path, PathBuf},
 };
 use tempfile::NamedTempFile;
 
@@ -53,6 +53,14 @@ pub(super) fn private_dir(disk: &dyn Disk, dir: &Path) -> io::Result<()> {
     disk.make_dir(dir)?;
     disk.flush(&parent)
 }
+/// A file whose content and name survive a power cut. Only [`save`] makes one, so code that
+/// takes a `Saved` cannot run before the last flush.
+pub struct Saved(PathBuf);
+impl Saved {
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
 /// Saves a whole file in an open folder. A power cut leaves the file before or this one.
 pub(super) fn save(
     disk: &dyn Disk,
@@ -60,14 +68,16 @@ pub(super) fn save(
     open: &File,
     name: &str,
     bytes: &[u8],
-) -> io::Result<()> {
+) -> io::Result<Saved> {
+    let path = dir.join(name);
     let staged = disk.write(dir, bytes)?;
     disk.flush(staged.as_file())?;
-    disk.replace(staged, &dir.join(name))?;
-    disk.flush(open)
+    disk.replace(staged, &path)?;
+    disk.flush(open)?;
+    Ok(Saved(path))
 }
 /// Makes a private folder with one file in it. Both survive a power cut.
 pub(super) fn session(disk: &dyn Disk, dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
     private_dir(disk, dir)?;
-    save(disk, dir, &File::open(dir)?, name, bytes)
+    save(disk, dir, &File::open(dir)?, name, bytes).map(drop)
 }

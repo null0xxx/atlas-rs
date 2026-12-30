@@ -44,7 +44,8 @@ const APPLY: [&str; 6] = [
     "apply",
     "-p1",
 ];
-/// Changes the project with a patch, so it takes one that a power cut cannot remove.
+/// The line that applies or undoes a patch. It takes a `Saved`, so none can be shown before
+/// the patch is safe from a power cut.
 fn command(root: &str, reverse: &str, patch: &Saved) -> R<String> {
     Ok(format!(
         "git -C {} {}{reverse} {}",
@@ -74,7 +75,8 @@ pub(super) fn review(dir: &str) -> R<u8> {
     let patch = patch(&files, &before, &read()?)?;
     // The name itself is replaced, so an existing link is never followed. A refused review
     // keeps an earlier patch, because it may still be needed to reverse the change.
-    let saved = save_file(&s.dir, "candidate.patch", &patch)?;
+    let saved = save_file(&s.dir, "candidate.patch", &patch)
+        .map_err(|e| format!("the patch was not saved, run review again: {e}"))?;
     let findings: Vec<_> = s.card["findings"]
         .as_array()
         .ok_or("missing findings")?

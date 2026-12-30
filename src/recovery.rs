@@ -8,6 +8,7 @@ use crate::{
     router::{Answer, Backend, Bill, Failure, Invocation, Receipt, Ticket},
     weave::Permit,
 };
+pub use disk::Saved;
 use disk::{Disk, Linux};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -133,23 +134,13 @@ fn lock(dir: &Path) -> Result<Lock, String> {
 pub fn create_session(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
     disk::session(&Linux, dir, name, bytes).map_err(io)
 }
-/// A file whose content and name survive a power cut. Only [`save_file`] makes one, so code
-/// that takes a `Saved` cannot run before the flush.
-pub struct Saved(PathBuf);
-impl Saved {
-    pub fn path(&self) -> &Path {
-        &self.0
-    }
-}
 /// Saves a private file in an existing folder. What had this name before stays until the new
 /// file is complete. After an error either of the two can be there.
-pub fn save_file(dir: &Path, name: &str, bytes: &[u8]) -> Result<Saved, String> {
+pub fn save_file(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<Saved> {
     save_file_on(&Linux, dir, name, bytes)
 }
-fn save_file_on(disk: &dyn Disk, dir: &Path, name: &str, bytes: &[u8]) -> Result<Saved, String> {
-    let open = File::open(dir).map_err(io)?;
-    disk::save(disk, dir, &open, name, bytes).map_err(io)?;
-    Ok(Saved(dir.join(name)))
+fn save_file_on(disk: &dyn Disk, dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<Saved> {
+    disk::save(disk, dir, &File::open(dir)?, name, bytes)
 }
 impl State {
     fn overrun(&self) -> bool {

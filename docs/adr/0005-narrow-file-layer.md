@@ -36,12 +36,16 @@ One run with three sent calls, a lost reply, a refusal and a result was cut afte
 - Removing any one call of `flush`, or the saving at opening, or the system call itself for files or for folders, makes at least one test fail. So does reading without the checksum.
 - Two kinds of flush are not needed where they happen. After a command that ended well, the folder flush at opening confirms what was already there. The other is the one after the frozen context, because the reservation follows before anything is said or sent. The test names both.
 
+## The patch of a review
+
+Added for issue #77. `review` wrote `candidate.patch` past this layer and never flushed the folder, so a power cut could remove a patch it had already reported, and with it the way to undo an applied change. It now uses the same `save` as the record.
+
 ## Limits
 
 - **Assumption:** a flush that is reported as done is done, except directly after a failed flush of the same data. Disks and file systems that break this are not covered.
 - Opening needs room for one more copy of the record and a writable disk. On a full disk even `status` ends with the error of the disk and shows nothing. The record stays as it was, and the command works again once there is room. Showing an unconfirmed state was the alternative. We preferred one rule without an exception.
-- A command that is killed while it saves can leave a temporary file of at most 2 MiB beside the record. Nothing removes it yet. Since opening saves too, this now includes `status`.
-- `review` saves `candidate.patch` through this layer too, since issue #77. Before that it did not flush the folder, and a power cut could remove a patch it had reported. The printed commands now take a `Saved`, which only a completed save returns. No Rust test runs the whole command, because that needs the sandbox.
+- A command that is killed while it saves can leave a temporary file of at most 2 MiB beside the record. Nothing removes it yet. Since opening saves too, this now includes `status`. A killed `review` can leave one beside the patch, as large as the patch.
+- No Rust test runs the whole `review`, because that needs the sandbox. The type `Saved` closes the gap: only a completed `save` returns one, and `review` cannot form its apply and undo commands without it. A change that gives up this type goes unnoticed by `cargo test`. `tools/check_review.py` lets the flush of the folder fail in the real command, where `strace` is installed.
 - The test version is more pessimistic than usual Linux file systems: unflushed changes may survive in any combination. It does not cover damage to data that was already flushed. The checksum finds that, and the store refuses to open.
 - No test notices if `ask` makes its session without `create_session`. This was only looked at with `strace`.
 - Folders above the one that holds the session or the store belong to the person. Atlas does not flush them.

@@ -209,6 +209,21 @@ def single(tmp):
     return seen['tests']
 
 
+def unflushed(job):
+    """The disk fails after the patch got its name. A power cut could still remove it."""
+    if not shutil.which('strace'):
+        return 'NOT RUN: strace is not installed'
+    log = job.folder/'strace'
+    r = subprocess.run(['strace', '-o', log, '-P', job.session, '-e', 'trace=fsync',
+                        '-e', 'inject=fsync:error=EIO', kernel, 'review', job.session],
+                       capture_output=True, env=env, timeout=90)
+    assert '(INJECTED)' in log.read_text(), 'the folder of the patch was not flushed'
+    assert r.returncode == 2 and not r.stdout, (r.returncode, r.stdout[-300:])
+    assert b'the patch was not saved' in r.stderr, r.stderr[-300:]
+    job.review()
+    return 'refused'
+
+
 def refusals(tmp):
     blocked = Job(tmp, 'blocked', values=(1, 7))
     blocked.run('approve', blocked.approval, '8', code=1)
@@ -256,4 +271,5 @@ with tempfile.TemporaryDirectory() as name:
     report['forgeries_refused'] = forged(job)
     report['single_region_tests'] = single(tmp)
     refusals(tmp)
+    report['failed_flush_of_the_patch'] = unflushed(job)
 print(json.dumps(report))

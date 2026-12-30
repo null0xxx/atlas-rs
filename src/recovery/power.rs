@@ -645,8 +645,9 @@ fn a_damaged_record_is_never_read_as_another_one() {
     assert!(Store::create(&state, &project, "owner", Id::digest(b"run")).is_err());
 }
 
-/// Saves a patch twice, as two reviews do, and repeats a review that failed. Returns the
-/// first remainder of a cut at any step that breaks a promise.
+/// Saves a patch twice, as two reviews do, and repeats a save that failed. Then cuts the power
+/// at every step. Describes the first case in which a promised patch is missing or damaged.
+/// `told` is the number of the last save that was reported as done.
 fn broken_patch(fails: Range<usize>, forgets: Option<usize>) -> Option<String> {
     const PATCHES: [&[u8]; 2] = [b"the earlier patch", b"the new and longer patch"];
     let dir = tempfile::tempdir().unwrap();
@@ -657,8 +658,14 @@ fn broken_patch(fails: Range<usize>, forgets: Option<usize>) -> Option<String> {
         m.moment();
     });
     for (told, bytes) in (1..).zip(PATCHES) {
-        let review = || save_file_on(&disk, dir.path(), "candidate.patch", bytes);
-        let saved = (0..3).find_map(|_| review().ok()).unwrap();
+        let saved = (0..3).find_map(|_| {
+            let saved = save_file_on(&disk, dir.path(), "candidate.patch", bytes);
+            // Without a power cut the earlier patch is still there too.
+            let now = fs::read(dir.path().join("candidate.patch")).ok();
+            assert!(told == 1 || PATCHES.iter().any(|p| now.as_deref() == Some(*p)));
+            saved.ok()
+        });
+        let saved = saved.unwrap();
         assert_eq!(fs::read(saved.path()).unwrap(), bytes);
         disk.on(|m| {
             m.told = Some(told);
