@@ -157,10 +157,10 @@ fn ask(
     );
     Ok(())
 }
-pub fn run(action: &str, args: &[String]) -> R<()> {
+pub fn run(action: &str, args: &[String]) -> R<u8> {
     match (action, args) {
         ("ask", [host, root, dir, cli, optional @ ..]) if optional.len() <= 1 => {
-            ask(host, root, dir, cli, optional.first().cloned(), None)
+            ask(host, root, dir, cli, optional.first().cloned(), None).map(|()| 0)
         }
         ("draft", [host, root, dir, cli, examples, optional @ ..]) if optional.len() <= 1 => ask(
             host,
@@ -169,7 +169,8 @@ pub fn run(action: &str, args: &[String]) -> R<()> {
             cli,
             optional.first().cloned(),
             Some(examples),
-        ),
+        )
+        .map(|()| 0),
         ("approve" | "continue", [dir, expected, grant]) => {
             let grant = grant.parse::<usize>().map_err(|_| "invalid grant")?;
             let dir = Path::new(dir);

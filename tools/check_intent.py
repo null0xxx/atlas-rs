@@ -7,14 +7,61 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_schedule import bodies, calls, install
+
 kernel, project = [Path(a).resolve(strict=True) for a in sys.argv[1:]]
 base = Path(__file__).resolve().parents[1]
 report = json.loads((base / 'docs/intent-results.json').read_bytes())
 assert subprocess.check_output(['git','-C',project,'rev-parse','HEAD']).decode().strip() == report['source']
 assert not subprocess.check_output(['git','-C',project,'status','--porcelain'])
 summary = {}
+
+
+def exits():
+    """Each way an approved run can end keeps its exit code and leaves no project copy."""
+    codes = {}
+    # The candidate returns `value`, but the approved example requires 1.
+    for name, value, end in (('ready', 1, 0), ('blocked', 2, 1)):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            install(folder/'cli', dict(delay=dict(default=.05), bodies=bodies([[]], [value])))
+            source = folder/'project'
+            (source/'scripts').mkdir(parents=True)
+            (source/'tests').mkdir()
+            (source/'scripts/__init__.py').touch()
+            (source/'scripts/unit0.py').write_text('def amount():\n    return 0\n')
+            (source/'tests/test_runsignal_base.py').write_text(
+                'import unittest\nclass Base(unittest.TestCase):\n'
+                '    def test_base(self):\n        self.assertEqual(1+1, 2)\n')
+            # A unique name finds copies of this project only.
+            marker = f'marker-{folder.name}'
+            (source/marker).touch()
+            session = folder/'session'
+            draft = json.loads(subprocess.check_output(
+                [kernel, 'ask', 'claude', source, session, folder/'cli/claude'],
+                input=b'Fix the amount\nunit0.amount() -> 1', timeout=30))
+
+            def run(action, grant, code):
+                r = subprocess.run([kernel, action, session, draft['approval'], str(grant)],
+                                   capture_output=True, env=env, timeout=90)
+                assert r.returncode == code, (name, action, r.returncode, r.stderr[-300:])
+                left = list(Path('/tmp').glob(f'atlas-rs-snapshot*/{marker}'))
+                assert not left, f'{name}: exit {code} left {left}'
+                return r
+
+            r = run('approve', 0, 3)
+            assert json.loads(r.stderr.splitlines()[-1])['reason'] == 'local allowance exhausted'
+            run('approve', 0, 2)
+            r = run('continue', 6, end)
+            assert json.loads(r.stdout)['result']['phase'].lower() == name
+            codes[name] = dict(exit=end, calls=len(calls(folder/'cli')))
+    return dict(codes, paused=3, refused=2, copies_left=0)
+
+
 env = dict(os.environ, ATLAS_RECOVERY_OWNER='intent-audit')
 env.pop('ATLAS_EXPECT_HEAD', None)
+summary['exits'] = exits()
 for case, live in report['runs'].items():
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)

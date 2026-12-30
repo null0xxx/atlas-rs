@@ -73,7 +73,7 @@ fn host_job(
     parallel: bool,
     recover: Option<(&str, bool, usize)>,
     registry: Option<&str>,
-) -> Result<(), String> {
+) -> Result<u8, String> {
     let input: Input = config(task, 524288)?;
     let routing: router::Policy = config(policy, 32768)?;
     let local = registry
@@ -90,7 +90,7 @@ fn run_job(
     recover: Option<(&str, bool, usize)>,
     local: Option<atlas_kernel::hosts::Local>,
     frozen: Option<&std::path::Path>,
-) -> Result<(), String> {
+) -> Result<u8, String> {
     use serde_json::json;
     let source = match frozen {
         Some(p) => p.to_str().ok_or("invalid snapshot path")?,
@@ -159,10 +159,7 @@ fn run_job(
                 out["checkpoint"] = s.status();
             }
             println!("{out}");
-            if card.phase != atlas_kernel::Phase::Ready {
-                std::process::exit(1)
-            }
-            Ok(())
+            Ok(u8::from(card.phase != atlas_kernel::Phase::Ready))
         }
         Err(reason) => {
             if let Some(s) = store {
@@ -171,7 +168,7 @@ fn run_job(
                     serde_json::json!({"type":"atlas.recovery.v1","reason":reason,"checkpoint":s.status(),"applied":false})
                 );
                 if reason == "local allowance exhausted" {
-                    std::process::exit(3)
+                    return Ok(3);
                 }
                 return Err(reason);
             }
@@ -183,19 +180,22 @@ fn run_job(
         }
     }
 }
-fn run() -> Result<(), String> {
+/// Return the exit code. Callers may hold private copies that only a normal return removes.
+fn run() -> Result<u8, String> {
     let args: Vec<_> = std::env::args().collect();
     #[cfg(target_os = "linux")]
     if args.get(1).is_some_and(|a| a == "__atlas_worker") {
-        return atlas_kernel::execution::service(&args[2..]);
+        return atlas_kernel::execution::service(&args[2..]).map(|()| 0);
     }
     #[cfg(target_os = "linux")]
     match &args[1..] {
         [cmd, rest @ ..] if matches!(cmd.as_str(), "ask" | "draft" | "approve" | "continue") => {
             return intent::run(cmd, rest);
         }
-        [cmd, rest @ ..] if cmd == "native" => return native::run(rest),
-        [cmd, rest @ ..] if cmd == "__atlas_launch" => return atlas_kernel::governor::launch(rest),
+        [cmd, rest @ ..] if cmd == "native" => return native::run(rest).map(|()| 0),
+        [cmd, rest @ ..] if cmd == "__atlas_launch" => {
+            return atlas_kernel::governor::launch(rest).map(|()| 0);
+        }
         [cmd, root, cache, file, name, depth, bytes] if cmd == "focus" => {
             println!(
                 "{}",
@@ -208,7 +208,7 @@ fn run() -> Result<(), String> {
                     bytes.parse().map_err(|_| "invalid context budget")?
                 )?
             );
-            return Ok(());
+            return Ok(0);
         }
         [cmd, root, cache, file, name, depth] if cmd == "graph" => {
             println!(
@@ -221,7 +221,7 @@ fn run() -> Result<(), String> {
                     depth.parse().map_err(|_| "depth 1..4")?
                 )?
             );
-            return Ok(());
+            return Ok(0);
         }
         [cmd, root, file, name, depth] if cmd == "affected" => {
             println!(
@@ -233,25 +233,25 @@ fn run() -> Result<(), String> {
                     depth.parse().map_err(|_| "depth 1..4")?
                 )?
             );
-            return Ok(());
+            return Ok(0);
         }
         [cmd, root] if cmd == "discover" => {
             println!("{}", atlas_kernel::semantic::report(root.as_ref(), None)?);
-            return Ok(());
+            return Ok(0);
         }
         [cmd, root, file, name] if cmd == "impact" => {
             println!(
                 "{}",
                 atlas_kernel::semantic::report(root.as_ref(), Some((file, name)))?
             );
-            return Ok(());
+            return Ok(0);
         }
         [cmd] if cmd == "resources" => {
             println!(
                 "{}",
                 serde_json::to_string(&atlas_kernel::governor::inspect()?).unwrap()
             );
-            return Ok(());
+            return Ok(0);
         }
         [cmd, root, policy, task, dir, grant, registry]
             if cmd == "local-start" || cmd == "local-resume" =>
@@ -287,7 +287,7 @@ fn run() -> Result<(), String> {
             let mut s = checkpoint(dir)?;
             s.quota_refusal(config(path, 4096)?)?;
             println!("{}", s.status());
-            return Ok(());
+            return Ok(0);
         }
         [cmd, dir] if matches!(cmd.as_str(), "status" | "result" | "receipt") => {
             let mut store = checkpoint(dir)?;
@@ -304,7 +304,7 @@ fn run() -> Result<(), String> {
             } else {
                 println!("{}", store.status());
             }
-            return Ok(());
+            return Ok(0);
         }
         [cmd, policy, n] if cmd == "route" => {
             let p: atlas_kernel::router::Policy = config(policy, 32768)?;
@@ -313,7 +313,7 @@ fn run() -> Result<(), String> {
                 "{}",
                 serde_json::to_string(&plan).map_err(|_| "route encoding")?
             );
-            return Ok(());
+            return Ok(0);
         }
         [cmd, root, policy, task] if cmd == "host" || cmd == "weave-host" => {
             return host_job(root, policy, task, cmd == "weave-host", None, None);
@@ -340,10 +340,8 @@ fn run() -> Result<(), String> {
             "{}",
             serde_json::json!({"receipt":receipt,"finding":receipt.finding(),"applied":false})
         );
-        if !matches!(receipt.finding(), atlas_kernel::Finding::TestRun { .. }) {
-            std::process::exit(1)
-        }
-        return Ok(());
+        let passed = matches!(receipt.finding(), atlas_kernel::Finding::TestRun { .. });
+        return Ok(u8::from(!passed));
     }
     if args.get(1).map(String::as_str) == Some("audit") && matches!(args.len(), 3 | 4) {
         let report = atlas_kernel::evidence::audit(
@@ -354,10 +352,9 @@ fn run() -> Result<(), String> {
             "{}",
             serde_json::json!({"audit":report,"advisory_only":true,"applied":false})
         );
-        if report.outcome != atlas_kernel::evidence::Outcome::Consistent {
-            std::process::exit(1)
-        }
-        return Ok(());
+        return Ok(u8::from(
+            report.outcome != atlas_kernel::evidence::Outcome::Consistent,
+        ));
     }
     if args.len() != 3 || args[1] != "replay" {
         return Err("usage: atlas-kernel audit RUN_DIR [CAPTURE_HEX] or atlas-kernel replay EXPECTED_HEAD_HEX < history.jsonl".into());
@@ -393,11 +390,12 @@ fn run() -> Result<(), String> {
         "{}",
         serde_json::json!({"events":count,"phase":state.phase(),"tokens_left":state.remaining_tokens(),"applied":false})
     );
-    Ok(())
+    Ok(0)
 }
-fn main() {
-    if let Err(msg) = run() {
+fn main() -> std::process::ExitCode {
+    let code = run().unwrap_or_else(|msg| {
         eprintln!("{msg}");
-        std::process::exit(2)
-    }
+        2
+    });
+    code.into()
 }
