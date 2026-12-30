@@ -1,4 +1,7 @@
-"""Compare paired graph/context runs on trusted pinned checkouts using tiktoken 0.14."""
+"""Compare paired graph/context runs on trusted pinned checkouts using tiktoken 0.14.
+
+Prints the new measurements, then fails if anything except a timing differs from
+docs/persistent-results.json."""
 import json
 from pathlib import Path
 import shutil
@@ -9,6 +12,7 @@ import time
 import tiktoken
 
 kernel, atlas, graphify, wow = [Path(x).resolve(strict=True) for x in sys.argv[1:]]
+recorded = json.loads((Path(__file__).resolve().parents[1]/'docs/persistent-results.json').read_bytes())
 encoding = tiktoken.get_encoding("o200k_base")
 
 
@@ -20,7 +24,17 @@ def tokens(data):
     return len(encoding.encode_ordinary(encode(data)))
 
 
+def clean(root):
+    assert not subprocess.check_output(['git', '-C', root, 'status', '--porcelain']), f'{root} has local changes'
+
+
+def stable(row):
+    return {k: v for k, v in row.items() if not k.endswith('_ms')}
+
+
 def compare(root, file, symbol):
+    clean(root)
+
     def run(cmd, *extra, project=root):
         now = time.monotonic()
         data = subprocess.check_output([kernel, cmd, project, *([] if cmd == 'affected' else [cache]),
@@ -72,3 +86,11 @@ results = [compare(atlas, 'scripts/runcheck.py', 'green'),
            compare(graphify, 'graphify/affected.py', 'affected_nodes'),
            compare(wow, 'src/wow/twin/code_verifier.py', '_require_int')]
 print(json.dumps(results, indent=2))
+for root in (atlas, graphify, wow):
+    clean(root)
+assert len(results) == len(recorded), 'recorded projects differ'
+changed = [f"{old['project']}.{key}: recorded {old.get(key)!r}, measured {new.get(key)!r}"
+           for old, new in zip(map(stable, recorded), map(stable, results))
+           for key in sorted(old.keys() | new.keys()) if old.get(key) != new.get(key)]
+if changed:
+    sys.exit('Graph measurements differ from the record:\n' + '\n'.join(changed))

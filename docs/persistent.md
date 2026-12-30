@@ -52,7 +52,7 @@ Memory checks all seven packets against the current snapshot and shared target. 
 
 Times are individual observations. The final columns count serialized context tokens with o200k_base at 1,536 bytes per role. Across three queries the packets used 9,106 tokens. Repeating the complete graph seven times per query would use 115,640 tokens. That is a hypothetical comparison. With WOW, one complete graph was smaller than all seven packets combined. The previous default sent no graph. These tests establish neither lower provider charges nor better task outcomes.
 
-To reproduce, install tiktoken 0.14.0 in a separate environment. The tokenizer may download its vocabulary on first use. Supply the three pinned checkouts in order.
+To reproduce, install tiktoken 0.14.0 in a separate environment. The tokenizer may download its vocabulary on first use. Supply the three pinned checkouts in order. The script fails if a checkout has local changes or if anything except a timing differs from the recorded results. The full audit runs it when given the last two checkouts.
 
 ```bash
 python3 -I tools/check_persistent.py "$KERNEL" "$ATLAS_V5" "$GRAPHIFY" "$WOW"

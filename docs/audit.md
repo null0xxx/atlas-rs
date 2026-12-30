@@ -55,7 +55,7 @@ Test method success is recorded using a fixed Python unittest adapter. For each 
 ```sh
 export CARGO_TARGET_DIR="$PWD/target-audit"
 export PYTHON=/absolute/path/to/venv/bin/python
-bash tools/audit.sh "$ATLAS_V5" "$AIWORKHUB" "$PWD/../new-audit-results"
+bash tools/audit.sh "$ATLAS_V5" "$AIWORKHUB" "$PWD/../new-audit-results" "$GRAPHIFY" "$WOW"
 ```
 
-A local cache of the Rust dependencies, Python tiktoken 0.14.0 and the o200k_base data are required. The AIWorkHub commit is f71bb61052a8255624a424b92ddcc78264755588. Use a new report directory. Do not rebuild the binary in the same target directory while a run is in progress. The audit actually stops its own disposable processes. It does not create new paid sessions.
+A local cache of the Rust dependencies, Python tiktoken 0.14.0 and the o200k_base data are required. The AIWorkHub commit is f71bb61052a8255624a424b92ddcc78264755588. The last two arguments are the checkouts pinned in [persistent results](persistent-results.json). They add the graph measurements, where everything except timings must equal the record. Without them the audit ends by naming that check as not run. A named checkout that is missing stops the audit. Use a new report directory. Do not rebuild the binary in the same target directory while a run is in progress. The audit actually stops its own disposable processes. It does not create new paid sessions.
