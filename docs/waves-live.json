@@ -1,0 +1,715 @@
+{
+  "live": true,
+  "date": "2026-12-30",
+  "model": "claude-sonnet-5-6",
+  "cli": "2.1.358",
+  "source": "d66321e6041818658060c9a20f03aeaf040b6032",
+  "kernels": {
+    "serial": "a68a7e4c32c55a65c5c5719e33a419ae842d17e34b799b5b3e3538507cbd0a25",
+    "waves": "8e6c15346d351790dff1e230c8aead8357992f0d13885537a810a02809fb2334"
+  },
+  "task": "fixtures/hosts/independent.task.json",
+  "order": [
+    "waves",
+    "serial",
+    "serial",
+    "waves",
+    "waves",
+    "serial"
+  ],
+  "calls": 54,
+  "tokens": 389530,
+  "estimated_usd": 1.0533,
+  "serial_minus_waves_seconds": [
+    17.333,
+    26.551,
+    29.626
+  ],
+  "runs": [
+    {
+      "critics": "waves",
+      "engine": "rust",
+      "schedule": "parallel",
+      "registry": "63fabba61af396c889d1c8d9778c74ff47c105bd99707d181aaf3d6c4e03eeb7",
+      "policy": "b775a21ef370446b712959a6e26915aecfd7e54ae4486e4acc5aabb1a1104514",
+      "calls": 9,
+      "usage": {
+        "input": 18,
+        "output": 9686,
+        "cache_write": 30312,
+        "cache_read": 25809
+      },
+      "tokens": 65825,
+      "worker_peak_bytes": 121593856,
+      "worker_peaks": [
+        112193536,
+        121593856,
+        100810752,
+        117231616,
+        47128576,
+        102825984,
+        104689664,
+        104677376,
+        119721984
+      ],
+      "trial_seconds": 48.884,
+      "concurrency": 3,
+      "overlap_seconds": 21.909,
+      "pool_sampled_bytes": 231145472,
+      "verifier_peak_bytes": 45260800,
+      "worker_ceilings_mib": [
+        3072,
+        3072,
+        2299,
+        2299,
+        3072
+      ],
+      "lines": 104,
+      "documented": true,
+      "verify_seconds": 0.209,
+      "active": 153,
+      "reason": "TestSignal",
+      "estimated_usd": 0.2207,
+      "roles": [
+        {
+          "role": "context-scout",
+          "cache_read": 649,
+          "cache_write": 5065,
+          "input": 2,
+          "output": 15
+        },
+        {
+          "role": "planner",
+          "cache_read": 3145,
+          "cache_write": 1408,
+          "input": 2,
+          "output": 85
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 3145,
+          "cache_write": 1446,
+          "input": 2,
+          "output": 624
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 3145,
+          "cache_write": 1795,
+          "input": 2,
+          "output": 1351
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 3145,
+          "cache_write": 1407,
+          "input": 2,
+          "output": 996
+        },
+        {
+          "role": "correctness-critic",
+          "cache_read": 3145,
+          "cache_write": 4786,
+          "input": 2,
+          "output": 1625
+        },
+        {
+          "role": "code-quality-critic",
+          "cache_read": 3145,
+          "cache_write": 4782,
+          "input": 2,
+          "output": 1320
+        },
+        {
+          "role": "security-critic",
+          "cache_read": 3145,
+          "cache_write": 4785,
+          "input": 2,
+          "output": 2289
+        },
+        {
+          "role": "integration-critic",
+          "cache_read": 3145,
+          "cache_write": 4838,
+          "input": 2,
+          "output": 1381
+        }
+      ],
+      "findings": {
+        "Low": 3
+      }
+    },
+    {
+      "critics": "serial",
+      "engine": "rust",
+      "schedule": "parallel",
+      "registry": "63fabba61af396c889d1c8d9778c74ff47c105bd99707d181aaf3d6c4e03eeb7",
+      "policy": "b775a21ef370446b712959a6e26915aecfd7e54ae4486e4acc5aabb1a1104514",
+      "calls": 9,
+      "usage": {
+        "input": 18,
+        "output": 8380,
+        "cache_write": 19123,
+        "cache_read": 36930
+      },
+      "tokens": 64451,
+      "worker_peak_bytes": 109703168,
+      "worker_peaks": [
+        109703168,
+        104251392,
+        103563264,
+        102494208,
+        45146112,
+        108867584,
+        108556288,
+        108335104,
+        109178880
+      ],
+      "trial_seconds": 66.217,
+      "concurrency": 3,
+      "overlap_seconds": 7.92,
+      "pool_sampled_bytes": 196075520,
+      "verifier_peak_bytes": 45338624,
+      "worker_ceilings_mib": [
+        3072,
+        3072,
+        2298,
+        3072,
+        3072,
+        3072,
+        3072
+      ],
+      "lines": 101,
+      "documented": true,
+      "verify_seconds": 0.219,
+      "active": 153,
+      "reason": "TestSignal",
+      "estimated_usd": 0.164,
+      "roles": [
+        {
+          "role": "context-scout",
+          "cache_read": 5714,
+          "cache_write": 0,
+          "input": 2,
+          "output": 15
+        },
+        {
+          "role": "planner",
+          "cache_read": 4553,
+          "cache_write": 0,
+          "input": 2,
+          "output": 86
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4591,
+          "cache_write": 0,
+          "input": 2,
+          "output": 539
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4940,
+          "cache_write": 0,
+          "input": 2,
+          "output": 1181
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4552,
+          "cache_write": 0,
+          "input": 2,
+          "output": 917
+        },
+        {
+          "role": "correctness-critic",
+          "cache_read": 3145,
+          "cache_write": 4769,
+          "input": 2,
+          "output": 1501
+        },
+        {
+          "role": "code-quality-critic",
+          "cache_read": 3145,
+          "cache_write": 4765,
+          "input": 2,
+          "output": 904
+        },
+        {
+          "role": "security-critic",
+          "cache_read": 3145,
+          "cache_write": 4768,
+          "input": 2,
+          "output": 2266
+        },
+        {
+          "role": "integration-critic",
+          "cache_read": 3145,
+          "cache_write": 4821,
+          "input": 2,
+          "output": 971
+        }
+      ],
+      "findings": {
+        "Low": 2
+      }
+    },
+    {
+      "critics": "serial",
+      "engine": "rust",
+      "schedule": "parallel",
+      "registry": "63fabba61af396c889d1c8d9778c74ff47c105bd99707d181aaf3d6c4e03eeb7",
+      "policy": "b775a21ef370446b712959a6e26915aecfd7e54ae4486e4acc5aabb1a1104514",
+      "calls": 9,
+      "usage": {
+        "input": 18,
+        "output": 8586,
+        "cache_write": 19343,
+        "cache_read": 36930
+      },
+      "tokens": 64877,
+      "worker_peak_bytes": 109821952,
+      "worker_peaks": [
+        102432768,
+        104206336,
+        104189952,
+        46174208,
+        101679104,
+        102617088,
+        109821952,
+        106844160,
+        108396544
+      ],
+      "trial_seconds": 66.643,
+      "concurrency": 3,
+      "overlap_seconds": 6.659,
+      "pool_sampled_bytes": 205201408,
+      "verifier_peak_bytes": 45031424,
+      "worker_ceilings_mib": [
+        3072,
+        3072,
+        2298,
+        3072,
+        3072,
+        3072,
+        3072
+      ],
+      "lines": 104,
+      "documented": true,
+      "verify_seconds": 0.201,
+      "active": 153,
+      "reason": "TestSignal",
+      "estimated_usd": 0.167,
+      "roles": [
+        {
+          "role": "context-scout",
+          "cache_read": 5714,
+          "cache_write": 0,
+          "input": 2,
+          "output": 15
+        },
+        {
+          "role": "planner",
+          "cache_read": 4553,
+          "cache_write": 0,
+          "input": 2,
+          "output": 50
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4591,
+          "cache_write": 0,
+          "input": 2,
+          "output": 593
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4940,
+          "cache_write": 0,
+          "input": 2,
+          "output": 1551
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4552,
+          "cache_write": 0,
+          "input": 2,
+          "output": 883
+        },
+        {
+          "role": "correctness-critic",
+          "cache_read": 3145,
+          "cache_write": 4824,
+          "input": 2,
+          "output": 1259
+        },
+        {
+          "role": "code-quality-critic",
+          "cache_read": 3145,
+          "cache_write": 4820,
+          "input": 2,
+          "output": 1370
+        },
+        {
+          "role": "security-critic",
+          "cache_read": 3145,
+          "cache_write": 4823,
+          "input": 2,
+          "output": 1962
+        },
+        {
+          "role": "integration-critic",
+          "cache_read": 3145,
+          "cache_write": 4876,
+          "input": 2,
+          "output": 903
+        }
+      ],
+      "findings": {
+        "Medium": 1,
+        "Low": 1
+      }
+    },
+    {
+      "critics": "waves",
+      "engine": "rust",
+      "schedule": "parallel",
+      "registry": "63fabba61af396c889d1c8d9778c74ff47c105bd99707d181aaf3d6c4e03eeb7",
+      "policy": "b775a21ef370446b712959a6e26915aecfd7e54ae4486e4acc5aabb1a1104514",
+      "calls": 9,
+      "usage": {
+        "input": 18,
+        "output": 7614,
+        "cache_write": 19251,
+        "cache_read": 36930
+      },
+      "tokens": 63813,
+      "worker_peak_bytes": 119017472,
+      "worker_peaks": [
+        108449792,
+        107319296,
+        104755200,
+        102219776,
+        44929024,
+        104509440,
+        119017472,
+        103596032,
+        109375488
+      ],
+      "trial_seconds": 40.092,
+      "concurrency": 3,
+      "overlap_seconds": 21.396,
+      "pool_sampled_bytes": 247693312,
+      "verifier_peak_bytes": 45015040,
+      "worker_ceilings_mib": [
+        3072,
+        3072,
+        2298,
+        2299,
+        3072
+      ],
+      "lines": 104,
+      "documented": true,
+      "verify_seconds": 0.209,
+      "active": 153,
+      "reason": "TestSignal",
+      "estimated_usd": 0.1569,
+      "roles": [
+        {
+          "role": "context-scout",
+          "cache_read": 5714,
+          "cache_write": 0,
+          "input": 2,
+          "output": 15
+        },
+        {
+          "role": "planner",
+          "cache_read": 4553,
+          "cache_write": 0,
+          "input": 2,
+          "output": 84
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4591,
+          "cache_write": 0,
+          "input": 2,
+          "output": 564
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4940,
+          "cache_write": 0,
+          "input": 2,
+          "output": 1402
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4552,
+          "cache_write": 0,
+          "input": 2,
+          "output": 1038
+        },
+        {
+          "role": "correctness-critic",
+          "cache_read": 3145,
+          "cache_write": 4801,
+          "input": 2,
+          "output": 1210
+        },
+        {
+          "role": "code-quality-critic",
+          "cache_read": 3145,
+          "cache_write": 4797,
+          "input": 2,
+          "output": 669
+        },
+        {
+          "role": "security-critic",
+          "cache_read": 3145,
+          "cache_write": 4800,
+          "input": 2,
+          "output": 2081
+        },
+        {
+          "role": "integration-critic",
+          "cache_read": 3145,
+          "cache_write": 4853,
+          "input": 2,
+          "output": 551
+        }
+      ],
+      "findings": {
+        "Medium": 1
+      }
+    },
+    {
+      "critics": "waves",
+      "engine": "rust",
+      "schedule": "parallel",
+      "registry": "63fabba61af396c889d1c8d9778c74ff47c105bd99707d181aaf3d6c4e03eeb7",
+      "policy": "b775a21ef370446b712959a6e26915aecfd7e54ae4486e4acc5aabb1a1104514",
+      "calls": 9,
+      "usage": {
+        "input": 18,
+        "output": 9032,
+        "cache_write": 19031,
+        "cache_read": 36930
+      },
+      "tokens": 65011,
+      "worker_peak_bytes": 107167744,
+      "worker_peaks": [
+        106283008,
+        107167744,
+        101982208,
+        104284160,
+        45674496,
+        104230912,
+        104378368,
+        104058880,
+        103735296
+      ],
+      "trial_seconds": 46.564,
+      "concurrency": 3,
+      "overlap_seconds": 21.6,
+      "pool_sampled_bytes": 316440576,
+      "verifier_peak_bytes": 44761088,
+      "worker_ceilings_mib": [
+        3072,
+        3072,
+        2298,
+        2299,
+        3072
+      ],
+      "lines": 102,
+      "documented": true,
+      "verify_seconds": 0.208,
+      "active": 153,
+      "reason": "TestSignal",
+      "estimated_usd": 0.1702,
+      "roles": [
+        {
+          "role": "context-scout",
+          "cache_read": 5714,
+          "cache_write": 0,
+          "input": 2,
+          "output": 15
+        },
+        {
+          "role": "planner",
+          "cache_read": 4553,
+          "cache_write": 0,
+          "input": 2,
+          "output": 82
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4591,
+          "cache_write": 0,
+          "input": 2,
+          "output": 598
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4940,
+          "cache_write": 0,
+          "input": 2,
+          "output": 1413
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4552,
+          "cache_write": 0,
+          "input": 2,
+          "output": 793
+        },
+        {
+          "role": "correctness-critic",
+          "cache_read": 3145,
+          "cache_write": 4746,
+          "input": 2,
+          "output": 2047
+        },
+        {
+          "role": "code-quality-critic",
+          "cache_read": 3145,
+          "cache_write": 4742,
+          "input": 2,
+          "output": 1110
+        },
+        {
+          "role": "security-critic",
+          "cache_read": 3145,
+          "cache_write": 4745,
+          "input": 2,
+          "output": 1624
+        },
+        {
+          "role": "integration-critic",
+          "cache_read": 3145,
+          "cache_write": 4798,
+          "input": 2,
+          "output": 1350
+        }
+      ],
+      "findings": {
+        "Low": 2
+      }
+    },
+    {
+      "critics": "serial",
+      "engine": "rust",
+      "schedule": "parallel",
+      "registry": "63fabba61af396c889d1c8d9778c74ff47c105bd99707d181aaf3d6c4e03eeb7",
+      "policy": "b775a21ef370446b712959a6e26915aecfd7e54ae4486e4acc5aabb1a1104514",
+      "calls": 9,
+      "usage": {
+        "input": 18,
+        "output": 9398,
+        "cache_write": 19207,
+        "cache_read": 36930
+      },
+      "tokens": 65553,
+      "worker_peak_bytes": 119209984,
+      "worker_peaks": [
+        108253184,
+        107347968,
+        44736512,
+        112103424,
+        106307584,
+        119209984,
+        101146624,
+        108982272,
+        101842944
+      ],
+      "trial_seconds": 76.19,
+      "concurrency": 3,
+      "overlap_seconds": 6.842,
+      "pool_sampled_bytes": 207966208,
+      "verifier_peak_bytes": 45252608,
+      "worker_ceilings_mib": [
+        3072,
+        3072,
+        2298,
+        3072,
+        3072,
+        3072,
+        3072
+      ],
+      "lines": 105,
+      "documented": true,
+      "verify_seconds": 0.215,
+      "active": 153,
+      "reason": "TestSignal",
+      "estimated_usd": 0.1745,
+      "roles": [
+        {
+          "role": "context-scout",
+          "cache_read": 5714,
+          "cache_write": 0,
+          "input": 2,
+          "output": 15
+        },
+        {
+          "role": "planner",
+          "cache_read": 4553,
+          "cache_write": 0,
+          "input": 2,
+          "output": 85
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4591,
+          "cache_write": 0,
+          "input": 2,
+          "output": 568
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4940,
+          "cache_write": 0,
+          "input": 2,
+          "output": 1464
+        },
+        {
+          "role": "elite-coder",
+          "cache_read": 4552,
+          "cache_write": 0,
+          "input": 2,
+          "output": 856
+        },
+        {
+          "role": "correctness-critic",
+          "cache_read": 3145,
+          "cache_write": 4790,
+          "input": 2,
+          "output": 1590
+        },
+        {
+          "role": "code-quality-critic",
+          "cache_read": 3145,
+          "cache_write": 4786,
+          "input": 2,
+          "output": 1527
+        },
+        {
+          "role": "security-critic",
+          "cache_read": 3145,
+          "cache_write": 4789,
+          "input": 2,
+          "output": 1540
+        },
+        {
+          "role": "integration-critic",
+          "cache_read": 3145,
+          "cache_write": 4842,
+          "input": 2,
+          "output": 1753
+        }
+      ],
+      "findings": {
+        "Low": 3
+      }
+    }
+  ]
+}

@@ -8,7 +8,7 @@ The first part is offline. It prepares the harness for multi-file comparisons an
 
 ## What runs in parallel
 
-Coders in the same dependency wave overlap. Since v0.22 critics also run in [review waves](#review-waves) of at most three. Scout and Planner run alone. The offline table and every live comparison below were made with serial critics. A job with `n` regions needs `n + 6` calls, or 6 calls when `n` is 1. With serial critics a parallel schedule can save at most the coder time that overlaps.
+Coders in the same dependency wave overlap. Since v0.22 critics also run in [review waves](#review-waves) of at most three. Scout and Planner run alone. Results outside that section were made with serial critics. A job with `n` regions needs `n + 6` calls, or 6 calls when `n` is 1. With serial critics a parallel schedule can save at most the coder time that overlaps.
 
 The stand-in waits 1 second per coder and 0.1 seconds for every other role. One run per cell.
 
@@ -179,11 +179,27 @@ Critics run as three and then one, or as one wave of three for a single region. 
 - The coordinator was killed with one critic confirmed and two running. Both workers finished. Resume refused until each reply was supplied, then the run ended Ready after eight calls with no duplicates.
 - With a 3,072 MiB budget the pool admits two workers and the critics run as two and two.
 
-No live run has used review waves.
+### Live comparison, 2026-12-30
+
+The owner approved 54 calls. The independent job ran three times on the kernel with serial critics and three times on the kernel with review waves. Both used parallel coders, one CLI, registry and policy. [Results](waves-live.json). Every run was Ready and passed all 153 tests, with no failures, retries or uncertain requests.
+
+| Pair | Order | Serial critics | Review waves | Difference |
+| --- | --- | ---: | ---: | ---: |
+| 1 | waves first | 66.217 | 48.884 | 17.333 |
+| 2 | serial first | 66.643 | 40.092 | 26.551 |
+| 3 | waves first | 76.190 | 46.564 | 29.626 |
+
+Review waves were faster in all three pairs, by 24.5 seconds or 35% on average. The ranges do not touch. The projection was 26 seconds or 37%. Three pairs of one job do not support a precise estimate.
+
+- **Tokens and cost.** Totals were equal: 194,881 serial and 194,649 with waves. The 54 calls cost about 1.05 USD at the probe rates, an estimate and not a bill. Run 1 paid the cold cache start again.
+- **Memory.** Sampled pool memory peaked at 186 to 198 MiB with serial critics and 220 to 301 MiB with waves.
+- **Findings.** No High or Critical finding in either arm. Five of six runs reported the unbounded hunk count described above, and the sixth reported only the truncated hunk. This sample cannot compare review quality.
+
+The fully serial runs of the same job took 85.1 seconds on average in the earlier session. That comparison spans two sessions and was not controlled.
 
 ## Next steps
 
-1. Measure review waves live after approval, against the kernel with serial critics.
+1. Consider the hunk count gap before proposing the repairs to Atlas v5.
 
 ## Reproduction
 

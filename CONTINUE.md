@@ -19,7 +19,7 @@ v0.21.0 is on GitHub `master`, with no tag or release. Steps 1 to 5 of v0.22 are
 - Coders in one dependency wave overlap, and critics run in waves of at most three. Scout and Planner run alone.
 - Parallel coders were 13% faster in three pairs on two files and 16% faster in three pairs on three independent files. Tokens did not change. The samples are small.
 - A constant worker directory lets Claude calls share cached context. One live job had an estimated cost of 0.137 against 0.201 USD. That run was slow, but six later runs showed no sign of a slowdown.
-- The kernel before review waves completed 54 live calls without a failure.
+- The kernels before and after review waves completed 108 live calls on this job without a failure.
 
 ## Confirm the baseline
 
@@ -41,9 +41,9 @@ Expect 112 Rust tests and 26 harness tests. Explain any difference before editin
 2. **Done.** The audit runs `tools/check_persistent.py` when given the Graphify and WOW checkouts, and says so when it does not.
 3. **Done.** `fixtures/hosts/independent.task.json` holds three independent Atlas v5 defects. `tools/check_schedule.py KERNEL ATLAS_V5 independent` proves the criteria in about 13 seconds. See [the study](docs/schedule.md#independent-job).
 4. **Done, one question open.** 54 approved calls, six Ready runs, all 153 tests each. Whether the constant directory affects elapsed time was not tested under control. See [the results](docs/schedule.md#live-comparison-of-the-independent-job-2026-12-30).
-5. **Implemented, not measured live.** Critics run in review waves of at most three. See [ADR 0002](docs/adr/0002-concurrent-critics.md) and [the study](docs/schedule.md#review-waves). The live comparison needs approval: three pairs of the independent job are 54 calls, with `$ATLAS_WORK/v22/live/kernel` as the serial-critic arm.
+5. **Done.** Critics run in review waves of at most three. See [ADR 0002](docs/adr/0002-concurrent-critics.md) and [the study](docs/schedule.md#review-waves). Three live pairs saved 24.5 seconds or 35% on average.
 
-The two-axis review and the full audit are done. Next are the live comparison, if approved, and the 0.22.0 release preparation.
+The two-axis review and the full audit are done. Next is the 0.22.0 release preparation: raise the version, rerun the checks that depend on it and update the handoff.
 
 ## Working method
 

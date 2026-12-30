@@ -3,7 +3,7 @@ status: accepted
 ---
 # Run critics in review waves
 
-Critics ran one after another and produced 67% of the output tokens in the [independent job](../independent-live.json). We open every review lease first, send the critics through the existing batch path with at most three workers, and record their reports in a fixed order. This keeps the durable reservation and pool rules as they are and shortens review. The owner chose option B on 2026-12-30. The time saving is still a projection.
+Critics ran one after another and produced 67% of the output tokens in the [independent job](../independent-live.json). We open every review lease first, send the critics through the existing batch path with at most three workers, and record their reports in a fixed order. This keeps the durable reservation and pool rules as they are and shortens review. The owner chose option B on 2026-12-30. Three [live pairs](../schedule.md#live-comparison-2026-12-30-1) saved 24.5 seconds or 35% on average, close to the projection below.
 
 ## Before the change
 
@@ -55,4 +55,4 @@ A checkpoint is bound to the executable, so a run started by an older kernel mus
 - **Durable store:** a run that lost a reply inside a review wave continues at another width and repeats no confirmed call.
 - **`check_schedule.py` with the stand-in:** peak critic concurrency is three, a serial pool gives the same findings and tree, and a coordinator killed inside a wave recovers through receipts.
 - **Recorded replays:** two check scripts expected single critic packets and one expected no critic overlap. All three were updated. The recorded prompts did not change.
-- **Live, after separate approval:** three pairs of the independent job, old kernel against new, both with parallel coders. That is 54 calls.
+- **Live:** three pairs of the independent job, old kernel against new, both with parallel coders.
