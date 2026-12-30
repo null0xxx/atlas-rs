@@ -3,6 +3,7 @@ name = "atlas-kernel"
 version = "0.23.0"
 edition = "2024"
 publish = false
+license = "AGPL-3.0-only"
 description = "Atlas decision kernel and offline replay verifier"
 
 [dependencies]
