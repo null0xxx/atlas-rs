@@ -203,3 +203,11 @@ The owner answered these questions in a `grill-with-docs` interview and confirme
 | 13, 14 | Numbers | 75 shared tasks, exact one-sided sign test at 5%, at least 59 Ready results without a false one |
 
 The owner confirmed it on condition that no contradiction remains in the architecture. After the last review none is known. That is not a proof, section 6 says what was checked.
+
+## 9. Changes after the approval
+
+| Date | Change | Reason | Alternative |
+| --- | --- | --- | --- |
+| 2026-12-30 | Rule 20, together with decision L5 of the milestone 1 specification. The owner approved the exact wording | The old rule said that arrival order never matters. Building M1-07 showed that it does: a damaged and then a sound answer to the last allowed attempt gives Unverified, the other order Ready. Giving up before or after a sound answer is the same case. The rule now says that a check ends once, by one record | The first answer closes the attempt. Shorter, but a sound answer that was already paid for would sometimes be lost, and the rule would still have to say that the first one decides |
+
+A first wording was withdrawn before the approval, because a check could still be fulfilled after another one had taken the last shared replacement. The approved wording was checked on small cases with the model of calls from M1-05, which has no verdict, and by one Claude reviewer. Codex has not seen it.

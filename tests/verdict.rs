@@ -138,7 +138,7 @@ fn an_unusable_reply_leaves_its_attempt_awaited() {
     report(&mut j, 1, Passed);
     assert_eq!(j.verdict(), Some(Unverified), "given up, none was left");
 }
-/// Decision L5 names no loss of the pass. A finding in either answer counts.
+/// Rule 20: a check ends once. A finding in either answer counts.
 #[test]
 fn a_damaged_second_answer_does_not_void_a_pass() {
     for most in [1, 2] {
