@@ -15,28 +15,32 @@ class Boundaries(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             wrapper = Path(tmp) / 'node'
             wrapper.write_text("""#!/bin/sh
-testing=no
-legacy=no
-for arg do
-    if [ "$arg" = --test ]; then testing=yes; fi
-    if [ "$arg" = --experimental-test-isolation=none ]; then legacy=yes; fi
-    if [ "$arg" = --test-isolation=none ]; then
-        echo "node: bad option: $arg" >&2
-        exit 9
-    fi
-done
-if [ "$testing" = yes ] && [ "$legacy" != yes ]; then exit 10; fi
+echo "$1 $2" >> "$TRACE"
+if [ "$MODE" = stable ]; then
+    if [ "$2" = --version ]; then exit 0; fi
+    exit 9
+fi
+if [ "$1" = --test-isolation=none ]; then exit 9; fi
+if [ "$1" = --test ] && [ "$2" != --experimental-test-isolation=none ]; then exit 10; fi
 exec "$REAL_NODE" "$@"
 """)
             wrapper.chmod(0o700)
-            env = dict(os.environ, REAL_NODE=shutil.which('node'), PATH=tmp + ':' + os.environ['PATH'])
+            trace = Path(tmp) / 'trace'
+            env = dict(REAL_NODE=shutil.which('node'), PATH=str(tmp) + ':' + os.environ['PATH'],
+                       TRACE=str(trace), MODE='stable')
+            stable = '--test-isolation=none'
+            legacy = '--experimental-test-isolation=none'
+            from programs import run
             source = "import {test} from 'node:test'; test('test_new', () => {});"
-            result = subprocess.run(
-                [os.sys.executable, '-B', '-c',
-                 "from programs import run; print(run('node', {'x.mjs': " + repr(source) +
-                 "}, 'x.mjs', 'test_new')[0])"],
-                cwd=HERE, env=env, capture_output=True, text=True, check=True)
-            self.assertEqual(result.stdout.strip(), PASSED)
+            def attempt():
+                return run('node', {'x.mjs': source}, 'x.mjs', 'test_new', env=env)[0]
+            self.assertNotEqual(attempt(), PASSED)
+            self.assertEqual(trace.read_text().splitlines(), [stable+' --version', '--test '+stable])
+            trace.write_text('')
+            env['MODE'] = 'legacy'
+            self.assertEqual(attempt(), PASSED)
+            self.assertEqual(trace.read_text().splitlines(),
+                             [stable+' --version', legacy+' --version', '--test '+legacy])
 
     def test_stale_reports_cannot_mask_a_failed_command(self):
         with tempfile.TemporaryDirectory() as tmp:

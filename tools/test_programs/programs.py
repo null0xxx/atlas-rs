@@ -5,7 +5,6 @@ Each planted case names by hand what decision E5 must see. Three readers look at
   own report the machine report that the program writes itself (JUnit or JSON)
   naive      the exit status alone. It is the planted fault: a program on which it is never wrong would prove nothing
 usage: NODE_DEPS=<folder with node_modules> PYTHON=<python with the packages> python3 programs.py [program]"""
-from functools import cache
 import concurrent.futures as cf, json, os, pathlib, re, signal, subprocess, sys, tempfile, xml.etree.ElementTree as ET
 HERE = pathlib.Path(__file__).resolve().parent
 DEPS = pathlib.Path(os.environ.get("NODE_DEPS", ".")).resolve(); PY = os.environ.get("PYTHON", sys.executable)
@@ -71,18 +70,17 @@ def verbose(text):
     return ev
 
 def js_pattern(name): return "^" + re.sub(r"([\\^$.*+?()[\]{}|/])", r"\\\1", name) + "$"
-@cache
-def node_isolation():
+def node_isolation(root, env):
     # Probe the installed version directly. Never retry a failed test with another flag.
     for flag in ('--test-isolation=none', '--experimental-test-isolation=none'):
         probe = subprocess.run(['node', flag, '--version'], capture_output=True, timeout=10,
-                               env={k: v for k, v in os.environ.items() if not k.startswith('NODE_OPTIONS')})
+                               cwd=root, env=env)
         if probe.returncode == 0:
             return flag
     raise RuntimeError('Node supports neither test isolation option')
 
 
-def command(prog, d, file, name):
+def command(prog, d, file, name, env=None):
     """How one test is run by file and name, with repeating switched off."""
     if prog == "pytest": return [PY, "-B", "-m", "pytest", "-p", "listen_pytest", f"--junitxml={d}/own", f"{file}::{name}"]
     if prog == "unittest": return [PY, "-B", HERE / "listen_unittest.py", file[:-3].replace("/", ".") + "." + name]
@@ -90,7 +88,7 @@ def command(prog, d, file, name):
     if prog == "jest": return [DEPS / "node_modules/.bin/jest", "--ci", "--rootDir", d, f"--reporters={HERE}/listen_jest.cjs", "--json", f"--outputFile={d}/own", "--testNamePattern", js_pattern(name.replace(" >> ", " ")), "--runTestsByPath", file]
     # One fresh process per generated file. Node 24 on the measured host
     # otherwise reported only a file wrapper, even for a named passing test.
-    if prog == "node": return ["node", "--test", node_isolation(), f"--test-name-pattern={js_pattern(name.replace(" >> ", " "))}", f"--test-reporter={HERE}/listen_node.mjs", "--test-reporter-destination=stdout", "--test-reporter=junit", f"--test-reporter-destination={d}/own", file]
+    if prog == "node": return ["node", "--test", node_isolation(d, env), f"--test-name-pattern={js_pattern(name.replace(" >> ", " "))}", f"--test-reporter={HERE}/listen_node.mjs", "--test-reporter-destination=stdout", "--test-reporter=junit", f"--test-reporter-destination={d}/own", file]
     return ["cargo", "test", "--offline", "--color=never", "--test", pathlib.Path(file).stem, "--", "--exact", name, "--color=never", "--format=pretty"]
 
 def run(prog, files, file, name, limit=90, env={}, more=()):
@@ -99,16 +97,17 @@ def run(prog, files, file, name, limit=90, env={}, more=()):
         for n, t in files.items(): p = root / n; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(t)
         e = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "PYTEST", "NODE_OPTIONS", "RUST_TEST", "VITEST"))}
         e |= dict(LISTEN_OUT=str(out), PYTHONPATH=str(HERE), CARGO_TARGET_DIR=d + "/target", CI="1") | env
-        cmd = [str(c) for c in command(prog, root, file, name)]; cmd[1:1] = []; cmd += more
-        log = open(d + "/log", "w+"); p = subprocess.Popen(cmd, cwd=root, env=e, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True); cut = False
+        cmd = [str(c) for c in command(prog, root, file, name, e)] + list(more)
+        with open(d + "/log", "w") as log:
+            p = subprocess.Popen(cmd, cwd=root, env=e, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True); cut = False
         try: p.wait(limit)
         except subprocess.TimeoutExpired: cut = True
         try: os.killpg(p.pid, signal.SIGKILL)
         except ProcessLookupError: pass
-        code = p.wait(); text = open(d + "/log").read(); own = root / "own"
+        code = p.wait(); text = pathlib.Path(d, "log").read_text(); own = root / "own"
         if prog == "cargo": ev = libtest(text); second = ev
         else:
-            ev = [json.loads(l) for l in open(out)] if out.exists() else []
+            ev = [json.loads(l) for l in out.read_text().splitlines()] if out.exists() else []
             for e in ev:
                 if e.get("file"): e["file"] = str(root / e["file"])
             second = verbose(text) if prog == "unittest" else jsonr(own) if prog in ("vitest", "jest") else junit(own)
