@@ -38,7 +38,7 @@ Expect 113 Rust tests and 26 harness tests. Explain any difference before editin
 
 ## v0.23 work
 
-1. **Implemented and audited.** `review` and `check` hand a finished session over as a patch and confirm what was applied. See [ADR 0003](docs/adr/0003-hand-over-a-verified-candidate.md) and `tools/check_review.py`. Next, use it for a few real changes before considering a built-in writer.
+1. **Implemented and audited.** `review` and `check` hand a finished session over as a patch and confirm what was applied. See [ADR 0003](docs/adr/0003-hand-over-a-verified-candidate.md) and `tools/check_review.py`. It worked on one real change in a clone of Atlas v5. Use it for a few more before considering a built-in writer.
 
 The owner has not chosen these:
 

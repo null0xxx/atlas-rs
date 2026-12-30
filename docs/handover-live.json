@@ -1,0 +1,45 @@
+{
+  "live": true,
+  "date": "2026-12-30",
+  "model": "claude-sonnet-5-6",
+  "cli": "2.1.358",
+  "source": "d66321e6041818658060c9a20f03aeaf040b6032",
+  "kernel": "59b935a0dfe14cadd8ba2550228f878627b462c7c285f3ae6f6f28926206a637",
+  "request": "A lease whose deadline is NaN or infinite never expires, so a dead worker keeps running. In leaseclock.expired a lease is live only when float(deadline) is a finite number greater than now. Every other lease is expired: NaN, positive and negative infinity, their string forms, and an integer too large for float, which must be reported as expired and must never raise. Keep the results for missing, non-numeric, finite numeric and numeric-string deadlines, the inclusive boundary and the sorted output. Leave the input unchanged.",
+  "examples": [
+    "leaseclock.expired({\"a\": {\"deadline\": \"nan\"}}, 1000) -> [\"a\"]",
+    "leaseclock.expired({\"a\": {\"deadline\": \"Infinity\"}, \"b\": {\"deadline\": 5000}}, 1000) -> [\"a\"]",
+    "leaseclock.expired({\"z\": {\"deadline\": 1000}, \"b\": {}, \"c\": {\"deadline\": \"9000\"}}, 1000) -> [\"b\", \"z\"]",
+    "leaseclock.expired({\"a\": {\"deadline\": 1001}}, 1000) -> []"
+  ],
+  "calls": 6,
+  "usage": {
+    "input": 12,
+    "output": 1252,
+    "cache_write": 11567,
+    "cache_read": 18870
+  },
+  "tokens": 31701,
+  "estimated_usd": 0.0607,
+  "seconds": 16.7,
+  "phase": "Ready",
+  "findings": 0,
+  "checks": {
+    "before": "NotApplied",
+    "after_apply": "Matches",
+    "tests": 89
+  },
+  "undo_restored_original": true,
+  "independent": {
+    "visible_and_withheld": 7,
+    "leaseclock": 19,
+    "scheduler": 66,
+    "dispatchlog": 78
+  },
+  "edits": [
+    {
+      "file": "leaseclock.py",
+      "replacement": "def expired(leases: dict, now: float) -> list:\n    \"\"\"Return the sorted ``job_id``s whose lease has expired at ``now``.\n\n    ``leases = {job_id: {\"token\", \"deadline\"}}``. A lease is live only when\n    ``float(deadline)`` is a finite number greater than ``now``; a lease is\n    expired when ``deadline <= now`` (boundary-inclusive). A lease whose\n    deadline is missing, non-numeric, NaN, infinite or too large for a float is\n    treated as expired (fail-safe: reap it). Output is sorted for\n    deterministic reaping order.\n    \"\"\"\n    import math\n\n    out = []\n    for job_id, lease in leases.items():\n        deadline = None\n        if isinstance(lease, dict):\n            deadline = lease.get(\"deadline\")\n        try:\n            if deadline is None:\n                is_expired = True\n            else:\n                value = float(deadline)\n                is_expired = not math.isfinite(value) or value <= now\n        except (TypeError, ValueError, OverflowError):\n            # Unusable deadline → cannot prove the turn is still live → reap.\n            is_expired = True\n        if is_expired:\n            out.append(job_id)\n    return sorted(out)"
+    }
+  ]
+}
