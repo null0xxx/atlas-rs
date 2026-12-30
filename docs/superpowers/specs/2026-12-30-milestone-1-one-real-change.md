@@ -1,6 +1,6 @@
 # Milestone 1 specification: one real change
 
-Status: **approved by the owner on 2026-12-30, together with starting group B of section 7.6 early. Reviewed twice by one independent reviewer, last corrections not checked again.** Written on 2026-12-30 against `master` at `ed271fd`, which holds the approved [architecture, version 2](2026-12-30-atlas-rs-architecture-v2.md). It replaces the draft that followed the first architecture. Nothing here is built.
+Status: **approved by the owner on 2026-12-30, together with starting group B of section 7.6 early. Reviewed twice by one independent reviewer, last corrections not checked again.** Written on 2026-12-30 against `master` at `ed271fd`, which holds the approved [architecture, version 2](2026-12-30-atlas-rs-architecture-v2.md). It replaces the draft that followed the first architecture. Nothing here is built. E4, E5, T5, T6 and their lines in 5.3, 5.4 and 7.1 were changed on the same day after X1 and X2 were measured. Reviewers refuted every rule that names the cause of a failure. The owner then chose at 18:14 UTC that Atlas names no cause: the accepted test did not pass before and passes after. Many fresh reviewers, all Claude, refuted earlier versions of this wording. E5 and T6 as they stand were each read by a fresh reviewer who found nothing that blocks them, E5 first and T6 after its last change. The word "example test" is defined by the change of the architecture in pull request 75.
 
 **How to read it.** "Rule 7" is a rule of the architecture, "choice 12" a choice the owner approved, "N7" a case of the [notes](2026-12-30-atlas-rs-architecture-v2-notes.md) (numbered in section 7.3 in the order in which the notes list them). The architecture goes first: where this text differs from a rule, this text is wrong.
 
@@ -176,9 +176,36 @@ A line that lacks a part is not an example. It is reported and becomes a questio
 
 **E3. Values (N3).** Supported: nothing, true and false, whole numbers of any size, floating point numbers by exact value, text, bytes, lists, maps and a named error. The type counts at every depth. A tolerance is part of the rule and applies to both sides. An adapter for a language counts only after a check with pairs of nearly equal values. Any other value makes the criterion unverified. Today's comparison treats `[1]` and `[true]` as equal, and it is not reused.
 
-**E4. The report shows more than the value (N46, N55).** An operation counts only if the approved entry point itself was reached and the process ended as the example says, normally by default. A right value followed by a crash is a failure. If the entry point is missing and something else answered, there is no observation. Unexpected output is shown and is not a fault unless the example names the output.
+**E4. The report shows more than the value (N46, N55).** An operation counts only if the approved entry point itself was reached and the process ended as the example says, normally by default. A right value followed by a crash is a failure. If the entry point is missing and something else answered, there is no observation. For an example test E5 decides instead, and a crash of the candidate after the passed test is a failure there too. Unexpected output is shown and is not a fault unless the example names the output.
 
-**E5. Missing interface (N4).** New behavior may be refused on the original because the named entry point is missing, but only if everything around it loads. How each language tells this from a broken build is **UNKNOWN X1**. Until it is answered for a language, such a criterion is unverified there.
+**E5. What refuses the original (N4).** Atlas names no cause. An example test, that is a test whose exact text the person accepted, runs alone, without other tests, twice on each side, one run after the other, each in a fresh copy. The two runs are one attempt.
+
+Three words are defined strictly. Whatever fits none of them is unclear, and unclear is unverified:
+
+- **Passed.** The run ends by itself with exit status zero. The test program reports exactly this test, once, as passed. Nothing in the whole run is reported as a failure or an error, also not outside this test. No part of this test is reported as skipped, repeated, expected to fail or passed against expectation.
+- **Failed.** The test program reports a failure or an error on this test itself. Its own setup, teardown and subtests are parts of it, and a setup or teardown shared with other tests only if the program reports the error on this test. This holds also if the run is cut off afterwards, and if the program repeats the test after a failure and then reports it as passed. A failure that the program reports as expected is not failed but unclear.
+- **No result.** The run ends by itself, and the test program reports no result for this test. That the test started or is pending is not a result. A reported skip of the file or group that holds the test is unclear, not no result.
+
+The first row that fits decides:
+
+| Side | What the two runs show | Meaning |
+| --- | --- | --- |
+| Candidate | At least one is failed | Refused |
+| Candidate | At least one reports this test as an ordinary pass and also reports a failure or an error elsewhere, even if it is cut off afterwards, or ends by itself with an exit status that is not zero, for example after a crash at the end | Refused, as in E4 |
+| Candidate | Both are passed | Accepted |
+| Original | The name is reported more than once | Unverified |
+| Original | Both are failed | Refused |
+| Original | Both have no result, for example because the text cannot be built or loaded there. And the test command, on the original without the text, reported at least one existing test as passed (T1) | Refused |
+| Original | Both are passed | Not refused. For changed behavior E1 says what follows |
+| Either | Anything else, such as a run that is cut off without a reported failure, a skipped test, two different results on the original, or no result on the candidate | Unverified |
+
+Rule 9 says whether a refused candidate is a fault. A warning is not an error. The report that Atlas reads must show the results and errors outside this test too. If it cannot, no run is passed. How each test program reports these things is part of the language profile and is tested there with planted cases. A report that the profile does not know is unclear. Tests that were not selected do not count as skipped. The name is the name without parameters, so a test with several parameter sets is reported more than once. Setup, teardown, subtests and repeats of one execution are one report. Atlas does not read the text to judge it. So a text that tells the program to expect a failure and is then reported as an ordinary pass, such as `test.fails` or `should_panic`, is passed, because the person accepted that text. Only a run that is cut off by time without a reported failure allows the second attempt of L1. A test program that ends with an error although every test passed, for example because of a limit on coverage, needs a test command without that limit.
+
+For changed behavior the report says: "This text did not pass in two runs on the original and passed in two runs on the candidate. Why it did not pass was not examined." It shows the output of both. It never says that a function is new or that a comparison failed.
+
+So a repair, a new function and a new parameter can all become Ready. Beside the risks that section 8 of the architecture names for every check, Ready can still be wrong in three known ways: the accepted text is too weak, it does not pass on the original for an unrelated reason that hides how weak it is, or a function whose answer changes with chance or time passes twice although nothing was repaired. The approval says this beside each text.
+
+A custom probe refuses the original only if the program reported a value there and the value is not the one of the example. If it reported none, the criterion is unverified. For an example that is not an example test, a missing command or web address is unverified too, because this was not measured (**UNKNOWN X1**). The measurements are in [a missing function or a broken build](../../missing-interface.md).
 
 **E6. Sequences (N6).** `then` runs further steps on the same disposable copy, and `restart` starts a new process on it. Two changes at the same time, "exactly once" and limits on time or memory cannot be shown this way and are unverified.
 
@@ -228,9 +255,9 @@ A line that lacks a part is not an example. It is reported and becomes a questio
 | A test of the original that the command never runs | The approval names it and proposes a command that includes it. Otherwise it has no result, so the suite is missing |
 | A new test of the coder fails | Fault |
 
-**T5. What belongs to the tests (N5, N19).** The language profile lists test files, fixtures, stored snapshots and test configuration. The text of existing test items and of everything they share is frozen unless the contract contains a new one. New test items may be added, also in an existing test file or test module, if every existing item keeps its text and nothing shared changes. A new file that changes how existing tests run counts as a change of configuration. In Rust the existing content of a test module is frozen, and the program code in the same file is free. Where tests and code cannot be separated, the file counts as a test file, so changing its existing text needs approval, and its change is never "only tests". Rust documentation tests are **UNKNOWN X2**. A project whose command runs them stays unverified until X2 is answered.
+**T5. What belongs to the tests (N5, N19).** The language profile lists test files, fixtures, stored snapshots and test configuration. The text of existing test items and of everything they share is frozen unless the contract contains a new one. New test items may be added, also in an existing test file or test module, if every existing item keeps its text, nothing shared changes, and no new item takes a name that the file already uses. In Python a second test of the same name replaces the first one unseen. A new file that changes how existing tests run counts as a change of configuration. In Rust the existing content of a test module is frozen, and the program code in the same file is free. Where tests and code cannot be separated, the file counts as a test file, so changing its existing text needs approval, and its change is never "only tests". Rust documentation tests have no identity that holds: Cargo prints only file, item and line, and reviewers weakened a test unseen under every rule that read its text (X2). So a project that has them stays unverified.
 
-**T6. Only tests (N52).** Everything outside the test items must be equal to the original. The new tests pass on the candidate and at least one fails in its assertion with the approved fault. A new test that also fails without the fault is a fault of the candidate. Telling an assertion from another error depends on **UNKNOWN X1**.
+**T6. Only tests (N52).** Everything outside what belongs to the tests (T5) must be equal to the original. Inside it, T5 says what may be added. Otherwise the criterion is unverified. The old text of the approved fault must occur exactly once in the original file, and that place must lie outside what belongs to the tests. Only that place is changed. Otherwise the criterion is unverified too. A new test is one that the test command (E12) reports on the candidate and not on the original. Each new test runs alone, twice in each state, as in E5. Here each parameter set is a test of its own, as in T4. At least one new test passes in both runs without the approved fault and is reported as failed, not skipped, in both runs with it. No result does not count here, because every test that needs the build would catch a fault that breaks it. A new test that the candidate rows of E5 refuse without the fault is a fault of the candidate. If no new test catches the fault, the criterion is unverified. The report shows the messages and does not say that a comparison failed. It is not told apart whether only an import, a call without a comparison or a shared setup failed, or whether the test failed by chance or with time.
 
 **T7. Refactoring (N20).** Whether a change contains new behavior cannot be decided in general. Rust lists new public names, commands and addresses that no criterion covers. A new command or address makes the result Unverified. For each new name the correctness critic must answer whether it is new behavior or only moved code. New behavior, or no answer, makes the result Unverified. The report names all of them.
 
@@ -368,7 +395,7 @@ Tests with the real sandbox, pool and Git run on the owner's computer. A cloud r
 | Group | Must hold |
 | --- | --- |
 | Promises | For each of P1 to P7 at least one attempt to break it. P4 only as far as refusing. P6 without any network |
-| False Ready | In each language: wrong fix, empty suite, skipped test, removed test, weakened test, changed fixture, build failure shown as a reproduction, probe answered by a fallback |
+| False Ready | In each language: wrong fix, empty suite, skipped test, removed test, weakened test, changed fixture, build broken for all tests shown as a reproduction, probe answered by a fallback |
 | Original untouched | After every ending before acceptance the files, index and existing branches are byte for byte the same |
 | Verdict | All endings of all checks in all orders give the verdict of rule 12 (N9). The table is generated |
 | Confinement | Each forbidden action of each role is really tried and fails |
@@ -398,9 +425,9 @@ Accepted when each model passes and each deliberately wrong variant fails. A pas
 
 | Check | A pass shows | It does not show |
 | --- | --- | --- |
-| Criterion with an example | The frozen rule refused the original and accepted the candidate, or accepted both for unchanged behavior | That the example says everything the person meant, or that the program does not recognize the example |
+| Criterion with an example | The frozen rule refused the original and accepted the candidate, or accepted both for unchanged behavior. For an example test of changed behavior: this text did not pass in two runs on the original and passed in two runs on the candidate (E5) | That the example says everything the person meant, or that the program does not recognize the example. For an example test of changed behavior also: why it did not pass on the original |
 | Custom probe | This program reported this value | That it observes what its description says |
-| Only tests | At least one new test fails in its assertion with this fault | Anything about other faults |
+| Only tests | At least one new test is reported as passed without this fault and as failed with it, in two runs each | Anything about other faults, that a comparison noticed the fault, or that chance played no part |
 | Structural fact | The named relation is absent | That the design is better |
 | Suite | The frozen command ran on this candidate, and every named test met its fate | That the code is right, or that the report was not forged by code running beside it |
 | Scope | Rust measured no change outside the approved paths | That the change is needed or harmless |
@@ -442,8 +469,8 @@ Twelve tasks cannot show that Atlas RS is better, only that something is wrong. 
 | Q2 suites offline | Stand as written | That language or kind of project leaves milestone 1, and "one correct Ready in each language" cannot be reached. The owner decides again |
 | Q3 Git | A yes in the host may accept, if X6 allows it | `atlas accept` in the terminal, with the sentence about the short moment |
 | K kernel | The old reducer keeps its use, and the method is known to work | Its fault is repaired first. K1 is checked by itself in both cases |
-| X1 missing interface | New behavior and only-tests can become Ready | They stay Unverified in that language |
-| X2 documentation tests | Rust projects with them are supported | They stay Unverified |
+| X1 missing interface | New behavior and only-tests can become Ready | **Answered: no safe rule names the cause.** The owner chose to name none, so functions and only-tests can become Ready with the smaller claim of E5 and T6. Missing commands and web addresses that a probe checks were not measured and stay Unverified |
+| X2 documentation tests | Rust projects with them are supported | **Answered: no safe rule found.** They stay Unverified (T5) |
 | X3, X4 | Numbers in L1 and L8 are corrected | Same |
 | X5, X7 | Work goes on | Section 4.1 |
 | X6 person's message | Approval inside Claude Code | Terminal. If the model can also start `/atlas` by itself, this is named as a risk that costs at most the allowance |
