@@ -67,6 +67,20 @@ for (const wrap of [x => x, x => [x], x => ({a:[x]})]) {
 """
         subprocess.run(['node', '-e', script], check=True)
 
+    def test_rust_import_cannot_redefine_the_expected_type(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / 'strict'
+            subprocess.run(['rustc', '--edition=2024', HERE / 'strict.rs', '-o', binary], check=True)
+            text = subprocess.check_output([binary, 'write', 'cargo', 'test_new',
+                                            'demo', 'i32', '1', '5', 'i32'])
+            source = Path(tmp) / 'trial.rs'
+            source.write_bytes(b'mod demo { pub type i32 = u8; pub fn i32(_: u8) -> u8 {5} }\n' + text)
+            test = Path(tmp) / 'trial'
+            subprocess.run(['rustc', '--edition=2024', '-Awarnings', '--test', source, '-o', test], check=True)
+            subprocess.run([test], check=True)
+            result = subprocess.check_output([binary, 'read'], input=text)
+            self.assertFalse(result.startswith(b'strict:'))
+
     def test_js_import_cannot_shadow_an_expected_literal(self):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / 'strict'
