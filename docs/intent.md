@@ -52,7 +52,7 @@ less "$WORK/session/candidate.patch"
 "$KERNEL" check "$WORK/session"
 ```
 
-`review` rebuilds the candidate from the current project, runs the tests again and writes the patch. It also lists the findings and the regressions, which are not added to the project. It prints complete commands for `apply` and `undo`. Use them as printed: a plain `git apply` can pick another file or rewrite line endings, depending on the directory and your Git settings. It refuses if the project, Python, Git, the sandbox or the Atlas verifier changed since the run. Start a new session in that case. An earlier patch is then left in place, so do not apply it. The commands are printed only after the patch is safe from a power cut. If saving it fails, `review` ends with an error and prints none. The file then holds the earlier or the new patch. Run `review` again.
+`review` rebuilds the candidate from the current project, runs the tests again and writes the patch. It also lists the findings and the regressions, which are not added to the project. It prints complete commands for `apply` and `undo`. Use them as printed: a plain `git apply` can pick another file or rewrite line endings, depending on the directory and your Git settings. It refuses if the project, Python, Git, the sandbox or the Atlas verifier changed since the run. Start a new session in that case. An earlier patch is then left in place, so do not apply it. The commands are printed only after the patch is safe from a power cut. If saving it fails, `review` ends with an error and prints none. An earlier patch then stays or is replaced by the whole new one. Run `review` again.
 
 `check` prints one verdict. Only `Matches` has exit code 0.
 

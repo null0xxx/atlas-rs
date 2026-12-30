@@ -215,18 +215,20 @@ def unflushed(job):
         return 'NOT RUN: strace is not installed'
     patch = job.session/'candidate.patch'
     job.review()
-    earlier = patch.read_bytes()
+    new = patch.read_bytes()
+    earlier = b'an earlier patch\n'
     # Opening the record flushes a file and a folder. The third flush is the new patch, before
     # it gets its name. The flush of the session folder comes after that.
-    for option in (['-e', 'inject=fsync:error=EIO:when=3'],
-                   ['-P', job.session, '-e', 'inject=fsync:error=EIO']):
+    for option, left in ((['-e', 'inject=fsync:error=EIO:when=3'], earlier),
+                         (['-P', job.session, '-e', 'inject=fsync:error=EIO'], new)):
+        patch.write_bytes(earlier)
         r = subprocess.run(['strace', '-o', job.folder/'strace', '-e', 'trace=fsync', *option,
                             kernel, 'review', job.session], capture_output=True, env=env, timeout=90)
         assert r.returncode == 2 and not r.stdout, (r.returncode, r.stdout[-300:], r.stderr[-300:])
         assert b'the patch was not saved' in r.stderr, r.stderr[-300:]
-        assert patch.read_bytes() == earlier, 'the earlier patch is gone'
+        assert patch.read_bytes() == left, 'another patch is left than expected'
     job.review()
-    return 'refused, the earlier patch stayed'
+    return 'refused, with a whole patch left'
 
 
 def refusals(tmp):
