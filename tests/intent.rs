@@ -191,3 +191,103 @@ fn host_examples_preserve_free_form_text_and_cannot_set_authority() {
         }
     }
 }
+/// Compile the approved examples, then judge the body of a candidate with the generated
+/// regression, as a run does. Panics on a test error, which is neither pass nor fail.
+fn judge(examples: &[String], body: &str) -> Vec<bool> {
+    let d = workspace();
+    let text = format!("Fix the count\n{}", examples.join("\n"));
+    let v = ask(d.path(), &text, "claude", true);
+    let regression = &v["preview"]["task"]["job"]["regions"][0]["regression"];
+    let root = d.path().join("project");
+    fs::write(root.join("scripts/__init__.py"), "").unwrap();
+    fs::write(
+        root.join("scripts/stock.py"),
+        format!("def count(n):\n    return {body}\n"),
+    )
+    .unwrap();
+    fs::write(root.join("tests/test_it.py"), regression.as_str().unwrap()).unwrap();
+    let out = Command::new("/usr/bin/python3")
+        .args(["-B", "-m", "unittest", "-v", "tests/test_it.py"])
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    let log = String::from_utf8(out.stderr).unwrap();
+    (0..examples.len())
+        .map(|i| {
+            let line = log
+                .lines()
+                .find(|l| l.starts_with(&format!("test_case_{i} ")))
+                .unwrap_or_else(|| panic!("{log}"));
+            match line.rsplit(' ').next() {
+                Some("ok") => true,
+                Some("FAIL") => false,
+                _ => panic!("{log}"),
+            }
+        })
+        .collect()
+}
+/// Judge pairs of an approved value in JSON and a returned value in Python.
+fn accepted(cases: &[(&str, &str)]) -> Vec<bool> {
+    let examples: Vec<_> = (cases.iter().enumerate())
+        .map(|(i, (approved, _))| format!("stock.count({i}) -> {approved}"))
+        .collect();
+    let returned: Vec<_> = cases.iter().map(|(_, returned)| *returned).collect();
+    judge(&examples, &format!("[{}][n]", returned.join(", ")))
+}
+#[test]
+fn wrong_value_inside_a_list_or_map_is_refused() {
+    let cases = [
+        ("[true]", "[1]"),
+        ("[1]", "[True]"),
+        ("[1]", "[1.0]"),
+        ("[1.0]", "[1]"),
+        ("[[0, [false]]]", "[[0, [0]]]"),
+        (r#"{"paid": true}"#, "{'paid': 1}"),
+        (r#"{"total": 1}"#, "{'total': 1.0}"),
+        (
+            r#"{"lines": [{"open": false}]}"#,
+            "{'lines': [{'open': 0}]}",
+        ),
+        ("[[1]]", "[(1,)]"),
+        ("[1, 2]", "[1]"),
+        // A neighbour of a large number is a different number.
+        ("[18446744073709551617]", "[2**64]"),
+    ];
+    for (case, passed) in cases.iter().zip(accepted(&cases)) {
+        assert!(!passed, "{case:?}");
+    }
+}
+#[test]
+fn correct_nested_value_passes() {
+    let cases = [
+        ("[]", "[]"),
+        ("{}", "{}"),
+        ("[true, 1, 1.0, null, \"ა\"]", "[True, 1, 1.0, None, 'ა']"),
+        // The order of the names in a map has no meaning.
+        (
+            r#"{"a": [1, {"b": false}], "c": 2.5}"#,
+            "{'c': 2.5, 'a': [1, {'b': False}]}",
+        ),
+        // Larger than 64 bits. Python holds it exactly.
+        ("[18446744073709551616]", "[2**64]"),
+        // A single value keeps its own check.
+        ("7", "7"),
+    ];
+    for (case, passed) in cases.iter().zip(accepted(&cases)) {
+        assert!(passed, "{case:?}");
+    }
+}
+#[test]
+fn arguments_reach_the_candidate_as_approved() {
+    let examples = [
+        r#"stock.count(18446744073709551617) -> "18446744073709551617""#,
+        r#"stock.count(2.493307144426866e-08) -> "2.493307144426866e-08""#,
+        r#"stock.count(-0) -> "0""#,
+        r#"stock.count( {"b": 1, "a": [2, 3]} ) -> "{'b': 1, 'a': [2, 3]}""#,
+        r#"stock.count("a  \" \\") -> "'a  \" \\\\'""#,
+    ]
+    .map(String::from);
+    for (example, passed) in examples.iter().zip(judge(&examples, "repr(n)")) {
+        assert!(passed, "{example}");
+    }
+}
