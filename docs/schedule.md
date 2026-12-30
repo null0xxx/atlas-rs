@@ -164,15 +164,15 @@ Parallel was faster in all three pairs, by 13.9 seconds or 16% on average. Seria
 
 ## Review waves
 
-Critics run as three and then one, or as one wave of three for a single region. [ADR 0002](adr/0002-concurrent-critics.md) records the choice and the [law](../LAW.md) the rules. The numbers here are from one run of the offline check on the changed kernel. A critic in the stand-in waits 0.1 seconds, so they show the schedule and not a saving.
+Critics run as three and then one, or as one wave of three for a single region. [ADR 0002](adr/0002-concurrent-critics.md) records the choice and the [law](../LAW.md) the rules. The [numbers](schedule-waves.json) come from the complete audit of the changed kernel. A critic in the stand-in waits 0.1 seconds, so they show the schedule and not a saving.
 
 | Graph | Serial seconds | Parallel seconds | Peak coders | Peak critics |
 | --- | ---: | ---: | ---: | ---: |
-| Two independent files | 3.648 | 2.307 | 2 | 3 |
-| Three independent files | 4.891 | 2.485 | 3 | 3 |
-| Six independent files | 8.573 | 4.207 | 3 | 3 |
-| Chain of two | 3.676 | 3.266 | 1 | 3 |
-| Diamond of four | 6.134 | 4.816 | 2 | 3 |
+| Two independent files | 3.602 | 2.309 | 2 | 3 |
+| Three independent files | 4.872 | 2.459 | 3 | 3 |
+| Six independent files | 8.678 | 4.109 | 3 | 3 |
+| Chain of two | 3.626 | 3.423 | 1 | 3 |
+| Diamond of four | 6.160 | 4.794 | 2 | 3 |
 
 - Both schedules gave the same candidate tree and findings.
 - Batch width and arrival order leave no trace in the history when the memory samples are equal. A Rust test covers all six orders of a full wave.

@@ -14,7 +14,7 @@ A request to continue authorizes the offline work below, in order. A request for
 
 ## Where things stand
 
-v0.21.0 is on GitHub `master`, with no tag or release. Steps 1 to 5 of v0.22 are committed after it. Check with Git whether they are pushed. The version stays 0.21.0 until the milestone is complete. Issues #1 to #4 are closed and none are open. The complete offline audit passed with steps 1 and 2. After step 3 the harness tests and the full schedule check were rerun. The audit was not. [The study](docs/schedule.md) holds the evidence. The findings that shape the next step are:
+v0.21.0 is on GitHub `master`, with no tag or release. Steps 1 to 5 of v0.22 are committed after it. Check with Git whether they are pushed. The version stays 0.21.0 until the milestone is complete. Issues #1 to #4 are closed and none are open. The complete offline audit passed on `effe35f`, which contains all five steps. [The study](docs/schedule.md) holds the evidence. The findings that shape the next step are:
 
 - Coders in one dependency wave overlap, and critics run in waves of at most three. Scout and Planner run alone.
 - Parallel coders were 13% faster in three pairs on two files and 16% faster in three pairs on three independent files. Tokens did not change. The samples are small.
@@ -43,7 +43,7 @@ Expect 112 Rust tests and 26 harness tests. Explain any difference before editin
 4. **Done, one question open.** 54 approved calls, six Ready runs, all 153 tests each. Whether the constant directory affects elapsed time was not tested under control. See [the results](docs/schedule.md#live-comparison-of-the-independent-job-2026-12-30).
 5. **Implemented, not measured live.** Critics run in review waves of at most three. See [ADR 0002](docs/adr/0002-concurrent-critics.md) and [the study](docs/schedule.md#review-waves). The live comparison needs approval: three pairs of the independent job are 54 calls, with `$ATLAS_WORK/v22/live/kernel` as the serial-critic arm.
 
-Before raising the version, check MEMORY.md for the state of the two-axis review and the full audit.
+The two-axis review and the full audit are done. Next are the live comparison, if approved, and the 0.22.0 release preparation.
 
 ## Working method
 
