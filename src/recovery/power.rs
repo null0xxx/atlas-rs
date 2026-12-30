@@ -10,6 +10,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     ffi::OsString,
     fs,
+    ops::Range,
     os::unix::fs::OpenOptionsExt,
     sync::{Arc, Mutex},
 };
@@ -21,11 +22,23 @@ enum Node {
     File(Vec<u8>),
     Dir(BTreeMap<OsString, Node>),
 }
+type Names = BTreeMap<OsString, u64>;
 /// One change of the names in a folder. Files and folders are known by their inode.
 #[derive(Clone, Debug)]
 enum Change {
     Add(OsString, u64),
     Rename(OsString, OsString, u64),
+}
+impl Change {
+    fn apply(&self, names: &mut Names) {
+        match self {
+            Change::Add(name, inode) => names.insert(name.clone(), *inode),
+            Change::Rename(from, to, inode) => {
+                names.remove(from);
+                names.insert(to.clone(), *inode)
+            }
+        };
+    }
 }
 enum Inode {
     File {
@@ -35,7 +48,7 @@ enum Inode {
         flushed: bool,
     },
     Dir {
-        flushed: BTreeMap<OsString, u64>,
+        flushed: Names,
         pending: Vec<Change>,
     },
 }
@@ -47,6 +60,8 @@ struct Moment {
     sent: Vec<(Id, String)>,
     /// The largest number of answers that were handed on.
     answers: usize,
+    /// The session was reported as created.
+    session: bool,
 }
 #[derive(Default)]
 struct Model {
@@ -55,14 +70,15 @@ struct Model {
     told: Option<u64>,
     sent: Vec<(Id, String)>,
     answers: usize,
+    session: bool,
     /// The step at which the frozen context was saved.
     pinned: Option<usize>,
     moments: Vec<Moment>,
     steps: usize,
     /// Steps at which a flush had something to save, and whether it was a folder.
     useful: Vec<(usize, bool)>,
-    /// This step reports an error. A kill directly before the step leaves the same disk.
-    fails: Option<usize>,
+    /// These steps report an error. A kill directly before the first leaves the same disk.
+    fails: Range<usize>,
     /// This flush reports success and does nothing.
     forgets: Option<usize>,
 }
@@ -84,16 +100,9 @@ impl Model {
                 for kept in 0..1usize << pending.len() {
                     let mut names = flushed.clone();
                     for (i, change) in pending.iter().enumerate() {
-                        if kept & (1 << i) == 0 {
-                            continue;
+                        if kept & (1 << i) != 0 {
+                            change.apply(&mut names);
                         }
-                        match change {
-                            Change::Add(name, inode) => names.insert(name.clone(), *inode),
-                            Change::Rename(from, to, inode) => {
-                                names.remove(from);
-                                names.insert(to.clone(), *inode)
-                            }
-                        };
                     }
                     let mut folders = vec![BTreeMap::new()];
                     for (name, inode) in names {
@@ -124,11 +133,12 @@ impl Model {
             told: self.told,
             sent: self.sent.clone(),
             answers: self.answers,
+            session: self.session,
         });
     }
     fn step(&mut self) -> std::io::Result<()> {
         self.steps += 1;
-        if self.fails == Some(self.steps) {
+        if self.fails.contains(&self.steps) {
             return Err(std::io::ErrorKind::StorageFull.into());
         }
         Ok(())
@@ -231,13 +241,7 @@ impl Disk for Power {
                     let useful = !pending.is_empty();
                     if !forgets {
                         for change in pending.drain(..) {
-                            match change {
-                                Change::Add(name, inode) => flushed.insert(name, inode),
-                                Change::Rename(from, to, inode) => {
-                                    flushed.remove(&from);
-                                    flushed.insert(to, inode)
-                                }
-                            };
+                            change.apply(flushed);
                         }
                     }
                     (useful, true)
@@ -252,6 +256,7 @@ impl Disk for Power {
     }
 }
 
+const REQUEST: &[u8] = b"the frozen request";
 /// A provider that never answers the first request with the text "second".
 struct Provider(Power);
 impl Backend for Provider {
@@ -298,7 +303,12 @@ impl Life<'_> {
         self.root.join("session/state")
     }
     fn begin(&self) -> Result<(), String> {
-        disk::private_dir(&self.disk, &self.root.join("session")).map_err(io)?;
+        let session = self.root.join("session");
+        disk::session(&self.disk, &session, "request.json", REQUEST).map_err(io)?;
+        self.disk.on(|m| {
+            m.session = true;
+            m.moment();
+        });
         let disk = Box::new(self.disk.clone());
         let run = Id::digest(b"run");
         let store = Store::create_on(disk, &self.state(), self.project, "owner", run)?;
@@ -405,13 +415,27 @@ fn survives(moments: &[Moment], project: Option<&Path>) -> Result<usize, String>
     let mut seen = BTreeSet::new();
     let mut continued = BTreeSet::new();
     for moment in moments {
+        let calls: BTreeSet<_> = moment.sent.iter().map(|(id, _)| id.0).collect();
+        if calls.len() != moment.sent.len() {
+            return Err("a call was sent twice".into());
+        }
         for node in &moment.left {
-            if !seen.insert((node, moment.told, moment.sent.len(), moment.answers)) {
+            let promised = (
+                moment.told,
+                moment.sent.len(),
+                moment.answers,
+                moment.session,
+            );
+            if !seen.insert((node, promised)) {
                 continue;
             }
             let dir = tempfile::tempdir().unwrap();
             let root = dir.path().join("root");
             restore(node, &root);
+            let request = fs::read(root.join("session/request.json"));
+            if moment.session && request.ok().as_deref() != Some(REQUEST) {
+                return Err("the request is lost".into());
+            }
             let store = match Store::open(&root.join("session/state"), "owner") {
                 Ok(store) => store,
                 Err(_) if moment.told.is_none() && moment.sent.is_empty() => continue,
@@ -458,8 +482,9 @@ fn survives(moments: &[Moment], project: Option<&Path>) -> Result<usize, String>
     }
     Ok(seen.len())
 }
-/// Lives through one run with at most one failing step and one forgotten flush.
-fn live(fails: Option<usize>, forgets: Option<usize>) -> (Model, TempDir) {
+const NEVER: Range<usize> = 0..0;
+/// Lives through one run with some failing steps and at most one forgotten flush.
+fn live(fails: Range<usize>, forgets: Option<usize>) -> (Model, TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let (root, project) = (dir.path().join("root"), dir.path().join("project"));
     fs::create_dir(&root).unwrap();
@@ -484,14 +509,15 @@ fn live(fails: Option<usize>, forgets: Option<usize>) -> (Model, TempDir) {
     (model, dir)
 }
 
-/// Runs the cases on four threads, because every command reads its own program file.
-fn each(cases: Vec<(Option<usize>, Option<usize>)>, check: impl Fn(Model, &Path) + Sync) {
+type Case = (Range<usize>, Option<usize>);
+/// Runs the cases on four threads. They are slow, because every command hashes the program.
+fn each(cases: Vec<Case>, check: impl Fn(Model, &Path) + Sync) {
     std::thread::scope(|s| {
         for part in 0..4 {
             let (cases, check) = (&cases, &check);
             s.spawn(move || {
-                for &(fails, forgets) in cases.iter().skip(part).step_by(4) {
-                    let (model, dir) = live(fails, forgets);
+                for (fails, forgets) in cases.iter().skip(part).step_by(4) {
+                    let (model, dir) = live(fails.clone(), *forgets);
                     check(model, &dir.path().join("project"));
                 }
             });
@@ -501,32 +527,37 @@ fn each(cases: Vec<(Option<usize>, Option<usize>)>, check: impl Fn(Model, &Path)
 
 #[test]
 fn a_run_survives_a_power_cut_at_every_step() {
-    let (model, dir) = live(None, None);
+    let (model, dir) = live(NEVER, None);
     let project = dir.path().join("project");
     assert_eq!(model.sent.len(), 3);
     assert!(survives(&model.moments, Some(&project)).unwrap() > 30);
 }
 #[test]
 fn a_run_survives_a_kill_and_a_later_power_cut() {
-    let steps = live(None, None).0.steps;
-    each(
-        (1..=steps).map(|n| (Some(n), None)).collect(),
-        |model, _| {
-            survives(&model.moments, None)
-                .unwrap_or_else(|e| panic!("step {:?} fails: {e}", model.fails));
-        },
-    );
+    let steps = live(NEVER, None).0.steps;
+    // With two failing steps the flush of the next command can fail as well.
+    let cases = (1..=steps).flat_map(|n| [(n..n + 1, None), (n..n + 2, None)]);
+    each(cases.collect(), |model, project| {
+        let project = (model.fails.len() == 1).then_some(project);
+        survives(&model.moments, project)
+            .unwrap_or_else(|e| panic!("steps {:?} fail: {e}", model.fails));
+    });
 }
 #[test]
 fn no_flush_can_be_forgotten() {
-    let whole = live(None, None).0;
-    assert_eq!(whole.useful.len(), 18);
-    let mut cases: Vec<_> = whole.useful.iter().map(|&(n, _)| (None, Some(n))).collect();
+    let whole = live(NEVER, None).0;
+    // Two folders and nine saved files with two flushes each.
+    assert_eq!(whole.useful.len(), 20);
+    let mut cases: Vec<_> = whole
+        .useful
+        .iter()
+        .map(|&(n, _)| (NEVER, Some(n)))
+        .collect();
     // A command that is killed before it flushed the folder leaves this to the next one.
-    // The first two make the folders. There is no record yet, so no next command either.
-    let folders = whole.useful.iter().filter(|(_, folder)| *folder).skip(2);
-    cases.extend(folders.map(|&(n, _)| (Some(n), Some(n + 1))));
-    assert_eq!(cases.len(), 26);
+    // The first three prepare the folders. There is no record yet, so no next command either.
+    let folders = whole.useful.iter().filter(|(_, folder)| *folder).skip(3);
+    cases.extend(folders.map(|&(n, _)| (n..n + 1, Some(n + 1))));
+    assert_eq!(cases.len(), 28);
     let unnoticed = Mutex::new(vec![]);
     each(cases, |model, _| {
         if survives(&model.moments, None).is_ok() {
@@ -535,20 +566,20 @@ fn no_flush_can_be_forgotten() {
     });
     // Nothing is said or sent between saving the frozen context and the reservation, whose
     // flush covers both. The same line of the store saves every other state.
-    assert_eq!(unnoticed.into_inner().unwrap(), [(None, whole.pinned)]);
+    assert_eq!(unnoticed.into_inner().unwrap(), [(NEVER, whole.pinned)]);
 }
 #[test]
 fn the_real_disk_really_flushes() {
-    // Linux refuses to flush a pipe. Only a flush that reaches the kernel can report this.
-    let (pipe, _other) = std::io::pipe().unwrap();
-    let pipe = File::from(std::os::fd::OwnedFd::from(pipe));
-    assert!(Linux.flush(&pipe).is_err());
+    // Linux cannot flush what lies in /proc. Only a flush that reaches it can report this.
+    for path in ["/proc/self/status", "/proc/self"] {
+        assert!(Linux.flush(&File::open(path).unwrap()).is_err(), "{path}");
+    }
     let dir = tempfile::tempdir().unwrap();
     Linux.flush(&File::open(dir.path()).unwrap()).unwrap();
 }
 #[test]
 fn a_damaged_record_is_never_read_as_another_one() {
-    let (_, dir) = live(None, None);
+    let (_, dir) = live(NEVER, None);
     let state = dir.path().join("root/session/state");
     let file = state.join("checkpoint.json");
     let whole = fs::read(&file).unwrap();

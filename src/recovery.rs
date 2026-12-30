@@ -128,10 +128,10 @@ fn lock(dir: &Path) -> Result<Lock, String> {
     f.try_lock().map_err(|_| "recovery busy")?;
     Ok(Lock(f))
 }
-/// Makes the private folder around a store. Its name must survive a power cut as well,
-/// otherwise the record disappears together with it.
-pub fn private_dir(dir: &Path) -> Result<(), String> {
-    disk::private_dir(&Linux, dir).map_err(io)
+/// Makes the private folder that will hold a store, with the file that the run depends on.
+/// Both survive a power cut, otherwise the record could disappear together with them.
+pub fn create_session(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
+    disk::session(&Linux, dir, name, bytes).map_err(io)
 }
 impl State {
     fn overrun(&self) -> bool {
@@ -156,13 +156,7 @@ impl Store {
     ) -> Result<Self, String> {
         let owner = owner_id(owner)?;
         check(run.valid(), "missing run identity")?;
-        let parent = dir.parent().ok_or("missing parent")?;
-        let parent = if parent.as_os_str().is_empty() {
-            Path::new(".")
-        } else {
-            parent
-        };
-        let parent = parent.canonicalize().map_err(io)?;
+        let parent = disk::parent(dir).and_then(Path::canonicalize).map_err(io)?;
         check(
             !parent.starts_with(project.canonicalize().map_err(io)?),
             "store must be outside project",
@@ -260,12 +254,14 @@ impl Store {
         self.frame.head = hash(s)?;
         let bytes = serde_json::to_vec(&self.frame).map_err(|_| "encoding failed")?;
         check(bytes.len() <= MAX as usize, "checkpoint too large")?;
-        let staged = self.disk.write(&self.dir, &bytes).map_err(io)?;
-        self.disk.flush(staged.as_file()).map_err(io)?;
-        self.disk
-            .replace(staged, &self.dir.join("checkpoint.json"))
-            .map_err(io)?;
-        self.disk.flush(&self.lock.0).map_err(io)?;
+        disk::save(
+            &*self.disk,
+            &self.dir,
+            &self.lock.0,
+            "checkpoint.json",
+            &bytes,
+        )
+        .map_err(io)?;
         self.poisoned = false;
         Ok(())
     }

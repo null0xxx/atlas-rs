@@ -149,11 +149,8 @@ fn ask(
             return Err("request not compiled".into());
         }
     };
-    atlas_kernel::recovery::private_dir(&dir)?;
-    let mut file = fs::File::create_new(dir.join("request.json")).map_err(io)?;
-    file.write_all(&serde_json::to_vec(&q).map_err(|_| "encoding")?)
-        .map_err(io)?;
-    file.sync_all().map_err(io)?;
+    let request = serde_json::to_vec(&q).map_err(|_| "encoding")?;
+    atlas_kernel::recovery::create_session(&dir, "request.json", &request)?;
     println!(
         "{}",
         serde_json::to_string_pretty(
