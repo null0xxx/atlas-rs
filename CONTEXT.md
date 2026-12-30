@@ -21,3 +21,9 @@ Atlas organizes code changes, independent review and verification.
 **Physical batch** is the group of calls that is admitted, reserved and launched together.
 
 **Review wave** is a physical batch of critics. Its members never see each other's replies.
+
+**Candidate** is the exact project state that was verified, including the generated regressions.
+
+**Call approval** allows a run to send a set number of requests to a provider. It never allows a write.
+
+**Apply approval** is a person's decision to write one candidate to the project. It is bound to a digest of that change.

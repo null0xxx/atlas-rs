@@ -6,7 +6,7 @@ Prepared 2026-12-30. Every claim here was true then. Check Git, issues and the w
 
 You maintain Atlas RS across versions. Read this file, then [AGENTS.md](AGENTS.md), [MEMORY.md](MEMORY.md) and [LAW.md](LAW.md). Reply to the owner in their language. Keep everything in the repository in English.
 
-A request to continue authorizes offline work on the milestone the owner has chosen. None is chosen yet, so ask first. A request for status or a handoff authorizes reading only. Three things always need the owner's explicit yes, each time:
+A request to continue authorizes offline design work on v0.23 item 1. Code needs an accepted ADR first. A request for status or a handoff authorizes reading only. Three things always need the owner's explicit yes, each time:
 
 - **Live calls.** Name the model, the number of calls and the spending ceiling first. Every earlier approval is used up.
 - **Anything on GitHub.** Pushes, issues, tags and releases.
@@ -36,11 +36,11 @@ python3 -IB tools/test_live.py
 
 Expect 112 Rust tests and 26 harness tests. Explain any difference before editing.
 
-## Proposals for v0.23
+## Proposed v0.23 work
 
-The owner has not chosen between these.
+The owner chose item 1 for design on 2026-12-30. Its open choices come first. The other items were not chosen.
 
-1. **Apply a verified candidate safely.** `Ready` is only a proposal today and a person must copy the change. Design a separate command that needs an explicit human approval, checks that the project, candidate and policy are unchanged, writes under a lock, and can undo the write. LAW.md sections V and VI already set the conditions. Start with a design and an ADR. This is the largest gap for practical use.
+1. **Apply a verified candidate safely.** [ADR 0003](docs/adr/0003-apply-a-verified-candidate.md) is a proposal. Do not implement it, and do not change LAW.md, before the owner has answered its four open choices and accepted it.
 2. **Propose the three Atlas v5 repairs.** First bound the hunk count in `_changed_paths`. More than 4,300 digits makes `int()` raise, and the reference repair has the same gap. Add a withheld test for it. Changing the Atlas v5 repository needs its own approval.
 3. **Refill critic slots.** Option C in ADR 0002 projects 8 more seconds on the independent job. It needs a new state for calls that are reserved and not yet launched.
 
