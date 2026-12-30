@@ -11,9 +11,10 @@ GitHub `master` and the local checkout matched after the 2026-12-30 push of v0.1
 The common base was a5e84c2. Check GitHub before relying on any branch name. None of the following results alone closes an issue.
 
 - #13 at fbbbed7 exited 3 twice. Loopback bind was denied in plain processes. Bubblewrap could not create a namespace. Keep #14 blocked until both runs pass and the owner selects the projects.
-- #12, codex/s6, passed 171 Rust tests and 26 harness tests, formatting and Clippy. The interrupt check stopped at “first reply of the wave missing”. Execution and intent checks on this branch remain outstanding.
+- #12 overlaps PR #84 at a3ac872. Its directory test does not put data inside the record-shaped directory. The local branch codex/s6 passed 171 Rust tests and 26 harness tests, formatting and Clippy. The interrupt check stopped at “first reply of the wave missing”. Execution and intent checks on this branch remain outstanding.
 - #85 (S8) builds on #12. The codex/s8 branch passed 174 Rust and 26 harness tests, formatting and Clippy. The old-reader experiment used a counting worker only.
 - #81, codex/m1-53, includes the report and experimental tools. The specification diff is held separately for explicit owner approval. A private Rust test sees the test build only. A function correct only in that build can pass.
+- #18, codex/m1-06, reproduced an unseen lost write in three filter-free fast forwards. See experiments/m0/accept_window.py on that branch. Section 5.4 remains unresolved. TLC has not run.
 - #56, codex/m1-44, checks recorded usage of the B11 subtract task. It is not a sealed gate task.
 - The codex/m0-facts branch records Git races, model usage and the bounded kernel experiment. Q3 rules out relying on Git for exclusion. A measured answer may inform a model before the owner approves the corresponding specification edit.
 - Skills used across this work include ask-matt, implement, tdd, code-review, prototype and research. Independent reviewers read the local changes. Always review the repaired version afresh.
