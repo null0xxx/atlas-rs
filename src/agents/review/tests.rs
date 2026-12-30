@@ -17,7 +17,9 @@ const CRITICS: [Role; 4] = [
 #[derive(Clone)]
 struct Desk<'a> {
     width: usize,
-    reverse: bool,
+    parallel: bool,
+    /// Arrival order of a full wave.
+    order: [usize; 3],
     bodies: BTreeMap<Role, Option<String>>,
     batches: &'a RefCell<Vec<Vec<Role>>>,
     prompts: &'a RefCell<Vec<String>>,
@@ -42,7 +44,7 @@ fn answer(t: &Ticket, request: Id, prompt: &str, body: String) -> Answer {
 }
 impl Backend for Desk<'_> {
     fn parallel(&self) -> bool {
-        true
+        self.parallel
     }
     fn capacity(&self, ready: usize) -> Result<Permit, String> {
         Ok(Permit::of(ready.min(self.width)))
@@ -59,10 +61,7 @@ impl Backend for Desk<'_> {
         self.batches
             .borrow_mut()
             .push(work.iter().map(|(t, _, _)| t.role).collect());
-        let mut arrived: Vec<_> = work.iter().collect();
-        if self.reverse {
-            arrived.reverse();
-        }
+        let arrived = self.order.iter().filter_map(|&i| work.get(i));
         let mut lost = Ok(());
         for (t, id, p) in arrived {
             self.prompts.borrow_mut().push(p.to_string());
@@ -88,7 +87,9 @@ fn clean(n: usize) -> BTreeMap<Role, Option<String>> {
 struct Trial {
     n: usize,
     width: usize,
-    reverse: bool,
+    parallel: bool,
+    /// Arrival order of a full wave.
+    order: [usize; 3],
     grant: usize,
     bodies: BTreeMap<Role, Option<String>>,
     available: fn() -> Option<u64>,
@@ -98,7 +99,8 @@ impl Trial {
         Self {
             n,
             width: 3,
-            reverse: false,
+            parallel: true,
+            order: [0, 1, 2],
             grant: 12,
             bodies: clean(n),
             available: || Some(4096),
@@ -117,10 +119,10 @@ struct Seen {
     batches: Vec<Vec<Role>>,
     prompts: Vec<String>,
 }
-struct Desktop {
+struct Bench {
     dir: tempfile::TempDir,
 }
-impl Desktop {
+impl Bench {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir(dir.path().join("project")).unwrap();
@@ -137,13 +139,28 @@ impl Desktop {
             Store::create(&state, &project, "owner", Id::digest(b"run")).unwrap()
         }
     }
+    /// Supply the receipt of the only uncertain call.
+    fn settle(&self) -> Role {
+        let mut store = self.store();
+        let status = store.status();
+        let [pending] = status["pending"].as_array().unwrap().as_slice() else {
+            panic!("one uncertain call expected")
+        };
+        let ticket: Ticket = serde_json::from_value(pending["ticket"].clone()).unwrap();
+        let request = serde_json::from_value(pending["request"].clone()).unwrap();
+        store
+            .reconcile(answer(&ticket, request, "late", verdict(2, None).unwrap()))
+            .unwrap();
+        ticket.role
+    }
     /// Take a candidate with green machine checks through its review.
     fn run(&self, t: Trial) -> Seen {
         let (batches, prompts) = Default::default();
         let mut store = self.store();
         let desk = Desk {
             width: t.width,
-            reverse: t.reverse,
+            parallel: t.parallel,
+            order: t.order,
             bodies: t.bodies.clone(),
             batches: &batches,
             prompts: &prompts,
@@ -279,35 +296,49 @@ fn trial(durable: Durable<'_, Desk<'_>>, t: &Trial) -> Result<Done, String> {
 
 #[test]
 fn critics_fill_waves_of_at_most_three() {
-    let seen = Desktop::new().run(Trial::new(2));
+    let seen = Bench::new().run(Trial::new(2));
     assert_eq!(seen.result.unwrap().phase, Phase::Ready);
     assert_eq!(seen.batches, [CRITICS[..3].to_vec(), CRITICS[3..].to_vec()]);
-    let seen = Desktop::new().run(Trial::new(1));
+    let seen = Bench::new().run(Trial::new(1));
     assert_eq!(seen.result.unwrap().phase, Phase::Ready);
     assert_eq!(seen.batches, [CRITICS[..3].to_vec()]);
 }
 #[test]
 fn width_and_arrival_order_leave_no_trace() {
-    let run = |width, reverse| {
-        let mut bodies = clean(2);
-        bodies.insert(CodeQualityCritic, verdict(2, Some("Low")));
-        Desktop::new()
+    // Each critic answers differently, so a swapped reply would change the head.
+    let severities = [Some("Medium"), Some("Low"), None, Some("Low")];
+    let run = |width, order| {
+        let mut bodies: BTreeMap<_, _> = CRITICS
+            .into_iter()
+            .zip(severities.map(|s| verdict(2, s)))
+            .collect();
+        bodies.insert(
+            CodeQualityCritic,
+            Some(r#"{"examined":[1,0],"issues":[]}"#.into()),
+        );
+        Bench::new()
             .run(Trial {
                 width,
-                reverse,
+                order,
                 bodies,
                 ..Trial::new(2)
             })
             .result
             .unwrap()
     };
-    let serial = run(1, false);
-    assert_eq!(
-        (serial.phase, &serial.findings[..]),
-        (Phase::Ready, &CRITICS[..])
-    );
-    for (width, reverse) in [(2, false), (2, true), (3, false), (3, true)] {
-        assert_eq!(run(width, reverse), serial);
+    let serial = run(1, [0, 1, 2]);
+    assert_eq!(serial.phase, Phase::Ready);
+    assert_eq!(serial.findings, CRITICS);
+    for order in [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ] {
+        assert_eq!(run(3, order), serial);
+        assert_eq!(run(2, order), serial);
     }
 }
 #[test]
@@ -316,7 +347,7 @@ fn any_blocking_critic_wins_and_every_critic_still_reports() {
         for severity in ["High", "Critical"] {
             let mut bodies = clean(2);
             bodies.insert(role, verdict(2, Some(severity)));
-            let seen = Desktop::new().run(Trial {
+            let seen = Bench::new().run(Trial {
                 bodies,
                 ..Trial::new(2)
             });
@@ -334,7 +365,7 @@ fn missing_or_malformed_review_never_completes() {
         for body in [None, Some("{}".into()), Some(partial.clone())] {
             let mut bodies = clean(2);
             bodies.insert(role, body);
-            let seen = Desktop::new().run(Trial {
+            let seen = Bench::new().run(Trial {
                 bodies,
                 ..Trial::new(2)
             });
@@ -344,29 +375,18 @@ fn missing_or_malformed_review_never_completes() {
 }
 #[test]
 fn lost_critic_keeps_siblings_and_resumes_at_another_width() {
-    let desk = Desktop::new();
+    let bench = Bench::new();
     let mut bodies = clean(2);
     bodies.insert(CorrectnessCritic, None);
-    let seen = desk.run(Trial {
+    let seen = bench.run(Trial {
         bodies,
         ..Trial::new(2)
     });
     assert!(seen.result.is_err());
     assert_eq!(seen.batches, [CRITICS[..3].to_vec()]);
-    let mut store = desk.store();
-    let status = store.status();
-    assert_eq!(status["answered"], 6);
-    let [pending] = status["pending"].as_array().unwrap().as_slice() else {
-        panic!("one uncertain call expected")
-    };
-    assert_eq!(pending["ticket"]["role"], json!(CorrectnessCritic));
-    let ticket: Ticket = serde_json::from_value(pending["ticket"].clone()).unwrap();
-    let request = serde_json::from_value(pending["request"].clone()).unwrap();
-    store
-        .reconcile(answer(&ticket, request, "late", verdict(2, None).unwrap()))
-        .unwrap();
-    drop(store);
-    let seen = desk.run(Trial {
+    assert_eq!(bench.store().status()["answered"], 6);
+    assert_eq!(bench.settle(), CorrectnessCritic);
+    let seen = bench.run(Trial {
         width: 1,
         ..Trial::new(2)
     });
@@ -374,16 +394,46 @@ fn lost_critic_keeps_siblings_and_resumes_at_another_width() {
     assert_eq!(seen.batches, [vec![IntegrationCritic]]);
 }
 #[test]
+fn run_interrupted_at_one_width_continues_at_another() {
+    for (before, after, first, rest) in [
+        (1, 3, vec![CorrectnessCritic], vec![CRITICS[1..].to_vec()]),
+        (
+            2,
+            1,
+            CRITICS[..2].to_vec(),
+            vec![vec![SecurityCritic], vec![IntegrationCritic]],
+        ),
+    ] {
+        let bench = Bench::new();
+        let mut bodies = clean(2);
+        bodies.insert(CorrectnessCritic, None);
+        let seen = bench.run(Trial {
+            width: before,
+            bodies,
+            ..Trial::new(2)
+        });
+        assert!(seen.result.is_err());
+        assert_eq!(seen.batches, [first]);
+        bench.settle();
+        let seen = bench.run(Trial {
+            width: after,
+            ..Trial::new(2)
+        });
+        assert_eq!(seen.result.unwrap().phase, Phase::Ready);
+        assert_eq!(seen.batches, rest);
+    }
+}
+#[test]
 fn allowance_can_end_inside_the_review() {
-    let desk = Desktop::new();
-    let seen = desk.run(Trial {
+    let bench = Bench::new();
+    let seen = bench.run(Trial {
         grant: 6,
         ..Trial::new(2)
     });
     assert_eq!(seen.result.unwrap_err(), "local allowance exhausted");
     assert_eq!(seen.batches, [CRITICS[..2].to_vec()]);
-    assert_eq!(desk.store().status()["phase"], "paused");
-    let seen = desk.run(Trial {
+    assert_eq!(bench.store().status()["phase"], "paused");
+    let seen = bench.run(Trial {
         grant: 2,
         ..Trial::new(2)
     });
@@ -391,12 +441,19 @@ fn allowance_can_end_inside_the_review() {
     assert_eq!(seen.batches, [CRITICS[2..].to_vec()]);
 }
 #[test]
-fn open_leases_count_against_available_memory() {
-    // 512 MiB stay free and every open lease holds 256 MiB.
-    let enough: fn() -> Option<u64> = || Some(512 + 4 * 256);
-    let short: fn() -> Option<u64> = || Some(512 + 4 * 256 - 1);
-    for (available, ok) in [(enough, true), (short, false)] {
-        let seen = Desktop::new().run(Trial {
+fn only_critics_that_may_overlap_count_against_memory() {
+    // 512 MiB stay free and every running critic holds 256 MiB. A sequential host
+    // needs no more than one critic at a time.
+    type Sample = fn() -> Option<u64>;
+    let cases: [(bool, Sample, bool); 3] = [
+        (true, || Some(512 + 3 * 256), true),
+        (true, || Some(512 + 3 * 256 - 1), false),
+        (false, || Some(512 + 256), true),
+    ];
+    for (parallel, available, ok) in cases {
+        let seen = Bench::new().run(Trial {
+            parallel,
+            width: if parallel { 3 } else { 1 },
             available,
             ..Trial::new(2)
         });

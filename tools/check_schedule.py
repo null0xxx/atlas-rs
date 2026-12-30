@@ -81,11 +81,12 @@ def synthetic(folder, after, values, limit=None):
 def bodies(after, values):
     slots = list(range(len(after)))
     review = dict(examined=slots, issues=[])
+    remark = dict(examined=slots, issues=[dict(slot=0, severity='Low', evidence='stand-in remark')])
     out = {f'EliteCoder{i}': dict(replacement=f'def amount():\n    return {v}')
            for i, v in enumerate(values)}
     return out | dict(ContextScout=dict(selected=slots),
                       Planner=dict(nodes=[dict(slot=i, after=a) for i, a in enumerate(after)]),
-                      CorrectnessCritic=review, CodeQualityCritic=review, SecurityCritic=review,
+                      CorrectnessCritic=review, CodeQualityCritic=review, SecurityCritic=remark,
                       IntegrationCritic=review)
 
 
@@ -125,6 +126,7 @@ def compare(kernel, tmp):
         assert rows['serial']['concurrency'] == rows['serial']['coders'] == rows['serial']['critics'] == 1
         assert rows['parallel']['coders'] == widths[name] and rows['parallel']['critics'] == 3, (name, rows)
         assert rows['serial']['findings'] == rows['parallel']['findings']
+        assert [len(issues) for _, issues in rows['serial']['findings']] == [0, 0, 1, 0]
         assert rows['serial']['tree'] == rows['parallel']['tree']
         assert rows['serial']['tokens'] == rows['parallel']['tokens']
         report[name] = {k: {f: r[f] for f in ('calls', 'trial_seconds', 'coders', 'critics', 'concurrency',
@@ -396,7 +398,9 @@ def independent(kernel, atlas, tmp):
         report['alone'][region['file']] = row['active']
         old, new = shortcuts[region['file']]
         assert code.count(old) == 1
-        assert not evaluate(kernel, atlas, only, [code.replace(old, new)])[1], region['file']
+        shortcut = [code.replace(old, new)]
+        assert evaluate(kernel, atlas, only, shortcut, withheld=False)[1], region['file']
+        assert not evaluate(kernel, atlas, only, shortcut)[1], region['file']
     report['shortcuts_failed'] = len(shortcuts)
     for schedule in ('serial', 'parallel'):
         tool('live_trial.py', 'rust-'+schedule, kernel, atlas, task, folder/schedule)

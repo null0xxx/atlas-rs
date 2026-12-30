@@ -1,9 +1,6 @@
 //! Independent critics of one verified candidate.
 use super::*;
 
-/// Kernel accounting per open lease. The worker pool enforces the actual limits.
-const LEASE_MIB: u64 = 256;
-
 pub(super) struct Candidate<'a> {
     pub catalogue: &'a [Value],
     pub edits: &'a [Edit],
@@ -19,28 +16,20 @@ impl Candidate<'_> {
         k: &mut Kernel,
         history: &mut Vec<Event>,
     ) -> Result<Vec<(Role, Vec<Issue>)>, String> {
-        let ticket = k.ticket().ok_or("no ticket")?;
+        // A sample cannot show memory held by critics that are not running yet.
+        // Only critics that may overlap hold memory at the same time.
+        let overlap = if b.host.parallel() {
+            crate::weave::MAX_WIDTH
+        } else {
+            1
+        };
         let mut leases = vec![];
         for &(role, axis) in self.reviewers() {
             let check = role.check().unwrap();
-            // An open lease is reserved memory that the host sample cannot show yet.
-            let held = leases.len() as u64 * LEASE_MIB;
-            let cost = Cost {
-                available_mib: (b.available)().map(|mib| mib.saturating_sub(held)),
-                peak_mib: LEASE_MIB,
-                tokens: 1,
-            };
-            let action = Action::StartCheck {
-                ticket,
-                check,
-                cost,
-            };
-            leases.push((
-                role,
-                axis,
-                check,
-                push(k, history, Actor::Supervisor, action)?,
-            ));
+            let held = leases.len().min(overlap - 1) as u64 * CHECK_MIB;
+            let free = (b.available)().map(|mib| mib.saturating_sub(held));
+            let lease = start_with(k, history, check, cost_within(free))?;
+            leases.push((role, axis, check, lease));
         }
         let mut inputs = vec![];
         for &(role, axis, _, lease) in &leases {

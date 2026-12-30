@@ -7,7 +7,7 @@ Atlas RS coordinates seven software engineering roles on a single host or across
 ## Start here
 
 - [Live benchmark](docs/live.md) compares two real coding tasks and explains readiness limits.
-- [Schedules](docs/schedule.md) compares serial and parallel coders offline and in three live pairs.
+- [Schedules](docs/schedule.md) compares serial and parallel schedules offline and in six live pairs.
 - [Paired validation](docs/validation.md) compares legacy and Rust verification on the same tasks and documents the limits of the evidence.
 - [Engineering handoff](HANDOFF.md) covers the transfer contents, acceptance checks and open work.
 - [Persistent graph and role context](docs/persistent.md) explains the new commands, cache boundaries and measured costs.
@@ -59,7 +59,7 @@ The kernel answers one question. Given the evidence obtained so far about a spec
 
 [Parallelism, memory, merging, and limitations](docs/weave.md) · [Live Claude trial](docs/weave-live.json) · [Results](docs/weave-results.json)
 
-`atlas-kernel weave-host PROJECT POLICY TASK` delivers requests for independent coders in batches to a compatible parent program. `host` keeps the old sequential protocol. `agent_trial --weave` replays recorded responses. `--live-weave` uses the real Claude CLI. Reports for earlier versions describe the state of those versions.
+`atlas-kernel weave-host PROJECT POLICY TASK` delivers requests for independent coders and, since v0.22, for critics in batches to a compatible parent program. `host` keeps the old sequential protocol. `agent_trial --weave` replays recorded responses. `--live-weave` uses the real Claude CLI. Reports for earlier versions describe the state of those versions.
 
 ## Model Router & Budget Engine
 

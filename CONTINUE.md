@@ -33,14 +33,14 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 python3 -IB tools/test_live.py
 ```
 
-Expect 111 Rust tests and 26 harness tests. Explain any difference before editing.
+Expect 112 Rust tests and 26 harness tests. Explain any difference before editing.
 
 ## Proposed v0.22 work
 
 1. **Done.** Intent runs that pause or are not Ready remove their project copy. `tools/check_intent.py` covers exit codes 0, 1, 2 and 3.
 2. **Done.** The audit runs `tools/check_persistent.py` when given the Graphify and WOW checkouts, and says so when it does not.
 3. **Done.** `fixtures/hosts/independent.task.json` holds three independent Atlas v5 defects. `tools/check_schedule.py KERNEL ATLAS_V5 independent` proves the criteria in about 13 seconds. See [the study](docs/schedule.md#independent-job).
-4. **Done.** 54 approved calls, six Ready runs, all 153 tests each. See [the results](docs/schedule.md#live-comparison-of-the-independent-job-2026-12-30).
+4. **Done, one question open.** 54 approved calls, six Ready runs, all 153 tests each. Whether the constant directory affects elapsed time was not tested under control. See [the results](docs/schedule.md#live-comparison-of-the-independent-job-2026-12-30).
 5. **Implemented, not measured live.** Critics run in review waves of at most three. See [ADR 0002](docs/adr/0002-concurrent-critics.md) and [the study](docs/schedule.md#review-waves). The live comparison needs approval: three pairs of the independent job are 54 calls, with `$ATLAS_WORK/v22/live/kernel` as the serial-critic arm.
 
 Before raising the version, check MEMORY.md for the state of the two-axis review and the full audit.

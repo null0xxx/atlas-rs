@@ -14,9 +14,9 @@ Parallelism can be used when several independent parts exist. If the second part
 | Independent coders | Up to three in one group |
 | Dependent coders | After the preceding group has been fully accepted |
 | Tests | On the merged tree, then on the individual regressions |
-| Critics | Sequentially in separate sessions, each with a single active verification permit |
+| Critics | Since v0.22, up to three in one group, in separate sessions. See [review waves](schedule.md#review-waves) |
 
-In the [old Atlas](https://github.com/null0xxx/atlas-orchestrator/blob/d66321e6041818658060c9a20f03aeaf040b6032/scripts/scheduler.py), the scheduler estimated RAM by work class and the parallelism limit was three. In the new version, only authors that work on text run in parallel. Full build processes, tests and working tree writers are separate. Each level must finish completely before the next level starts. This rule may delay a fast branch, but it unifies the verification boundary and the failure boundary.
+In the [old Atlas](https://github.com/null0xxx/atlas-orchestrator/blob/d66321e6041818658060c9a20f03aeaf040b6032/scripts/scheduler.py), the scheduler estimated RAM by work class and the parallelism limit was three. In the new version, only roles that work on text run in parallel. Full build processes, tests and working tree writers are separate. Each level must finish completely before the next level starts. This rule may delay a fast branch, but it unifies the verification boundary and the failure boundary.
 
 ## Why these rules
 

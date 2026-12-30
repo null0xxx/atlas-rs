@@ -408,14 +408,22 @@ fn push(
     history.push(e);
     Ok(h)
 }
-fn cost() -> Cost {
+/// Kernel accounting per running check. The worker pool enforces the actual limits.
+const CHECK_MIB: u64 = 256;
+fn cost_within(available_mib: Option<u64>) -> Cost {
     Cost {
-        available_mib: execution::available_mib(),
-        peak_mib: 256,
+        available_mib,
+        peak_mib: CHECK_MIB,
         tokens: 1,
     }
 }
+fn cost() -> Cost {
+    cost_within(execution::available_mib())
+}
 fn start(k: &mut Kernel, h: &mut Vec<Event>, check: Check) -> Result<Id, String> {
+    start_with(k, h, check, cost())
+}
+fn start_with(k: &mut Kernel, h: &mut Vec<Event>, check: Check, cost: Cost) -> Result<Id, String> {
     let ticket = k.ticket().ok_or("no ticket")?;
     push(
         k,
@@ -424,7 +432,7 @@ fn start(k: &mut Kernel, h: &mut Vec<Event>, check: Check) -> Result<Id, String>
         Action::StartCheck {
             ticket,
             check,
-            cost: cost(),
+            cost,
         },
     )
 }

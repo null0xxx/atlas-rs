@@ -221,14 +221,21 @@ def same_scope(original, code):
     return new
 
 
-def evaluate(kernel, atlas, job, codes):
-    """Verify replacements on a disposable copy. Returns the row and whether every expected test passed."""
+def evaluate(kernel, atlas, job, codes, withheld=True):
+    """Verify replacements on a disposable copy. Returns the row and whether every expected test passed.
+
+    Without the withheld cases only the visible regressions and existing tests run."""
     regions = job['regions']
     trees = [same_scope(r['original'], code) for r, code in zip(regions, codes, strict=True)]
     row = dict(lines=sum(len(code.splitlines()) for code in codes),
                documented=all(ast.get_docstring(tree) for tree in trees))
-    probes = [r['regression']+'\n'+CASES[tree.name][0] for r, tree in zip(regions, trees)]
-    count = BASE_TESTS + sum(CASES[tree.name][1] for tree in trees)
+    probes = [r['regression'] for r in regions]
+    count = BASE_TESTS
+    if withheld:
+        probes = [text+'\n'+CASES[tree.name][0] for text, tree in zip(probes, trees)]
+        count += sum(CASES[tree.name][1] for tree in trees)
+    else:
+        count += sum(text.count('    def test_') for text in probes)
     if {'green', '_count_jest'} <= {tree.name for tree in trees}:
         probes.append(SEAM)
         count += 2

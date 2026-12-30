@@ -3,12 +3,12 @@ status: accepted
 ---
 # Run critics in review waves
 
-Critics run one after another and produced 67% of the output tokens in the [independent job](../independent-live.json). We open every review lease first, send the critics through the existing batch path with at most three workers, and record their reports in a fixed order. This keeps the durable reservation and pool rules as they are and shortens review. The owner chose option B on 2026-12-30. The time saving is still a projection.
+Critics ran one after another and produced 67% of the output tokens in the [independent job](../independent-live.json). We open every review lease first, send the critics through the existing batch path with at most three workers, and record their reports in a fixed order. This keeps the durable reservation and pool rules as they are and shortens review. The owner chose option B on 2026-12-30. The time saving is still a projection.
 
 ## Before the change
 
 - The reducer already accepts several running leases, and a failure stays blocking when a sibling passes later. `concurrent_failure_is_sticky` in `tests/laws.rs` covers this. The one-at-a-time limit was only the loop in `src/agents/mod.rs`.
-- `Router::send` already splits work into physical batches, reserves each one durably before launch and saves every reply on arrival. It accepted a single role per call.
+- `Router::send`, now `Router::batch`, already split work into physical batches, reserved each one durably before launch and saved every reply on arrival. It accepted a single role per call.
 - Each lease identity depends on the history before it. The second critic's request therefore depended on the first critic's report.
 - After a High finding the remaining critics still run. Concurrency does not change how many calls such a run makes.
 
@@ -33,8 +33,8 @@ The savings are projections from recorded output tokens at the serial seconds pe
 1. Open all required review leases in role order before preparing any prompt. Request identities then do not depend on the batch width or on which critic answers first, so a resumed run may use another width.
 2. Accept replies and record reports in role order, whatever the arrival order. Equal replies and equal memory samples give an equal history head. The history records the samples.
 3. No critic sees another critic's reply. Every critic stays mandatory.
-4. Count each open lease in the next memory check. The contract defines available memory as what is left after existing reservations.
-5. A host without parallel support, or a pool that admits one worker, still runs critics one by one with the same history.
+4. Count the critics that may already be running in the memory check of each lease. The contract defines available memory as what is left after existing reservations. A parallel host therefore needs 1,280 MiB to open the review, below the 1,536 MiB that the pool requires for any worker. A sequential host still needs 768 MiB.
+5. A host without parallel support, or a pool that admits one worker, still runs critics one by one, in the same order and with the same rules.
 
 ## Consequences
 
@@ -42,7 +42,7 @@ The savings are projections from recorded output tokens at the serial seconds pe
 | --- | --- | --- |
 | One critic reports High | The others still run, then Blocked | Same result and same calls |
 | One reply is malformed | Later critics are not called | Up to three more paid replies, no verdict. This also holds when the pool admits one worker |
-| One worker fails or times out | One uncertain call | Siblings are saved, only that call is uncertain |
+| One worker fails or times out | One uncertain call | Local workers: siblings are saved, only that call is uncertain. An external parent that sends an invalid line leaves every unread sibling uncertain |
 | Coordinator is killed | One uncertain reservation | Up to three |
 | Allowance ends during review | Pause before the next critic | Pause before the next wave |
 
@@ -51,8 +51,8 @@ A checkpoint is bound to the executable, so a run started by an older kernel mus
 ## Seams and proof before release
 
 - `Transport::coders` becomes one method for a batch of `(role, request, prompt)`. Coders and critics both use it. The reducer, `Weave`, `Durable` and `Bridge` keep their interfaces.
-- **Agent runtime with the mock transport:** replies in every arrival order give one head. A High finding from any position blocks. A missing or malformed review never reaches Ready.
-- **Durable store:** kill and resume inside a review wave, with a different width afterwards, repeats no confirmed call.
-- **`check_schedule.py` with the stand-in:** peak critic concurrency is three, a serial pool gives the same findings and tree, and an interrupted wave recovers through receipts.
-- **Recorded replays:** three check scripts expected single critic packets and were updated. The recorded prompts did not change.
+- **Review stage with a scripted host:** all six arrival orders of a full wave give one head. A High finding from any position blocks. A missing or malformed review never reaches Ready.
+- **Durable store:** a run that lost a reply inside a review wave continues at another width and repeats no confirmed call.
+- **`check_schedule.py` with the stand-in:** peak critic concurrency is three, a serial pool gives the same findings and tree, and a coordinator killed inside a wave recovers through receipts.
+- **Recorded replays:** two check scripts expected single critic packets and one expected no critic overlap. All three were updated. The recorded prompts did not change.
 - **Live, after separate approval:** three pairs of the independent job, old kernel against new, both with parallel coders. That is 54 calls.

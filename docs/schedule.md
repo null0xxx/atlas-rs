@@ -4,7 +4,7 @@
 
 ## Scope
 
-The first part is offline. It prepares the harness for multi-file comparisons and tests scheduling, merging and recovery through the real kernel. A [local stand-in](../tools/replay_claude.py) replaces the Claude CLI. The offline check contacts no provider. Its delays are artificial, so the times describe scheduling only. The live comparison below used the v0.20 kernel. The offline results come from the v0.21.0 audit, except the independent job, which was added later.
+The first part is offline. It prepares the harness for multi-file comparisons and tests scheduling, merging and recovery through the real kernel. A [local stand-in](../tools/replay_claude.py) replaces the Claude CLI. The offline check contacts no provider. Its delays are artificial, so the times describe scheduling only. The live comparison below used the v0.20 kernel. The offline results come from the v0.21.0 audit, except the independent job and the review waves, which were added later.
 
 ## What runs in parallel
 
@@ -69,7 +69,7 @@ Two serial candidates each drew one Low finding. No finding was High or Critical
 
 **Cache.** Every call read exactly 649 cached tokens and wrote the rest again, even though the scout prompt was identical in all six runs, minutes apart. Cache writes were 227,520 of 287,903 tokens. The cause is the random working directory that the kernel creates for each worker, as the probe below shows.
 
-**Remaining serial time.** The critics produced 59% of all output tokens and run one at a time. They are a larger target than the coders. The driver opens one review lease at a time, although the reducer accepts several.
+**Remaining serial time.** The critics produced 59% of all output tokens and ran one at a time in this kernel. They were a larger target than the coders.
 
 The kernel discards the cost field of the CLI. The first four probe calls below reported costs that match fixed rates per token exactly. Applying those rates gives about 1.20 USD for the 48 calls, of which 0.91 USD is cache writes. This is an estimate, not a bill.
 
@@ -135,14 +135,14 @@ The offline check establishes the following, using a [reference repair](../fixtu
 
 - The original fails. All six partial combinations fail. Each repair passes alone.
 - The complete repair passes 153 tests: 85 existing, 26 task and withheld, and the 42 existing tests of the three modules.
-- For each file, a plausible shortcut that passes the visible regression and the module's own tests fails exactly one withheld test.
+- For each file, a plausible shortcut that passes the visible regression and the module's own tests fails with the withheld tests. A separate manual run showed that each fails exactly one of them.
 - Both schedules make nine calls. The parallel run had three coders at once. With 1 second per coder it took 3.3 seconds against 5.3.
 
 The withheld tests and the reference are in this repository but not in any prompt. The workers have no tools. The defects were selected by the maintainer of this benchmark, so they are not a random sample of real work. Atlas v5 was not changed.
 
 ### Live comparison of the independent job, 2026-12-30
 
-The owner approved 54 calls. The job ran three times per schedule with `claude-sonnet-5-6`, on one kernel, CLI, registry and policy, all with the constant worker directory. [Results](independent-live.json). Every run was Ready and passed all 153 tests. There were no failures, retries or uncertain requests. The planner found no dependencies in any run.
+The owner approved 54 calls. The job ran three times per schedule with `claude-sonnet-5-6`, on one kernel, CLI, registry and policy, all with the constant worker directory. [Results](independent-live.json). Every run was Ready and passed all 153 tests. There were no failures, retries or uncertain requests. The planner found no dependencies in any run. This and the text of the findings come from the private traces, because the results file keeps only counts.
 
 | Pair | Order | Serial seconds | Parallel seconds | Difference | Time with two or more coders |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -158,7 +158,7 @@ Parallel was faster in all three pairs, by 13.9 seconds or 16% on average. Seria
 
 **Findings.** There were no High or Critical findings. In every run critics reported that a hunk count of more than 4,300 digits makes `int()` raise in `_changed_paths`. This is correct, the original function did not raise there, and the reference repair has the same gap. The task criterion did not mention it and the withheld tests do not cover it. Resolve it before proposing this repair to Atlas v5. A second finding, that a truncated hunk hides later files when a diff has no `diff --git` lines, follows from the criterion.
 
-**Constant directory.** Seconds per 1,000 output tokens were 9.2 to 9.7 in these serial runs, against 9.9 to 10.6 in the earlier serial runs with random directories. The slow single run was therefore probably response variation. The jobs differ, so this is not a controlled comparison.
+**Constant directory.** Seconds per 1,000 output tokens were 9.2 to 9.7 in these serial runs, against 9.9 to 10.6 in the earlier serial runs with random directories. The slow single run was therefore probably response variation. The jobs differ, so this is not a controlled comparison and the question stays open.
 
 **Critics.** They produced 67% of all output tokens. If time follows output tokens, running the four at once would save about 38 seconds. The pool admits three workers, and waves of three would save about 26 of the 71 seconds. These are projections. [ADR 0002](adr/0002-concurrent-critics.md) compares the options.
 
@@ -175,7 +175,7 @@ Critics run as three and then one, or as one wave of three for a single region. 
 | Diamond of four | 6.134 | 4.816 | 2 | 3 |
 
 - Both schedules gave the same candidate tree and findings.
-- Batch width and arrival order leave no trace in the history when the memory samples are equal.
+- Batch width and arrival order leave no trace in the history when the memory samples are equal. A Rust test covers all six orders of a full wave.
 - The coordinator was killed with one critic confirmed and two running. Both workers finished. Resume refused until each reply was supplied, then the run ended Ready after eight calls with no duplicates.
 - With a 3,072 MiB budget the pool admits two workers and the critics run as two and two.
 
@@ -193,4 +193,4 @@ python3 -IB tools/test_live.py
 python3 -IB tools/check_schedule.py "$CARGO_TARGET_DIR/release/atlas-kernel" "$ATLAS_V5"
 ```
 
-The check takes about a minute. Its runs share one worker pool and must stay serial. Append `graphs`, `conflict`, `interrupt`, `single`, `workspace` or `joint` to run selected parts.
+The check takes about a minute and a half. Its runs share one worker pool and must stay serial. Append `graphs`, `conflict`, `interrupt`, `single`, `workspace`, `joint` or `independent` to run selected parts.
