@@ -2,7 +2,7 @@
 //! The bridge is trusted. A checksum detects damage, not a malicious local writer.
 use crate::{
     Id, commit,
-    router::{Answer, Backend, Invocation, Ticket},
+    router::{Answer, Backend, Bill, Failure, Invocation, Receipt, Ticket},
     weave::Permit,
 };
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,8 @@ use std::{
     path::{Path, PathBuf},
 };
 const MAX: u64 = 2 * 1024 * 1024;
+/// One call of a run is sent at most this often. Proofs of non-execution are never limited.
+const ATTEMPTS: usize = 4;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct QuotaProof {
@@ -33,6 +35,9 @@ struct Entry {
     prompt: Id,
     original: Id,
     answer: Option<Answer>,
+    /// The call is paid and has no answer. Never set together with `answer`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    unusable: Option<Bill>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -60,6 +65,16 @@ impl Entry {
         self.refusals
             .last()
             .is_some_and(|f| f.request == self.original)
+    }
+    /// The last allowed attempt was refused too, so nothing can answer this call any more.
+    fn exhausted(&self) -> bool {
+        self.refusals.len() >= ATTEMPTS
+    }
+    /// What the host reported for this call, with or without a usable answer.
+    fn reported(&self) -> Option<&Answer> {
+        self.answer
+            .as_ref()
+            .or(self.unusable.as_ref().map(|b| b.reported.as_ref()))
     }
 }
 pub struct Store {
@@ -102,8 +117,7 @@ fn lock(dir: &Path) -> Result<File, String> {
 impl State {
     fn overrun(&self) -> bool {
         self.entries.iter().any(|e| {
-            e.answer
-                .as_ref()
+            e.reported()
                 .and_then(|a| a.usage)
                 .and_then(|u| u.total())
                 .is_some_and(|v| v > e.ticket.tokens)
@@ -182,6 +196,14 @@ impl Store {
                 && hash(&frame.state)? == frame.head,
             "damaged checkpoint",
         )?;
+        check(
+            !frame
+                .state
+                .entries
+                .iter()
+                .any(|e| e.answer.is_some() && e.unusable.is_some()),
+            "contradictory checkpoint",
+        )?;
         check(frame.state.owner == owner_id(owner)?, "owner mismatch")?;
         Ok(Self {
             poisoned: false,
@@ -238,14 +260,23 @@ impl Store {
         let s = &self.frame.state;
         let mut charged = 0u128;
         let mut pending = vec![];
+        let mut unusable = vec![];
+        let mut refused = vec![];
         let mut answered = 0;
         for e in &s.entries {
+            if e.exhausted() {
+                refused.push(json!({"request":e.original,"prompt_hash":e.prompt,"ticket":e.ticket,"reason":format!("refused {} times without being carried out, no attempt is left",e.refusals.len())}));
+            }
             if e.refused() {
                 continue;
             }
-            if let Some(a) = &e.answer {
-                answered += 1;
+            if let Some(a) = e.reported() {
                 charged += u128::from(a.usage.and_then(|u| u.total()).unwrap_or(e.ticket.tokens));
+                if let Some(b) = &e.unusable {
+                    unusable.push(json!({"request":e.original,"prompt_hash":e.prompt,"ticket":e.ticket,"usage":a.usage,"reason":b.reason}));
+                } else {
+                    answered += 1;
+                }
             } else {
                 pending
                     .push(json!({"request":e.original,"prompt_hash":e.prompt,"ticket":e.ticket}));
@@ -258,12 +289,16 @@ impl Store {
             "finished"
         } else if !pending.is_empty() {
             "uncertain"
+        } else if !unusable.is_empty() {
+            "unusable"
+        } else if !refused.is_empty() {
+            "refused"
         } else if s.paused {
             "paused"
         } else {
             "open"
         };
-        json!({"confirmed_no_charge":s.entries.iter().map(|e|e.refusals.len()).sum::<usize>(),"run":s.run,"phase":phase,"generation":s.generation,"head":self.frame.head,"answered":answered,"pending":pending,"charged_tokens":charged.to_string()})
+        json!({"confirmed_no_charge":s.entries.iter().map(|e|e.refusals.len()).sum::<usize>(),"run":s.run,"phase":phase,"generation":s.generation,"head":self.frame.head,"answered":answered,"pending":pending,"unusable":unusable,"refused":refused,"charged_tokens":charged.to_string()})
     }
     pub fn finish(&mut self, card: Value) -> Result<(), String> {
         self.healthy()?;
@@ -297,8 +332,13 @@ impl Store {
         self.sync()
     }
     /// Only the trusted parent can supply a recovered original response.
+    /// Unusable content settles the account and leaves the call unanswered.
     pub fn reconcile(&mut self, a: Answer) -> Result<(), String> {
+        self.record(a.usable())
+    }
+    fn record(&mut self, receipt: Receipt) -> Result<(), String> {
         self.healthy()?;
+        let a = receipt.as_ref().unwrap_or_else(|b| b.reported.as_ref());
         let s = &mut self.frame.state;
         check(s.terminal.is_none(), "finished")?;
         let key = a.reply.request;
@@ -308,29 +348,28 @@ impl Store {
             .find(|e| e.original == key)
             .ok_or("unknown request")?;
         check(
-            entry.answer.is_none()
+            entry.reported().is_none()
                 && !entry.refused()
                 && entry.ticket.host == a.host
                 && entry.ticket.model == a.model
                 && a.reply.session.valid()
-                && a.reply.body.len() <= 16384
                 && a.reply.provider.len() <= 64
                 && a.usage.and_then(|u| u.total()).is_some_and(|v| v > 0)
                 && !s.entries.iter().any(|e| {
-                    e.answer
-                        .as_ref()
+                    e.reported()
                         .is_some_and(|r| r.reply.session == a.reply.session)
                 }),
             "invalid or duplicate receipt",
         )?;
-        s.entries
-            .iter_mut()
-            .find(|e| e.original == key)
-            .unwrap()
-            .answer = Some(a);
+        let entry = s.entries.iter_mut().find(|e| e.original == key).unwrap();
+        match receipt {
+            Ok(a) => entry.answer = Some(a),
+            Err(b) => entry.unusable = Some(b),
+        }
         self.sync()
     }
     /// Trusted parent only. A timeout or an HTTP status by itself is insufficient.
+    /// The number of earlier refusals never matters here. It only limits another attempt.
     pub fn quota_refusal(&mut self, proof: QuotaProof) -> Result<(), String> {
         self.healthy()?;
         let s = &mut self.frame.state;
@@ -352,11 +391,10 @@ impl Store {
             .ok_or("unknown request")?;
         check(
             !e.refused()
-                && e.answer.is_none()
+                && e.reported().is_none()
                 && e.ticket.host == proof.host
-                && e.ticket.model == proof.model
-                && e.refusals.len() < 3,
-            "wrong, repeated or excessive quota refusal",
+                && e.ticket.model == proof.model,
+            "wrong or repeated quota refusal",
         )?;
         e.refusals.push(proof);
         s.paused = true;
@@ -377,6 +415,14 @@ impl Store {
         )?;
         check(s.terminal.is_none(), "finished run, read result")?;
         check(!s.overrun(), "recorded token overrun, dispatch closed")?;
+        check(
+            s.entries.iter().all(|e| e.unusable.is_none()),
+            "unusable reply, its usage is recorded and this run cannot continue",
+        )?;
+        check(
+            !s.entries.iter().any(Entry::exhausted),
+            "no attempt left, a call was refused too often and this run cannot continue",
+        )?;
         check(
             s.entries.iter().all(|e| e.answer.is_some() || e.refused()),
             "uncertain request, supply original receipt",
@@ -495,6 +541,7 @@ impl<B: Backend> Backend for Durable<'_, B> {
                     prompt,
                     original,
                     answer: None,
+                    unusable: None,
                 });
             }
         }
@@ -518,7 +565,7 @@ impl<B: Backend> Backend for Durable<'_, B> {
         self.grant = Some(hash(&(first, work))?);
         Ok(())
     }
-    fn batch(&mut self, first: usize, work: &[Invocation<'_>]) -> Vec<Result<Answer, String>> {
+    fn batch(&mut self, first: usize, work: &[Invocation<'_>]) -> Vec<Result<Answer, Failure>> {
         if self.store.poisoned
             || !self
                 .grant
@@ -548,21 +595,32 @@ impl<B: Backend> Backend for Durable<'_, B> {
                 i += 1;
             }
             let store = &mut self.store;
-            if let Err(reason) = self
-                .inner
-                .deliver(first + start, &fresh, &mut |a| store.reconcile(a))
-            {
+            if let Err(reason) = self.inner.deliver(first + start, &fresh, &mut |receipt| {
+                store.record(receipt.and_then(Answer::usable))
+            }) {
                 if store.poisoned {
-                    return work.iter().map(|_| Err(reason.clone())).collect();
+                    return work.iter().map(|_| Err(reason.clone().into())).collect();
                 }
                 failure = Some(reason);
+                break;
+            }
+            // Send nothing more once a call of this batch stays unanswered.
+            if self.store.frame.state.entries[first + start..first + i]
+                .iter()
+                .any(|e| e.answer.is_none())
+            {
                 break;
             }
         }
         work.iter()
             .enumerate()
             .map(|(i, (_, id, _))| {
-                let mut a = self.store.frame.state.entries[first + i]
+                let entry = &self.store.frame.state.entries[first + i];
+                if let Some(mut bill) = entry.unusable.clone() {
+                    bill.reported.reply.request = *id;
+                    return Err(bill.into());
+                }
+                let mut a = entry
                     .answer
                     .clone()
                     .ok_or_else(|| failure.clone().unwrap_or_else(|| "response missing".into()))?;
@@ -571,7 +629,7 @@ impl<B: Backend> Backend for Durable<'_, B> {
             })
             .collect()
     }
-    fn call(&mut self, _: &Ticket, _: Id, _: &str) -> Result<Answer, String> {
+    fn call(&mut self, _: &Ticket, _: Id, _: &str) -> Result<Answer, Failure> {
         Err("durable reservation required".into())
     }
 }

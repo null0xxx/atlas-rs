@@ -79,7 +79,7 @@ impl weave::Worker for Sessions {
         t: &router::Ticket,
         id: Id,
         prompt: &str,
-    ) -> Result<router::Answer, String> {
+    ) -> Result<router::Answer, router::Failure> {
         if t.host != router::Host::Claude || t.model != "claude-sonnet-5-6" {
             return Err("only Claude supported".into());
         }
@@ -157,7 +157,7 @@ impl weave::Worker for Sessions {
                 _ => return Err("teardown unconfirmed".into()),
             }
             if !ok {
-                return Err(format!("session {i} failed, remote state unknown"));
+                return Err(format!("session {i} failed, remote state unknown").into());
             }
             fs::File::create_new(self.dir.join(format!("{i}.json")))
                 .and_then(|mut f| f.write_all(&bytes))
