@@ -13,3 +13,11 @@ Atlas organizes code changes, independent review and verification.
 **Role context** is the information selected for one role. A semantic packet always identifies the target and describes coverage limits.
 
 **Evidence** is a verification result bound to an operation and a project state. A candidate edge alone cannot determine a verdict.
+
+**Review lease** is the kernel's permission for one critic to report once on one candidate.
+
+**Reservation** is the recorded maximum cost of a call, saved before the call is sent. It stays in force until a reply or a proof of non-execution arrives.
+
+**Physical batch** is the group of calls that is admitted, reserved and launched together.
+
+**Review wave** is a physical batch of critics. Its members never see each other's replies.

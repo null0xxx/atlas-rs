@@ -69,7 +69,7 @@ Two serial candidates each drew one Low finding. No finding was High or Critical
 
 **Cache.** Every call read exactly 649 cached tokens and wrote the rest again, even though the scout prompt was identical in all six runs, minutes apart. Cache writes were 227,520 of 287,903 tokens. The cause is the random working directory that the kernel creates for each worker, as the probe below shows.
 
-**Remaining serial time.** The critics produced 59% of all output tokens and run one at a time. They are a larger target than the coders, but the kernel currently holds one review lease at a time. Changing that is a design decision.
+**Remaining serial time.** The critics produced 59% of all output tokens and run one at a time. They are a larger target than the coders. The driver opens one review lease at a time, although the reducer accepts several.
 
 The kernel discards the cost field of the CLI. The first four probe calls below reported costs that match fixed rates per token exactly. Applying those rates gives about 1.20 USD for the 48 calls, of which 0.91 USD is cache writes. This is an estimate, not a bill.
 
@@ -160,11 +160,11 @@ Parallel was faster in all three pairs, by 13.9 seconds or 16% on average. Seria
 
 **Constant directory.** Seconds per 1,000 output tokens were 9.2 to 9.7 in these serial runs, against 9.9 to 10.6 in the earlier serial runs with random directories. The slow single run was therefore probably response variation. The jobs differ, so this is not a controlled comparison.
 
-**Critics.** They produced 67% of all output tokens. If time follows output tokens, running the four at once would remove roughly the output of all but the longest one, which is 45% of the job. This is a projection.
+**Critics.** They produced 67% of all output tokens. If time follows output tokens, running the four at once would save about 38 seconds. The pool admits three workers, and waves of three would save about 26 of the 71 seconds. These are projections. [ADR 0002](adr/0002-concurrent-critics.md) compares the options.
 
 ## Next steps
 
-1. Consider concurrent critics through a design review, keeping every review mandatory and independent.
+1. Choose an option for concurrent critics in [ADR 0002](adr/0002-concurrent-critics.md).
 
 ## Reproduction
 

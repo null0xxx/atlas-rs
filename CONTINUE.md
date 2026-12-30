@@ -41,9 +41,9 @@ Expect 104 Rust tests and 26 harness tests. Explain any difference before editin
 2. **Done.** The audit runs `tools/check_persistent.py` when given the Graphify and WOW checkouts, and says so when it does not.
 3. **Done.** `fixtures/hosts/independent.task.json` holds three independent Atlas v5 defects. `tools/check_schedule.py KERNEL ATLAS_V5 independent` proves the criteria in about 13 seconds. See [the study](docs/schedule.md#independent-job).
 4. **Done.** 54 approved calls, six Ready runs, all 153 tests each. See [the results](docs/schedule.md#live-comparison-of-the-independent-job-2026-12-30).
-5. **Concurrent critics, design only.** Critics produced 67% of output tokens in the independent job, so they are the largest serial part left. The kernel holds one review lease at a time. Work through lease handling, durable reservation of several reviews, and what happens when one critic blocks while others run. Every critic stays mandatory and independent. Done when an ADR records the options and the owner has chosen one.
+5. **Waiting for the owner.** [ADR 0002](docs/adr/0002-concurrent-critics.md) compares four ways to run critics concurrently and recommends waves of at most three. Done when the owner has chosen an option. Do not change the kernel for this before then.
 
-Continue with step 5. Then run the two-axis review of steps 3 and 4 and the full audit before raising the version.
+After the choice, run the two-axis review of steps 3 and 4 and the full audit before raising the version.
 
 ## Working method
 
