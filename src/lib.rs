@@ -24,6 +24,7 @@ pub mod router;
 pub mod semantic;
 #[cfg(target_os = "linux")]
 pub mod skills;
+pub mod verdict;
 #[cfg(target_os = "linux")]
 pub mod weave;
 
