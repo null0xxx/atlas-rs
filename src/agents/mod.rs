@@ -31,7 +31,7 @@ impl Role {
     }
 }
 /// The host authenticates the session. The model supplies only body.
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Reply {
     pub request: Id,
@@ -345,7 +345,7 @@ impl<T: Transport> Broker<'_, T> {
         require(
             !answer.provider.is_empty()
                 && answer.provider.len() <= 64
-                && answer.body.len() <= 16384,
+                && answer.body.len() <= crate::router::MAX_BODY,
             "invalid channel or oversized answer",
         )?;
         let parsed =
