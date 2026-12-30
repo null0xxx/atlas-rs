@@ -4,6 +4,8 @@ Atlas organizes code changes, independent review and verification.
 
 ## Language
 
+For a run of the conductor, the [words of the architecture](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2.md#3-words) go first. There **Candidate**, **Check**, **Call approval** and **Reservation** mean something else than below, and `atlas accept` replaces **Review** as a command and the check after it. These five entries below describe the old driver until it is removed. All others hold for both.
+
 **Snapshot** is an immutable copy of a particular project state.
 
 **File facts** are definitions and call sites extracted from a single file without consulting other files.

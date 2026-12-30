@@ -6,7 +6,7 @@ The baseline version is [Atlas 5.1.1](https://github.com/null0xxx/atlas-orchestr
 
 | Area | Rust v1 | Required follow-up verification |
 |---|---|---|
-| Task intake, clarification, headless stop, initial approval | Starts with an already frozen contract | An ambiguous request must not proceed to writing. Migration of the old task packet |
+| Task intake, clarification, headless stop, initial approval | Starts with an already frozen contract | An ambiguous request must not proceed to writing. The kept v5 installation finishes its old task packets, checked at the replacement |
 | 7 agents and root | The three critics and the integration role are distinct sources | Actual permissions of the seven roles, context separation, handling of late responses |
 | atlas, atlas-weave, atlas-resume | No working host yet | Discovery, launch, interruption and recovery on each host |
 | 7 internal skills | Not connected | tdd, codebase-design, diagnosing-bugs, domain-modeling, research, grilling, code-review. Separately for each one, selected, loaded, claimed, observed |
@@ -15,7 +15,7 @@ The baseline version is [Atlas 5.1.1](https://github.com/null0xxx/atlas-orchestr
 | Weave | Differential and Integration are mandatory on the combined path | plan DAG, scope disjointness, criteria partition, node base, gas, deadlines, lease fencing, requeue, shared tree |
 | Context and memory | Evidence by identity only | SAFE-2, ContextGraph, hooks, selection and source version. Search must not become a filter on mandatory checks |
 | Processes and quotas | Per-run cost and launch veto | Shared atomic reservation, cgroup, stdout/stderr, timeout, isolation, actual consumption |
-| Recovery and versions | Replay of an already existing journal | Atomic writing, crash testing, checkpoint, resume, rollback and reading the old .atlas format |
+| Recovery and versions | Replay of an already existing journal | Atomic writing, crash testing, checkpoint, resume and rollback. The kept v5 installation finishes its old `.atlas` runs, checked at the replacement |
 | Four hosts | Not connected | Claude Code, Codex, OpenCode, Antigravity. Real verification of packages, installation, updating and removal |
 | Protected change | Evaluates immutable law and progress preconditions | Independent LENREK preview, identical file manifest, external lock, single-use consumption of approval, a single writer |
 

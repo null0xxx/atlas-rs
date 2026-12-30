@@ -82,7 +82,7 @@ The state reducer trusts its caller to authenticate actors, construct unique ide
 ## Atlas Weave · 0.8
 
 1. Opt in to parallel coding. A frozen, complete, acyclic plan determines levels. Order peers by slot. A slot consumes only the frozen task, its own region and its declared prerequisite edits.
-2. Before each physical batch acquire the shared local admission lock. Refuse unknown memory or a surviving managed unit. Keep 3072 MiB free at admission and budget 1024 MiB per worker, at most three. The local live adapter must validate its cgroup. External hosts own enforcement.
+2. Before each physical batch acquire the shared local admission lock. Refuse unknown memory or a surviving managed unit. Keep a quarter of the available memory free at admission, at least 512 and at most 3072 MiB, and budget 1024 MiB per worker, at most three. The local live adapter must validate its cgroup. External hosts own enforcement.
 3. Validate request identities and reserve the whole physical batch before launching. Join all local workers, account for every attempted ticket and never retry an uncertain remote request automatically.
 4. Require a complete wave before editing the private shadow. Validate every response, session and preimage. Stage edits in canonical order. Abort the candidate on any error. No worker can publish. Reconstruct and compare the allowed tree before running the assembled suite.
 5. Record measured local overlap separately from eligibility. A deterministic merge requires identical accepted proposals. Successful independent calls do not certify the integrated result.
@@ -182,7 +182,7 @@ Claude workers share one constant working directory in the user's runtime direct
 
 ## Abandoned snapshots 0.21
 
-Every private project copy holds a lock for the life of its process, because a killed process cannot clean up. Since 0.22 a run that ends on its own removes its copies, whatever its exit code. Before a batch or verification, under the admission lock and with no Atlas unit left, remove copies that are unlocked, owned by the user and unchanged for at least 60 seconds. Match only the current name scheme. Copies from earlier versions stay. Cleanup never blocks a run and never touches a checkpoint.
+Every private project copy holds a lock for the life of its process, because a killed process cannot clean up. Since 0.22 a run that ends on its own removes its copies, whatever its exit code. Before a batch or verification, under the admission lock and with no Atlas unit left, remove copies that are unlocked, owned by the user and unchanged for at least 60 seconds. Remove only copies that Atlas recorded as its own. Copies from earlier versions stay. Up to 0.23 the program recognizes its copies only by the current name scheme and does not meet this yet. Cleanup never blocks a run and never touches a checkpoint.
 
 ## Review waves 0.22
 
@@ -191,3 +191,9 @@ Critics of one candidate run in physical batches of at most three. Open every re
 ## Handing over a candidate 0.23
 
 A finished Ready result is historical. Before handing it to a person, replay its history, rebuild the baseline and the candidate from the current project in a private copy, require the recorded trees and policy, and pass the suite again with the same test identities. Any difference refuses the patch. Prove that the patch itself rebuilds the candidate. Atlas never applies it. A later check may confirm that the project holds exactly the verified code. It reports partial, missing or additional changes and repairs nothing. Neither command calls a provider, records an approval or grants authority.
+
+## Conductor
+
+This section is for a run of the conductor, the program that replaces the present driver. Sections 3 to 7 of the [architecture](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2.md) are law for it, and its rules stand only there. They go first: an older sentence of this file that forbids what they allow or require, or requires what they forbid, applies only to the old driver. Every other sentence of this file holds for both. The old driver keeps all its rules until it is removed.
+
+The [known differences](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2-decisions.md#3-lawmd-adrs-and-agentsmd) are listed by section. The specification of a milestone goes through every sentence of this file that it touches, says whether it stays or is only for the old driver, and a reviewer checks that list.

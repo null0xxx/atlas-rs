@@ -2,7 +2,7 @@
 
 Start with [MEMORY.md](MEMORY.md) for the current handoff and [LAW.md](LAW.md) for the kernel's decision rules. Check the working tree and recent commits before editing. Keep the handoff current when a milestone changes.
 
-**Goal.** Rebuild Atlas v5 in Rust as a system founded on proved laws. Nothing v5 can do may be lost. Results must be better, usage lower, and all top programming languages must work. LENREK protects projects that adopt it. The [architecture design](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-design.md) is approved and holds the details.
+**Goal.** Rebuild Atlas v5 in Rust as a system founded on proved laws. Nothing v5 can do may be lost. Results must be better, usage lower, and all top programming languages must work. Quality comes before usage. LENREK protects projects that adopt it. The [architecture](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2.md) is approved and holds the promises and rules. Its [decisions](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2-decisions.md) hold the reasons, its [notes](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2-notes.md) the cases for each milestone.
 
 **The owner.** Reply in Georgian, in plain words, and say first what matters. Ask before each of these, every time: paid model calls with model, number and spending limit, pushes, issues, tags and releases, changes to LAW.md or the approved design, and changes to other projects or installed programs.
 
@@ -23,7 +23,7 @@ In the cloud, `$ATLAS_WORK` does not exist. Never report owner-only work as done
 - Run `cargo fmt --check`, `cargo test --locked` and `cargo clippy --locked --all-targets -- -D warnings` for Rust changes. See `tools/audit.sh` for the extended Linux audit. Distinguish recorded replays from live model calls.
 - Keep credentials, account configuration, private host traces and working checkpoints outside Git. Record completed milestones as separate commits.
 
-Every decision respects the [foundations](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-design.md#foundations) and follows the [working rules](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-design.md#working-rules) of the architecture design: find the cause, establish facts by experiment, state the invariant, compare real alternatives and invite refutation. Work only on tickets that move a requirement or a row of the capability table in that design.
+Every decision respects the [foundations](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2.md#8-foundations) and follows the [working rules](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2.md#working-rules) of the architecture: find the cause, establish facts by experiment, state the invariant, compare real alternatives and invite refutation. Work only on tickets that move a goal of the architecture or a row of the [capability table](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2-notes.md#1-where-each-capability-of-v5-goes).
 
 For a request to resume the project, read [CONTINUE.md](CONTINUE.md) before implementation. It records the proposed next milestone, first checks, evidence requirements and limits of the previous benchmark.
 
