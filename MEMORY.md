@@ -119,9 +119,10 @@ Two independent reviews of 6e15497..2d5cb84 found no serious defect. Both noted 
 
 ## v0.22 • In progress
 
-Steps 1 and 2 of [CONTINUE.md](CONTINUE.md) are done, reviewed against 8cc3ae2. The version is still 0.21.0.
+Steps 1 to 3 of [CONTINUE.md](CONTINUE.md) are done. Steps 1 and 2 were reviewed against 8cc3ae2. Step 3 still needs its two-axis review before the version is raised. The version is still 0.21.0.
 
 - `run` in `src/main.rs` returns its exit code to `main`, so a paused or blocked intent run removes its project copy. The new check failed on the old kernel first.
 - `tools/audit.sh` takes the pinned Graphify and WOW checkouts as optional arguments 4 and 5. Everything except timings must equal `docs/persistent-results.json`. An altered record was rejected in a trial.
+- The [independent job](docs/schedule.md#independent-job) repairs `leaseclock.expired`, `pathcheck.cross_check` and `reqcoverage._changed_paths`. It is verified offline only. The scorer also runs the existing tests of those modules, because the benchmark suite does not cover them. While reading `reqcoverage`, a related defect was seen and left out: `_added_tokens` ignores added lines whose content starts with `++`.
 
-Used implement guidance from the upstream checkout, plus tdd and code-review from the installed plugin. The standards and specification reviews found nothing serious. Their small findings were fixed after the audit: a proof that the running copy is visible, the cause of the blocked case, fixed project labels and earlier argument checks. The complete audit passed in six minutes before those fixes. Afterwards the intent and persistent checks, the audit argument checks, the harness tests and Clippy were rerun and passed. The complete audit was not repeated. No live calls were made.
+For steps 1 and 2, used implement guidance from the upstream checkout, plus tdd and code-review from the installed plugin. The standards and specification reviews found nothing serious. Their small findings were fixed after the audit: a proof that the running copy is visible, the cause of the blocked case, fixed project labels and earlier argument checks. The complete audit passed in six minutes before those fixes. Afterwards the intent and persistent checks, the audit argument checks, the harness tests and Clippy were rerun and passed. The complete audit was not repeated. No live calls were made.

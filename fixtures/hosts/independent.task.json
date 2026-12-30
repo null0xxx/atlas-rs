@@ -1,0 +1,80 @@
+{
+  "job": {
+    "run": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3
+    ],
+    "goal": "Fix three separate Atlas checks that accept what they document as invalid: unbounded leases, cited paths outside the repository, and diff content read as a file header. Preserve signatures and valid results.",
+    "regions": [
+      {
+        "file": "leaseclock.py",
+        "original": "def expired(leases: dict, now: float) -> list:\n    \"\"\"Return the sorted ``job_id``s whose lease has expired at ``now``.\n\n    ``leases = {job_id: {\"token\", \"deadline\"}}``. A lease is expired when\n    ``deadline <= now`` (boundary-inclusive). A lease whose deadline is missing\n    or non-numeric is treated as expired (fail-safe: reap it). Output is sorted\n    for deterministic reaping order.\n    \"\"\"\n    out = []\n    for job_id, lease in leases.items():\n        deadline = None\n        if isinstance(lease, dict):\n            deadline = lease.get(\"deadline\")\n        try:\n            is_expired = deadline is None or float(deadline) <= now\n        except (TypeError, ValueError):\n            # Non-numeric deadline \u2192 cannot prove the turn is still live \u2192 reap.\n            is_expired = True\n        if is_expired:\n            out.append(job_id)\n    return sorted(out)",
+        "criterion": "A lease is live only if its deadline converts with float() to a finite number greater than now. Every other lease is expired: NaN, positive or negative infinity, their string forms, and an integer too large for float. The function must not raise for such a deadline. Keep the existing results for missing, non-numeric, finite numeric and numeric-string deadlines, the inclusive boundary and the sorted output. Do not mutate the input.",
+        "context": "Python 3.11. The module imports only scripts.runlimits. now is a finite number supplied by the caller. The scheduler requeues every returned job. A lease that never expires leaves a dead worker running forever.",
+        "regression": "import unittest\nfrom scripts import leaseclock\n\nclass UnboundedLease(unittest.TestCase):\n    def check(self, deadline, expected):\n        self.assertEqual(leaseclock.expired({\"a\": {\"deadline\": deadline}}, 1000), expected)\n    def test_nan(self):\n        self.check(float(\"nan\"), [\"a\"])\n    def test_infinity(self):\n        self.check(float(\"inf\"), [\"a\"])\n    def test_text_nan(self):\n        self.check(\"nan\", [\"a\"])\n    def test_finite_still_live(self):\n        self.check(1000.5, [])\n        self.check(1000, [\"a\"])\n"
+      },
+      {
+        "file": "pathcheck.py",
+        "original": "def cross_check(text: str, ctx: dict, root: str) -> list[dict]:\n    \"\"\"Return CORRECTNESS defects for every cited path that cannot be verified.\n\n    Args:\n        text: the draft / plan / diff text whose backticked path citations are\n            checked.\n        ctx: grounding context; verified paths are read from\n            ``ctx['relevant_files']`` (each ``{path: ...}``), when present.\n        root: repository root; a cited path existing on disk under ``root`` also\n            counts as verified.\n\n    Returns:\n        One defect per distinct unverified path citation, in citation order. A\n        bare basename (no \"/\") that matches the basename of a verified file is\n        accepted (it names a real file); an unknown token stays flagged.\n    \"\"\"\n    known = {f[\"path\"] for f in ctx.get(\"relevant_files\", []) if isinstance(f, dict) and \"path\" in f}\n    known_basenames = {k.rsplit(\"/\", 1)[-1] for k in known}\n    root_path = pathlib.Path(root)\n    defects: list[dict] = []\n\n    candidates = [m for m in dict.fromkeys(_PATH_RE.findall(text)) if is_path_claim(m)]\n    for i, m in enumerate(candidates):\n        if m in known or (root_path / m).exists():\n            continue\n        if \"/\" not in m and m in known_basenames:\n            continue\n        defects.append({\n            \"id\": f\"P{i}\",\n            \"category\": \"CORRECTNESS\",\n            \"severity\": \"CRITICAL\",\n            \"location\": m,\n            \"fix\": f\"Path `{m}` is unverified; remove it or replace it with a path \"\n                   f\"that exists under the repo root.\",\n        })\n    return defects",
+        "criterion": "A cited path is verified by disk only if it exists as cited under root and its fully resolved target, following symlinks, is still inside the resolved root. Flag parent-directory escapes, absolute paths outside root and symlinks that lead outside. A path inside root stays verified, including one with \"..\" that remains inside, an absolute path below root, and a root that is itself a symlink. A path through a missing directory does not exist. Entries in ctx[\"relevant_files\"] and the basename rule stay verified without a disk check. Keep the defect shape, ids, order and deduplication.",
+        "context": "Python 3.11. pathlib and re are imported. _PATH_RE finds backticked tokens and is_path_claim filters them. Do not change either. text comes from a model and is untrusted. root is an existing directory.",
+        "regression": "import os\nimport tempfile\nimport unittest\nfrom scripts import pathcheck\n\nclass OutsideRoot(unittest.TestCase):\n    def setUp(self):\n        temp = tempfile.TemporaryDirectory()\n        self.addCleanup(temp.cleanup)\n        self.root = os.path.join(temp.name, \"repo\")\n        os.makedirs(os.path.join(self.root, \"lib\"))\n        for name in (\"secret.txt\", \"repo/lib/a.py\"):\n            with open(os.path.join(temp.name, name), \"w\") as out:\n                out.write(\"x\")\n    def flagged(self, text, ctx=None):\n        return [d[\"location\"] for d in pathcheck.cross_check(text, ctx or {}, self.root)]\n    def test_parent_escape(self):\n        self.assertEqual(self.flagged(\"`../secret.txt`\"), [\"../secret.txt\"])\n    def test_absolute_outside(self):\n        path = os.path.join(os.path.dirname(self.root), \"secret.txt\")\n        self.assertEqual(self.flagged(\"`\" + path + \"`\"), [path])\n    def test_inside_stays_verified(self):\n        self.assertEqual(self.flagged(\"`lib/a.py` `lib/../lib/a.py`\"), [])\n    def test_context_stays_verified(self):\n        self.assertEqual(self.flagged(\"`../b.py`\", {\"relevant_files\": [{\"path\": \"../b.py\"}]}), [])\n"
+      },
+      {
+        "file": "reqcoverage.py",
+        "original": "def _changed_paths(diff_text: str) -> list[str]:\n    \"\"\"New-side file paths from the diff's '+++' headers (excludes /dev/null).\"\"\"\n    paths: list[str] = []\n    for p in _NEW_PATH_RE.findall(diff_text):\n        p = p.split(\"\\t\", 1)[0].strip()  # drop any trailing \\t<timestamp> metadata\n        if p and p != \"/dev/null\":\n            paths.append(p)\n    return paths",
+        "criterion": "Read a \"+++ \" line as a file header only outside a hunk body. A hunk starts at \"@@ -a[,b] +c[,d] @@\", an omitted count is 1, and it ends when b old and d new lines are consumed. A \"-\" line consumes one old line, a \"+\" line one new line, any other line one of each, and a line starting with a backslash none. A line starting with \"diff --git \" always ends the hunk, so a truncated hunk cannot hide a later file. Diffs without hunk headers keep working. Keep diff order, duplicates, the tab and \"b/\" handling and the /dev/null exclusion. Split only on \"\\n\".",
+        "context": "Python 3.11. re is imported. _NEW_PATH_RE = re.compile(r\"^\\+\\+\\+ (?:b/)?(.+)$\", re.MULTILINE). Only new-side paths are reported by design, so a deleted file is not listed. coverage() compares each path with scope_paths. Do not change other functions.",
+        "regression": "import unittest\nfrom scripts import reqcoverage\n\nclass HunkContent(unittest.TestCase):\n    def check(self, diff, expected):\n        self.assertEqual(reqcoverage._changed_paths(diff), expected)\n    def test_added_line_is_not_a_header(self):\n        self.check(\"--- a/x.py\\n+++ b/x.py\\n@@ -1 +1,2 @@\\n a\\n+++ total\\n\", [\"x.py\"])\n    def test_second_file_after_hunk(self):\n        self.check(\"--- a/x.py\\n+++ b/x.py\\n@@ -1,2 +1,2 @@\\n a\\n-b\\n+++ c\\n\"\n                   \"--- a/y.py\\n+++ b/y.py\\n@@ -0,0 +1 @@\\n+z\\n\", [\"x.py\", \"y.py\"])\n    def test_without_hunk_headers(self):\n        self.check(\"+++ b/x.py\\n+x = 1\\n+++ b/y.py\\n+y = 2\\n\", [\"x.py\", \"y.py\"])\n    def test_scope(self):\n        diff = \"--- a/x.py\\n+++ b/x.py\\n@@ -1 +1,2 @@\\n a\\n+++ total\\n\"\n        self.assertEqual(reqcoverage.coverage([], diff, [\"x.py\"]), [])\n"
+      }
+    ],
+    "suite": "test_runsignal*.py",
+    "min_tests": 85,
+    "max_calls": 9,
+    "max_prompt_bytes": 180000
+  },
+  "facts": {
+    "kind": "bugfix",
+    "intent": "settled",
+    "resume": false,
+    "needs_external_fact": false,
+    "interface_change": false,
+    "terminology_change": false,
+    "approved_paths": [
+      "scripts/leaseclock.py",
+      "scripts/pathcheck.py",
+      "scripts/reqcoverage.py"
+    ],
+    "domain_excerpt": ""
+  }
+}

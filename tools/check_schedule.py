@@ -2,7 +2,7 @@
 
 A local stand-in replaces the Claude CLI, so no provider is contacted. Runs share one
 worker pool and therefore execute one after another.
-Usage: check_schedule.py KERNEL ATLAS_V5 [graphs|conflict|interrupt|single|workspace|joint ...]"""
+Usage: check_schedule.py KERNEL ATLAS_V5 [graphs|conflict|interrupt|single|workspace|joint|independent ...]"""
 import hashlib
 import json
 import os
@@ -242,22 +242,26 @@ def interrupt(kernel, tmp):
                 snapshots_removed=len(left))
 
 
-def recorded(atlas, tmp, name, delay):
-    """Prepare a clean Atlas clone, a task and the stand-in for one recorded job."""
-    records = load(FIXTURES/f'{name}.replay.json')
+def prepared(atlas, tmp, name, script):
+    """Prepare a clean Atlas clone, a task and the stand-in for one Atlas job."""
     folder = tmp/name
     # The scorer refuses ignored files. Leave the reference checkout alone and use a clean clone.
     clone = tmp/f'atlas-{name}'
     subprocess.run(['git', 'clone', '--quiet', '--no-hardlinks', atlas, clone], check=True)
     subprocess.run(['git', '-C', clone, 'checkout', '--quiet', '--detach', PIN], check=True)
-    install(folder, dict(delay=delay,
-                         recorded={r['prompt']: r['body'] for r in records},
-                         usage={r['prompt']: r['usage'] for r in records}))
+    install(folder, script)
     task = folder/'task.json'
     subprocess.run([sys.executable, '-IB', TOOLS/'new_host_task.py', FIXTURES/f'{name}.task.json',
                     task], check=True)
-
     return folder, clone, task
+
+
+def recorded(atlas, tmp, name, delay):
+    """Use the recorded replies of an earlier live run."""
+    records = load(FIXTURES/f'{name}.replay.json')
+    return prepared(atlas, tmp, name, dict(delay=delay,
+                    recorded={r['prompt']: r['body'] for r in records},
+                    usage={r['prompt']: r['usage'] for r in records}))
 
 
 def tool(name, *args):
@@ -345,12 +349,53 @@ def joint(kernel, atlas, tmp):
     return report
 
 
+def independent(kernel, atlas, tmp):
+    """Three separate defects. Each repair stands alone and only all three complete the job."""
+    job = load(FIXTURES/'independent.task.json')['job']
+    regions = job['regions']
+    reference = load(FIXTURES/'independent.reference.json')
+    codes = [reference[r['file']] for r in regions]
+    script = bodies([[]]*len(regions), codes)
+    script |= {f'EliteCoder{i}': dict(replacement=code) for i, code in enumerate(codes)}
+    folder, atlas, task = prepared(atlas, tmp, 'independent',
+                                   dict(delay=dict(default=.1, EliteCoder=1), bodies=script))
+    report = dict(original=json.loads(tool('score_live.py', kernel, atlas, task)))
+    # Every proper subset of the repairs leaves the job failing.
+    for mask in range(1, 2**len(regions)-1):
+        chosen = [code if mask >> i & 1 else r['original'] for i, (r, code) in enumerate(zip(regions, codes))]
+        row, passed = evaluate(kernel, atlas, job, chosen)
+        assert not passed and row['reason'] == 'TestFailure', mask
+    report['partial_repairs_failed'] = 2**len(regions)-2
+    # A plausible repair that satisfies the visible regression misses a withheld case.
+    shortcuts = {'leaseclock.py': (', OverflowError', ''),
+                 'pathcheck.py': ('cited.exists()', 'cited.resolve().exists()'),
+                 'reqcoverage.py': ('if line.startswith("diff --git ")', 'if line is None')}
+    report['alone'] = {}
+    for region, code in zip(regions, codes):
+        only = dict(job, regions=[region])
+        row, passed = evaluate(kernel, atlas, only, [code])
+        assert passed, region['file']
+        report['alone'][region['file']] = row['active']
+        old, new = shortcuts[region['file']]
+        assert code.count(old) == 1
+        assert not evaluate(kernel, atlas, only, [code.replace(old, new)])[1], region['file']
+    report['shortcuts_failed'] = len(shortcuts)
+    for schedule in ('serial', 'parallel'):
+        tool('live_trial.py', 'rust-'+schedule, kernel, atlas, task, folder/schedule)
+        report[schedule] = json.loads(tool('score_live.py', kernel, atlas, task, folder/schedule))
+    assert report['parallel']['concurrency'] == 3 and report['serial']['concurrency'] == 1
+    for key in ('registry', 'policy', 'tokens', 'active', 'calls'):
+        assert report['serial'][key] == report['parallel'][key], key
+    return report
+
+
 if __name__ == '__main__':
     kernel, atlas = (Path(p).resolve(strict=True) for p in sys.argv[1:3])
     parts = dict(graphs=lambda tmp: compare(kernel, tmp), conflict=lambda tmp: conflict(kernel, tmp),
                  interrupt=lambda tmp: interrupt(kernel, tmp), single=lambda tmp: single(kernel, atlas, tmp),
                  workspace=lambda tmp: workspace(kernel, tmp),
-                 joint=lambda tmp: joint(kernel, atlas, tmp))
+                 joint=lambda tmp: joint(kernel, atlas, tmp),
+                 independent=lambda tmp: independent(kernel, atlas, tmp))
     report = dict(offline=True)
     with tempfile.TemporaryDirectory() as name:
         for part in sys.argv[3:] or parts:

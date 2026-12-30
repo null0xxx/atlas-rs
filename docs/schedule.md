@@ -4,7 +4,7 @@
 
 ## Scope
 
-The first part is offline. It prepares the harness for multi-file comparisons and tests scheduling, merging and recovery through the real kernel. A [local stand-in](../tools/replay_claude.py) replaces the Claude CLI. The offline check contacts no provider. Its delays are artificial, so the times describe scheduling only. The live comparison below used the v0.20 kernel. The offline results come from the v0.21.0 audit.
+The first part is offline. It prepares the harness for multi-file comparisons and tests scheduling, merging and recovery through the real kernel. A [local stand-in](../tools/replay_claude.py) replaces the Claude CLI. The offline check contacts no provider. Its delays are artificial, so the times describe scheduling only. The live comparison below used the v0.20 kernel. The offline results come from the v0.21.0 audit, except the independent job, which was added later.
 
 ## What runs in parallel
 
@@ -121,9 +121,28 @@ The live run used the first version of this change (`2d5cb84`). Review then led 
 
 A coordinator killed by SIGKILL used to leave private project copies in `/tmp`. Copies now carry a lock. The next admission removes unlocked ones older than 60 seconds. The interruption check kills a coordinator and confirms that both of its copies disappear on resume. Copies left by v0.20 or earlier, named `/tmp/atlas-rs-` plus six characters, are not removed automatically.
 
+## Independent job
+
+The [task](../fixtures/hosts/independent.task.json) repairs three defects found in Atlas v5 at `d66321e`. Each function contradicts its own documentation. No repair imports or needs another.
+
+| Function | Defect | Caller |
+| --- | --- | --- |
+| `leaseclock.expired` | A NaN or infinite deadline never expires, and an oversized integer raises | Lease reaping in the Weave skill |
+| `pathcheck.cross_check` | A cited path outside the repository counts as verified | Grounding check in `atlasrun` |
+| `reqcoverage._changed_paths` | An added line whose content starts with `++ ` is read as a changed file | Scope check in `coverage` |
+
+The offline check establishes the following, using a [reference repair](../fixtures/hosts/independent.reference.json) through the stand-in:
+
+- The original fails. All six partial combinations fail. Each repair passes alone.
+- The complete repair passes 153 tests: 85 existing, 26 task and withheld, and the 42 existing tests of the three modules.
+- For each file, a plausible shortcut that passes the visible regression and the module's own tests fails exactly one withheld test.
+- Both schedules make nine calls. The parallel run had three coders at once. With 1 second per coder it took 3.3 seconds against 5.3.
+
+The withheld tests and the reference are in this repository but not in any prompt. The workers have no tools. The defects were selected by the maintainer of this benchmark, so they are not a random sample of real work. Atlas v5 was not changed.
+
 ## Next steps
 
-1. Select a real job with at least three independent files and measure it live after approval.
+1. Measure the independent job live after approval.
 2. Consider concurrent critics through a design review, keeping every review mandatory and independent.
 
 ## Reproduction

@@ -398,5 +398,113 @@
     },
     "only_runsignal.py": "TestFailure",
     "only_runcheck.py": "TestFailure"
+  },
+  "independent": {
+    "original": {
+      "lines": 65,
+      "documented": true,
+      "verify_seconds": 0.209,
+      "active": null,
+      "reason": "TestFailure"
+    },
+    "partial_repairs_failed": 6,
+    "alone": {
+      "leaseclock.py": 111,
+      "pathcheck.py": 105,
+      "reqcoverage.py": 107
+    },
+    "shortcuts_failed": 3,
+    "serial": {
+      "engine": "rust",
+      "schedule": "serial",
+      "registry": "02412e9aefbc678dcce3ed579f1c0de62a7e9493dd9564a121b67721cabde13f",
+      "policy": "b775a21ef370446b712959a6e26915aecfd7e54ae4486e4acc5aabb1a1104514",
+      "calls": 9,
+      "usage": {
+        "input": 18,
+        "output": 9,
+        "cache_write": 0,
+        "cache_read": 0
+      },
+      "tokens": 27,
+      "worker_peak_bytes": 7122944,
+      "worker_peaks": [
+        6955008,
+        6803456,
+        6782976,
+        7053312,
+        6475776,
+        6897664,
+        6479872,
+        7122944,
+        6926336
+      ],
+      "trial_seconds": 5.303,
+      "concurrency": 1,
+      "overlap_seconds": 0,
+      "pool_sampled_bytes": 58322944,
+      "verifier_peak_bytes": 45297664,
+      "worker_ceilings_mib": [
+        1267,
+        1266,
+        1267,
+        1266,
+        1266,
+        1267,
+        1266,
+        1267,
+        1266
+      ],
+      "lines": 84,
+      "documented": true,
+      "verify_seconds": 0.22,
+      "active": 153,
+      "reason": "TestSignal"
+    },
+    "parallel": {
+      "engine": "rust",
+      "schedule": "parallel",
+      "registry": "02412e9aefbc678dcce3ed579f1c0de62a7e9493dd9564a121b67721cabde13f",
+      "policy": "b775a21ef370446b712959a6e26915aecfd7e54ae4486e4acc5aabb1a1104514",
+      "calls": 9,
+      "usage": {
+        "input": 18,
+        "output": 9,
+        "cache_write": 0,
+        "cache_read": 0
+      },
+      "tokens": 27,
+      "worker_peak_bytes": 7417856,
+      "worker_peaks": [
+        6717440,
+        7114752,
+        7233536,
+        7176192,
+        7417856,
+        6848512,
+        7020544,
+        6537216,
+        6987776
+      ],
+      "trial_seconds": 3.27,
+      "concurrency": 3,
+      "overlap_seconds": 0.994,
+      "pool_sampled_bytes": 58638336,
+      "verifier_peak_bytes": 45293568,
+      "worker_ceilings_mib": [
+        3072,
+        3072,
+        2299,
+        3072,
+        3072,
+        3072,
+        3072
+      ],
+      "lines": 84,
+      "documented": true,
+      "verify_seconds": 0.219,
+      "active": 153,
+      "reason": "TestSignal"
+    }
   }
 }

@@ -43,6 +43,71 @@ class Independent(unittest.TestCase):
     def test_overlong_suite(self):
         self.assertEqual(runsignal._count_jest("Test Suites: 1234567890 failed\\nTests: 1 passed"), (0,0))
 '''
+LEASES = '''
+class Independent(unittest.TestCase):
+    def test_oversized_integer(self):
+        for value in (10**400, -10**400):
+            try:
+                got = leaseclock.expired({"a": {"deadline": value}}, 5)
+            except OverflowError:
+                self.fail("raised for an oversized deadline")
+            self.assertEqual(got, ["a"])
+    def test_text_infinity(self):
+        for value in ("inf", "Infinity", "-inf", "1e999", float("-inf")):
+            self.assertEqual(leaseclock.expired({"a": {"deadline": value}}, 5), ["a"])
+    def test_mixed_rows_stay_sorted(self):
+        leases = {"z": {"deadline": float("nan")}, "m": {"deadline": "9000"}, "b": None,
+                  "a": {"deadline": float("inf")}, "k": {"deadline": 10**12}}
+        copy = {k: dict(v) if v else v for k, v in leases.items() if k != "z"}
+        self.assertEqual(leaseclock.expired(leases, 5), ["a", "b", "z"])
+        self.assertEqual({k: v for k, v in leases.items() if k != "z"}, copy)
+'''
+PATHS = '''
+class Independent(OutsideRoot):
+    test_parent_escape = test_absolute_outside = test_inside_stays_verified = None
+    test_context_stays_verified = None
+    def test_symlink_out_and_in(self):
+        os.symlink("../secret.txt", os.path.join(self.root, "out.txt"))
+        os.symlink("lib/a.py", os.path.join(self.root, "in.py"))
+        self.assertEqual(self.flagged("`out.txt` `in.py`"), ["out.txt"])
+    def test_symlinked_root(self):
+        link = self.root + "-link"
+        os.symlink(self.root, link)
+        self.assertEqual([d["location"] for d in pathcheck.cross_check(
+            "`lib/a.py` `../secret.txt`", {}, link)], ["../secret.txt"])
+    def test_missing_directory(self):
+        self.assertEqual(self.flagged("`ghost/../lib/a.py`"), ["ghost/../lib/a.py"])
+    def test_absolute_inside(self):
+        self.assertEqual(self.flagged("`" + self.root + "/lib/a.py`"), [])
+    def test_similar_prefix(self):
+        os.mkdir(self.root + "2")
+        open(self.root + "2/b.py", "w").close()
+        self.assertEqual(self.flagged("`../repo2/b.py`"), ["../repo2/b.py"])
+    def test_shape_and_ids(self):
+        found = pathcheck.cross_check("`lib/a.py` `../secret.txt` `../secret.txt`", {}, self.root)
+        self.assertEqual([(d["id"], d["severity"], d["category"]) for d in found],
+                         [("P1", "CRITICAL", "CORRECTNESS")])
+'''
+DIFFS = '''
+class Independent(unittest.TestCase):
+    def check(self, diff, expected):
+        self.assertEqual(reqcoverage._changed_paths(diff), expected)
+    def test_truncated_hunk(self):
+        self.check("diff --git a/x.py b/x.py\\n--- a/x.py\\n+++ b/x.py\\n@@ -1,9 +1,9 @@\\n a\\n"
+                   "diff --git a/y.py b/y.py\\n--- a/y.py\\n+++ b/y.py\\n@@ -1 +1 @@\\n-a\\n+b\\n",
+                   ["x.py", "y.py"])
+    def test_no_newline_marker(self):
+        self.check("+++ b/x.py\\n@@ -1 +1 @@\\n-a\\n\\\\ No newline at end of file\\n+++ b\\n"
+                   "\\\\ No newline at end of file\\n--- a/y.py\\n+++ b/y.py\\n", ["x.py", "y.py"])
+    def test_several_hunks(self):
+        self.check("+++ b/x.py\\n@@ -1 +1,2 @@ def f():\\n a\\n+++ p\\n@@ -9,0 +11,2 @@\\n+++ q\\n+r\\n"
+                   "+++ b/y.py\\n", ["x.py", "y.py"])
+    def test_deleted_and_tab(self):
+        self.check("--- a/x.py\\n+++ /dev/null\\n@@ -1 +0,0 @@\\n-a\\n"
+                   "--- a/y z.py\\t1\\n+++ b/y z.py\\t2\\n@@ -0,0 +1 @@\\n+a\\n", ["y z.py"])
+    def test_other_separators_in_content(self):
+        self.check("+++ b/x.py\\n@@ -1 +1 @@\\n-a\\n+b\\f+++ c\\u2028+++ d\\n+++ b/y.py\\n", ["x.py", "y.py"])
+'''
 SEAM = '''import unittest
 from scripts import runcheck, runsignal
 
@@ -57,7 +122,11 @@ class IndependentSeam(unittest.TestCase):
         self.assertIs(self.verdict("Tests: 2 passed\\nTests: 1 failed, 1 passed"), False)
 '''
 # Withheld cases and the tests each repaired function adds, including its regression.
-CASES = {'green': (GREEN, 8), '_tail': (TAIL, 7), '_count_jest': (JEST, 14)}
+CASES = {'green': (GREEN, 8), '_tail': (TAIL, 7), '_count_jest': (JEST, 14),
+         'expired': (LEASES, 7), 'cross_check': (PATHS, 10), '_changed_paths': (DIFFS, 9)}
+# The benchmark suite does not cover these modules, so their existing test files run as well.
+OWN = {'expired': ('test_leaseclock.py', 19), 'cross_check': ('test_pathcheck.py', 10),
+       '_changed_paths': ('test_reqcoverage.py', 13)}
 BASE_TESTS = 85
 
 
@@ -163,6 +232,11 @@ def evaluate(kernel, atlas, job, codes):
     if {'green', '_count_jest'} <= {tree.name for tree in trees}:
         probes.append(SEAM)
         count += 2
+    for tree in trees:
+        if tree.name in OWN:
+            name, tests = OWN[tree.name]
+            probes.append((atlas/'tests'/name).read_text())
+            count += tests
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)/'source'
         shutil.copytree(atlas,root,symlinks=True,ignore=shutil.ignore_patterns('.git','__pycache__'))
