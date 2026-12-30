@@ -1,0 +1,757 @@
+.agents/plugins/marketplace.json	V38	catalogue entry for Codex
+.antigravity-plugin/plugin.json	V38	package for Antigravity
+.claude-plugin/marketplace.json	V38	catalogue entry for Claude Code
+.claude-plugin/plugin.json	V38	package for Claude Code
+.claude/settings.json	dropped	permissions for developing v5 itself
+.codex-plugin/plugin.json	V38	package for Codex
+.githooks/pre-commit	internal	developer check before a commit to v5
+.githooks/pre-push	internal	developer check before a push to v5
+.github/ISSUE_TEMPLATE/bug_report.yml	internal	form for reports about v5
+.github/ISSUE_TEMPLATE/config.yml	internal	form for reports about v5
+.github/ISSUE_TEMPLATE/feature_request.yml	internal	form for reports about v5
+.github/PULL_REQUEST_TEMPLATE.md	internal	form for pull requests to v5
+.github/workflows/check.yml	internal	runs the developer checks of v5 on GitHub
+.github/workflows/isolation-floor.yml	internal	tests the restricted runner with real bubblewrap
+.github/workflows/native-floor.yml	internal	tests the syntax checks with real Ruby, PHP and Go
+.github/workflows/sast-floor.yml	internal	tests the security scan with real semgrep
+.gitignore	internal	ignored files of the v5 repository
+.open-defects-baseline.txt	internal	list of open defects of the v5 repository
+AGENTS.md	internal	instructions for developing v5
+CHANGELOG.md	internal	history of the releases of v5
+CONTRIBUTING.md	internal	how to contribute to v5
+GLOSSARY.md	internal	terms of v5
+LICENSE	internal	MIT licence of v5
+Makefile	internal	developer commands of v5
+PLAN.md	internal	first build plan for the retired Kimi host
+README.md	internal	public description of v5, compared with its code in this census
+SECURITY.md	internal	how to report a security fault of v5
+agents/code-quality-critic.md	V13,W1	role text of the quality critic
+agents/context-scout.md	V8	role text of the scout
+agents/correctness-critic.md	V13	role text of the correctness critic
+agents/elite-coder.md	V11	role text of the coder
+agents/integration-critic.md	V21,W14	role text of the fourth critic
+agents/planner.md	V21	role text of the planner
+agents/security-critic.md	V13	role text of the security critic
+bench/__init__.py	internal	benchmark of v5 with four small Python tasks
+bench/report.py	internal	benchmark of v5 with four small Python tasks
+bench/run_bench.py	internal	benchmark of v5 with four small Python tasks
+bench/runner.py	internal	benchmark of v5 with four small Python tasks
+bench/scorer.py	internal	benchmark of v5 with four small Python tasks
+bench/tasks.py	internal	benchmark of v5 with four small Python tasks
+dist/antigravity/.antigravity-plugin/plugin.json	V38	Antigravity package: package for Antigravity
+dist/antigravity/LICENSE	internal	Antigravity package: MIT licence of v5
+dist/antigravity/agents/code-quality-critic.md	V13,W1	Antigravity package: role text of the quality critic
+dist/antigravity/agents/context-scout.md	V8	Antigravity package: role text of the scout
+dist/antigravity/agents/correctness-critic.md	V13	Antigravity package: role text of the correctness critic
+dist/antigravity/agents/elite-coder.md	V11	Antigravity package: role text of the coder
+dist/antigravity/agents/integration-critic.md	V21,W14	Antigravity package: role text of the fourth critic
+dist/antigravity/agents/planner.md	V21	Antigravity package: role text of the planner
+dist/antigravity/agents/security-critic.md	V13	Antigravity package: role text of the security critic
+dist/antigravity/hooks.json	V39	Antigravity package: registers the hooks for Antigravity, with the command guard
+dist/antigravity/hooks/guard-destructive.sh	V39	Antigravity package: command guard against deleting and formatting
+dist/antigravity/hooks/init-env.sh	dropped	Antigravity package: environment for the Python steps, a single binary needs none. It also hands over the session name that N1 depends on
+dist/antigravity/hooks/session-resume.sh	V39	Antigravity package: hint about an unfinished run
+dist/antigravity/hooks/telemetry.sh	V39	Antigravity package: records tool calls and errors
+dist/antigravity/references/rubric.md	V24,V13	Antigravity package: the six lenses and what blocks
+dist/antigravity/references/schemas.json	V24	Antigravity package: forms of the data between the steps
+dist/antigravity/references/upstream-skills/LICENSE	V26	Antigravity package: licence that must stay with the skills
+dist/antigravity/references/upstream-skills/code-review/SKILL.md	V26	Antigravity package: text of the skill code-review
+dist/antigravity/references/upstream-skills/codebase-design/DEEPENING.md	V26	Antigravity package: text of the skill codebase-design
+dist/antigravity/references/upstream-skills/codebase-design/DESIGN-IT-TWICE.md	V26	Antigravity package: text of the skill codebase-design
+dist/antigravity/references/upstream-skills/codebase-design/SKILL.md	V26	Antigravity package: text of the skill codebase-design
+dist/antigravity/references/upstream-skills/diagnosing-bugs/SKILL.md	V26	Antigravity package: text of the skill diagnosing-bugs
+dist/antigravity/references/upstream-skills/diagnosing-bugs/scripts/hitl-loop.template.sh	dropped	Antigravity package: kept only for its hash, never given to a role
+dist/antigravity/references/upstream-skills/domain-modeling/ADR-FORMAT.md	V26	Antigravity package: text of the skill domain-modeling
+dist/antigravity/references/upstream-skills/domain-modeling/GLOSSARY-FORMAT.md	V26	Antigravity package: text of the skill domain-modeling
+dist/antigravity/references/upstream-skills/domain-modeling/SKILL.md	V26	Antigravity package: text of the skill domain-modeling
+dist/antigravity/references/upstream-skills/grilling/SKILL.md	V26	Antigravity package: text of the skill grilling
+dist/antigravity/references/upstream-skills/provenance.json	V26	Antigravity package: source and hash of every skill file
+dist/antigravity/references/upstream-skills/research/SKILL.md	V26	Antigravity package: text of the skill research
+dist/antigravity/references/upstream-skills/tdd/SKILL.md	V26	Antigravity package: text of the skill tdd
+dist/antigravity/references/upstream-skills/tdd/mocking.md	V26	Antigravity package: text of the skill tdd
+dist/antigravity/references/upstream-skills/tdd/tests.md	V26	Antigravity package: text of the skill tdd
+dist/antigravity/rules/AGENTS.md	V38	Antigravity package: rules text for Antigravity
+dist/antigravity/scripts/__init__.py	internal	Antigravity package: empty package marker
+dist/antigravity/scripts/activation_contract.py	V26,W7	Antigravity package: picks a skill by stage, role and kind of work, checks its hash
+dist/antigravity/scripts/astlens.py	V24	Antigravity package: Python: syntax, undefined names, unused imports
+dist/antigravity/scripts/atlasrun.py	internal	Antigravity package: the steps of a run as commands, the Rust program replaces it
+dist/antigravity/scripts/budget.py	V22	Antigravity package: risk score that sizes the token budget, the number of drafts only in the text of weave
+dist/antigravity/scripts/check_artifact_naming.py	dropped	Antigravity package: on purpose: in every project the final report hints at names of documents that break the convention of v5
+dist/antigravity/scripts/checkpoint.py	V34	Antigravity package: saves a green state without a Git identity
+dist/antigravity/scripts/coder_telemetry.py	V35	Antigravity package: records what the coder claims about its own tests
+dist/antigravity/scripts/contextgraph.py	V27,V30	Antigravity package: state of the run for the coder, its size limit is not connected
+dist/antigravity/scripts/ctxevents.py	V39,V35,V27	Antigravity package: writes marks of the run that no hook writes
+dist/antigravity/scripts/ctxstore.py	V33,V41	Antigravity package: entry to the record of a run
+dist/antigravity/scripts/differential.py	V21,W14	Antigravity package: names tests that pass alone and fail together
+dist/antigravity/scripts/difftool.py	V15	Antigravity package: complete change with new, deleted and renamed files
+dist/antigravity/scripts/dispatchlog.py	V35,V31,N8	Antigravity package: who did what on which model, one repetition, quick reviews
+dist/antigravity/scripts/doesitrun.py	V6	Antigravity package: runs the tests and then the comparison with the original
+dist/antigravity/scripts/dogfood_weave.py	internal	Antigravity package: scripted run of the whole weave as a test
+dist/antigravity/scripts/floorsynth.py	V24,V13,W15,W16	Antigravity package: turns every failed or missing check into a blocking finding
+dist/antigravity/scripts/frontmatter.py	internal	Antigravity package: reads the header of role and skill files
+dist/antigravity/scripts/fsm.py	internal	Antigravity package: legal order of the stages, the Rust kernel has its own
+dist/antigravity/scripts/grilling_state.py	V1,W5	Antigravity package: keeps the tree of questions and answers
+dist/antigravity/scripts/grounding.py	V8,V9,V10,W6	Antigravity package: terms of the project, facts from outside, form of the digest
+dist/antigravity/scripts/headless_gate.py	V2,W9	Antigravity package: may assume or must stop when nobody is there
+dist/antigravity/scripts/integrate.py	V21,W14	Antigravity package: two parts that changed one file, a change that does not apply
+dist/antigravity/scripts/isolrun.py	V5,V6	Antigravity package: runs a command without network and proves the restriction
+dist/antigravity/scripts/langfloor.py	V12,V37	Antigravity package: finds the test command and names its runner
+dist/antigravity/scripts/lintlens.py	V25	Antigravity package: findings of ruff, shellcheck and gofmt, only shown
+dist/antigravity/scripts/nativefloor.py	V24	Antigravity package: parses Ruby, PHP, Go and shell files without running them
+dist/antigravity/scripts/pathcheck.py	V23,V24	Antigravity package: a cited path must exist
+dist/antigravity/scripts/plandag.py	V21,W14,N2	Antigravity package: order, separate files and criteria of the parts
+dist/antigravity/scripts/planstage.py	N2	Antigravity package: a plan that cannot be used becomes one ordinary run
+dist/antigravity/scripts/pluginroot.py	N7	Antigravity package: refuses a project that overlaps the installation
+dist/antigravity/scripts/presnap.py	V15	Antigravity package: separates earlier uncommitted work from the work of the coder
+dist/antigravity/scripts/proccap.py	V7,W8,W16	Antigravity package: memory and time limit, ends the whole process tree
+dist/antigravity/scripts/quality.py	V13,V24,W3	Antigravity package: form of a review, place of a finding, missing tests
+dist/antigravity/scripts/redgreen.py	V6,V24	Antigravity package: new tests against the original and against the change
+dist/antigravity/scripts/reproduction.py	V5	Antigravity package: runs the reproduction of a bug on the original
+dist/antigravity/scripts/reqcoverage.py	V23,V24	Antigravity package: words of a criterion that do not occur in the change
+dist/antigravity/scripts/resume.py	V33,N1	Antigravity package: which unfinished run to continue
+dist/antigravity/scripts/review_axis.py	V13,W1	Antigravity package: what each critic sees and which standards count
+dist/antigravity/scripts/rollback_driver.py	V34	Antigravity package: returns the isolated copy to a saved state
+dist/antigravity/scripts/rubric.py	internal	Antigravity package: shared names of dimensions and severities
+dist/antigravity/scripts/run_ledger.py	V33,V1,N1	Antigravity package: record, stages, owner and final status of a run
+dist/antigravity/scripts/runcaps.py	V21	Antigravity package: at most 12 parts, depth 4, 36 dispatches
+dist/antigravity/scripts/runcheck.py	V12,V18,V24	Antigravity package: runs the test command, with network, and demands counted passes
+dist/antigravity/scripts/runlimits.py	V7,W19	Antigravity package: 256 to 8,192 MiB, 60 to 3,600 seconds
+dist/antigravity/scripts/runsignal.py	V37,V19	Antigravity package: reads the output of nine test programs
+dist/antigravity/scripts/safewrap.py	V36,V27	Antigravity package: marks text from outside as data (SAFE-2)
+dist/antigravity/scripts/sast.py	V23,V24	Antigravity package: security scan with semgrep
+dist/antigravity/scripts/scheduler.py	V21,V28,N3	Antigravity package: which parts run now, late replies, repeated work
+dist/antigravity/scripts/scratch.py	V36	Antigravity package: private folder per run for texts from outside, refuses links and folders of others
+dist/antigravity/scripts/skillpkgs.py	internal	Antigravity package: file walk for the document checks of v5
+dist/antigravity/scripts/stop_completeness.py	V39	Antigravity package: stop guard, the Rust program replaces it
+dist/antigravity/scripts/suiterun.py	V21,V37,W14	Antigravity package: test run of the combined parts, JUnit XML
+dist/antigravity/scripts/syntax_floor.py	V24	Antigravity package: one entry to the syntax checks
+dist/antigravity/scripts/syntaxlens.py	V24	Antigravity package: syntax of other languages and of strict configuration files
+dist/antigravity/scripts/telemetry_route.py	V39	Antigravity package: attaches an event to the right run
+dist/antigravity/scripts/uniontree.py	V21,V28	Antigravity package: starting point of a part and the combined tree
+dist/antigravity/scripts/validate.py	V24,V29	Antigravity package: form of the data that passes between the steps
+dist/antigravity/scripts/verdict.py	V13,V17	Antigravity package: merges the reviews, decides pass and refinement
+dist/antigravity/scripts/verification_harness.py	V13,V24	Antigravity package: the gate itself: which conditions a pass needs
+dist/antigravity/skills/atlas-resume/SKILL.md	V40,V33,N1	Antigravity package: command that continues a run for Antigravity
+dist/antigravity/skills/atlas-resume/references/01-what-to-do-at-session-start.md	V33,N1	Antigravity package, section of the atlas-resume command: what to do at the start
+dist/antigravity/skills/atlas-resume/references/02-graph-run-atlas-weave-re-derive-the-frontier-by.md	V33,V28	Antigravity package, section of the atlas-resume command: continuing several parts
+dist/antigravity/skills/atlas-resume/references/03-single-change-run-atlas-the-original-path.md	V33	Antigravity package, section of the atlas-resume command: continuing one change
+dist/antigravity/skills/atlas-resume/references/04-safety.md	V33	Antigravity package, section of the atlas-resume command: a damaged record never blocks a new run
+dist/antigravity/skills/atlas-resume/references/05-resume-an-interrupted-clarify-interview.md	V1,V33	Antigravity package, section of the atlas-resume command: continuing the questions
+dist/antigravity/skills/atlas-weave/SKILL.md	V40,V21,N2,N3,N4	Antigravity package: command for several parts for Antigravity
+dist/antigravity/skills/atlas-weave/references/01-claude-code-platform-facts-read-first.md	internal	Antigravity package, section of the atlas-weave command: facts about the host
+dist/antigravity/skills/atlas-weave/references/02-the-invariants-you-must-preserve-never.md	internal	Antigravity package, section of the atlas-weave command: rules for the steps
+dist/antigravity/skills/atlas-weave/references/03-state-machine.md	internal	Antigravity package, section of the atlas-weave command: order of the stages
+dist/antigravity/skills/atlas-weave/references/04-decomposed-plan-the-dag-1-fenced-llm-decision.md	V21,N2	Antigravity package, section of the atlas-weave command: splitting the work
+dist/antigravity/skills/atlas-weave/references/05-budgeted-size-the-spend-never-gate.md	V22	Antigravity package, section of the atlas-weave command: size of the spending
+dist/antigravity/skills/atlas-weave/references/06-schedule-drain-the-pool-flat-w-3-repeats-per.md	V21,V28,V22,N3	Antigravity package, section of the atlas-weave command: running the parts
+dist/antigravity/skills/atlas-weave/references/07-integrate-the-combined-tree-sink-the-headline.md	V21,W14	Antigravity package, section of the atlas-weave command: the combined check
+dist/antigravity/skills/atlas-weave/references/08-aggregate-the-one-pure-fold-no-llm.md	V21,N3	Antigravity package, section of the atlas-weave command: the verdict on the whole
+dist/antigravity/skills/atlas-weave/references/09-output-human-gate-no-auto-apply.md	V4	Antigravity package, section of the atlas-weave command: the last question
+dist/antigravity/skills/atlas-weave/references/10-live-dogfood-manual-in-claude-code.md	internal	Antigravity package, section of the atlas-weave command: how a developer tries weave by hand
+dist/antigravity/skills/atlas/SKILL.md	V40,V1,V2,V3,V4,V14,W2,W4,W10,N4	Antigravity package: command for one change for Antigravity
+dist/antigravity/skills/atlas/references/01-claude-code-platform-facts-read-first.md	internal	Antigravity package, section of the atlas command: facts about the host
+dist/antigravity/skills/atlas/references/02-state-machine.md	internal	Antigravity package, section of the atlas command: order of the stages
+dist/antigravity/skills/atlas/references/03-init-intent-captured.md	V33,N1,W2,V7	Antigravity package, section of the atlas command: start of a run
+dist/antigravity/skills/atlas/references/04-clarify-conditional-cmp-04.md	V1,V2,W5	Antigravity package, section of the atlas command: questions before the work
+dist/antigravity/skills/atlas/references/05-triaged.md	V26,W7	Antigravity package, section of the atlas command: kind of work
+dist/antigravity/skills/atlas/references/06-grounded.md	V8,V10,V5,W6	Antigravity package, section of the atlas command: reading the project
+dist/antigravity/skills/atlas/references/07-pre-code-human-gate-safe-1-ops-4-before-any.md	V3,V14,W4	Antigravity package, section of the atlas command: approval before the code
+dist/antigravity/skills/atlas/references/08-coded.md	V11,V5,V7,V26,V30,V34,V35,V36	Antigravity package, section of the atlas command: the coding step
+dist/antigravity/skills/atlas/references/09-verified-the-full-6-lens-verification-harness.md	V13,V24,V31	Antigravity package, section of the atlas command: the checks and the critics
+dist/antigravity/skills/atlas/references/10-refine-conditional-provably-halting-hard-cap.md	V17,V30	Antigravity package, section of the atlas command: refinement
+dist/antigravity/skills/atlas/references/11-checkpoints-rollback-phase-3-two-phase-forward.md	V34	Antigravity package, section of the atlas command: saving and returning
+dist/antigravity/skills/atlas/references/12-output-terminal-the-third-and-last-sanctioned.md	V4,W4,W9,N8	Antigravity package, section of the atlas command: the last question and the report
+dist/antigravity/skills/atlas/references/13-timeout-handling-f3.md	V33,V7,W10,W16	Antigravity package, section of the atlas command: a role or a test run that runs out of time or memory
+dist/antigravity/skills/atlas/references/14-degradation-ladder-intelligent-never.md	V10,V31	Antigravity package, section of the atlas command: what happens when a step fails
+docs/adr/0001-suiterun-trusted-boundary.md	internal	decision about the code of v5
+docs/adr/0002-god-node-decomposition.md	internal	decision about the code of v5
+docs/adr/0003-syntax-floor-consolidation.md	internal	decision about the code of v5
+docs/adr/0004-run-ledger-encapsulation.md	internal	decision about the code of v5
+docs/agents/domain.md	internal	working rules for developers of v5
+docs/agents/issue-tracker.md	internal	working rules for developers of v5
+docs/agents/triage-labels.md	internal	working rules for developers of v5
+docs/engineering-rules.md	internal	lessons for developers of v5
+docs/overview.md	internal	short public description of v5
+docs/release-policy.md	internal	order of a release of v5
+docs/skill-install-and-discovery.md	V38,W11,W12	text for users on installing and updating
+docs/superpowers/plans/2026-07-16-atlas-weave-p10-integrate-sink.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-16-atlas-weave-p11-resume.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-16-atlas-weave-p12-runtime-dogfood.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-16-atlas-weave-p6-pure-cores.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-16-atlas-weave-p7-decompose-budget.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-16-atlas-weave-p8-scheduler.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-16-atlas-weave-p9-best-of-n.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-19-skills-era-hardening-analysis.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-20-agentic-architecture-implementation-plan.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-20-flaw-register.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-22-universal-floor-p1-plan.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-22-universal-floor-p2-plan.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-23-universal-floor-p3-plan.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-24-atlas-runtime-token-optimization.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-24-runtime-token-optimization-p0-plan.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-25-security-remediation-master-plan.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-25-syspath-hijack-v151-plan.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-26-phase0-packet-by-reference-plan.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-26-phase1-coverage-plan.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-26-roadmap-and-plan-inventory.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-26-v1521-hotfix-plan.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-27-h2-dirty-tree-plan.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-27-honest-red-workstream.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-30-h2a-challenge-ledger.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-30-s3v2-challenge-ledger.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-30-v154-judgment-ledger.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-07-31-open-defect-surface.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-08-20-kimi-to-claude-code-migration-blueprint.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-08-27-verification-integrity-programme.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-09-12-defect-closure-and-gentle-ai-adoption.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-09-16-atlas116-catalogue-support.md	internal	dated work plan or review record of v5
+docs/superpowers/plans/2026-09-16-codex-port-grill-install.md	internal	dated work plan or review record of v5
+docs/superpowers/specs/2026-07-20-agentic-architecture-blueprint.md	internal	dated design of v5
+docs/superpowers/specs/2026-07-22-universal-floor-blueprint.md	internal	dated design of v5
+docs/superpowers/specs/2026-07-23-universal-floor-p3-design.md	internal	dated design of v5
+docs/superpowers/specs/2026-07-24-runtime-token-optimization-design.md	internal	dated design of v5
+docs/superpowers/specs/2026-07-25-security-audit-remediation-design.md	internal	dated design of v5
+hooks.json	V39	registers the hooks for Antigravity, with the command guard
+hooks/guard-destructive.sh	V39	command guard against deleting and formatting
+hooks/hooks.json	V39	registers the hooks for Claude Code
+hooks/init-env.sh	dropped	environment for the Python steps, a single binary needs none. It also hands over the session name that N1 depends on
+hooks/session-resume.sh	V39	hint about an unfinished run
+hooks/stop-completeness.sh	V39	starts the stop guard
+hooks/telemetry.sh	V39	records tool calls and errors
+plugin.json	V38	package for Antigravity
+probe/probe_agents_md.sh	dropped	question about the retired Kimi host
+probe/probe_agentswarm.sh	dropped	question about the retired Kimi host
+probe/probe_cc_agent_enforcement.sh	internal	measures a behavior of Claude Code
+probe/probe_cc_agent_enforcement_all7.sh	internal	measures a behavior of Claude Code
+probe/probe_cc_envfile_sessionstart.sh	internal	measures a behavior of Claude Code
+probe/probe_cc_hook_cwd.sh	internal	measures a behavior of Claude Code
+probe/probe_cc_sessionstart_injection.sh	internal	measures a behavior of Claude Code
+probe/probe_cc_sessionstart_source.sh	internal	measures a behavior of Claude Code
+probe/probe_cc_skill_autodiscovery.sh	internal	measures a behavior of Claude Code
+probe/probe_hook_block.sh	dropped	question about the retired Kimi host
+probe/probe_loopcontrol.sh	dropped	question about the retired Kimi host
+probe/probe_runcheck_memcap.sh	internal	whether the memory limit really holds
+probe/probe_runid_stability.sh	dropped	question about the retired Kimi host
+probe/probe_sessionstart.sh	dropped	question about the retired Kimi host
+references/antigravity-native-run-evidence.md	internal	record of a real run on Antigravity
+references/architecture.md	internal	description of the parts of v5
+references/atlas-weave.md	dropped	early design of weave, partly not what the code does
+references/b11-controlled-evaluation.md	internal	report comparing v5 with version 4.10
+references/claude-agent-dispatch.md	internal	measured behavior of Claude Code when it starts roles
+references/claude-settings-snippet.json	dropped	example settings, marked as inactive
+references/full-blueprint-audit-2026-08-21.md	internal	dated audit of the move from Kimi
+references/host-bundles.md	internal	how the packages are generated
+references/host-evidence/acceptance/antigravity.json	internal	record of install tests and real runs
+references/host-evidence/acceptance/claude-code.json	internal	record of install tests and real runs
+references/host-evidence/acceptance/codex.json	internal	record of install tests and real runs
+references/host-evidence/acceptance/matrix.md	internal	record of install tests and real runs
+references/host-evidence/acceptance/opencode.json	internal	record of install tests and real runs
+references/host-evidence/acceptance/owner-vm-runs.md	internal	record of install tests and real runs
+references/host-evidence/acceptance/owner-vm/482ab76/antigravity.json	internal	record of install tests and real runs
+references/host-evidence/acceptance/owner-vm/482ab76/claude-code.json	internal	record of install tests and real runs
+references/host-evidence/acceptance/owner-vm/482ab76/codex.json	internal	record of install tests and real runs
+references/host-evidence/acceptance/owner-vm/482ab76/opencode.json	internal	record of install tests and real runs
+references/host-evidence/acceptance/owner-vm/62cba8e/antigravity.json	internal	record of real runs of an earlier commit
+references/host-evidence/acceptance/owner-vm/62cba8e/claude-code.json	internal	record of real runs of an earlier commit
+references/host-evidence/acceptance/owner-vm/62cba8e/codex.json	internal	record of real runs of an earlier commit
+references/host-evidence/acceptance/owner-vm/62cba8e/opencode.json	internal	record of real runs of an earlier commit
+references/host-evidence/acceptance/owner-vm/86fa525/codex.json	internal	record of real runs of an earlier commit
+references/host-evidence/antigravity.json	internal	record of install tests and real runs
+references/host-evidence/b11/482ab76/summary.json	internal	numbers behind the comparison with version 4.10
+references/host-evidence/b11/86fa525/summary.json	internal	numbers behind the comparison with version 4.10
+references/host-profiles/antigravity.json	internal	tool names, models and layout of one host
+references/host-profiles/claude.json	internal	tool names, models and layout of one host
+references/host-profiles/codex.json	internal	tool names, models and layout of one host
+references/host-profiles/opencode.json	internal	tool names, models and layout of one host
+references/host-sources/agents/code-quality-critic.md.tmpl	internal	template of the role text of the quality critic
+references/host-sources/agents/context-scout.md.tmpl	internal	template of the role text of the scout
+references/host-sources/agents/correctness-critic.md.tmpl	internal	template of the role text of the correctness critic
+references/host-sources/agents/elite-coder.md.tmpl	internal	template of the role text of the coder
+references/host-sources/agents/integration-critic.md.tmpl	internal	template of the role text of the fourth critic
+references/host-sources/agents/planner.md.tmpl	internal	template of the role text of the planner
+references/host-sources/agents/security-critic.md.tmpl	internal	template of the role text of the security critic
+references/host-sources/skills/atlas-resume.md.tmpl	internal	template of the atlas-resume command
+references/host-sources/skills/atlas-weave.md.tmpl	internal	template of the atlas-weave command
+references/host-sources/skills/atlas.md.tmpl	internal	template of the atlas command
+references/host-sources/sources.json	internal	list of templates
+references/host-support.json	V38,N5	supported hosts and the oldest OpenCode
+references/kimi-runtime.md	dropped	facts about the retired Kimi host
+references/live-validation.md	internal	records of early real runs
+references/orchestration.md	internal	order of the stages
+references/orchestrator-core-port.md	internal	decisions of the move from Kimi
+references/plugin-install-live-validation.md	internal	record of a real installation
+references/predcov.json	internal	result of the measurement of the floor
+references/release-host-evidence.md	internal	which evidence a release of v5 needs
+references/rollback-sanction-live-validation.md	internal	record of a real rollback test
+references/rubric.md	V24,V13	the six lenses and what blocks
+references/schemas.json	V24	forms of the data between the steps
+references/stage4-dispatch-enforcement-live-validation.md	internal	record that Claude Code enforces the rights of roles
+references/stage5-negative-gate-live-validation.md	internal	record of the planted faults on Claude Code
+references/system-graph.json	internal	map of the v5 code
+references/system-map.md	internal	description of that map
+references/upstream-skills/LICENSE	V26	licence that must stay with the skills
+references/upstream-skills/code-review/SKILL.md	V26	text of the skill code-review
+references/upstream-skills/codebase-design/DEEPENING.md	V26	text of the skill codebase-design
+references/upstream-skills/codebase-design/DESIGN-IT-TWICE.md	V26	text of the skill codebase-design
+references/upstream-skills/codebase-design/SKILL.md	V26	text of the skill codebase-design
+references/upstream-skills/diagnosing-bugs/SKILL.md	V26	text of the skill diagnosing-bugs
+references/upstream-skills/diagnosing-bugs/scripts/hitl-loop.template.sh	dropped	kept only for its hash, never given to a role
+references/upstream-skills/domain-modeling/ADR-FORMAT.md	V26	text of the skill domain-modeling
+references/upstream-skills/domain-modeling/GLOSSARY-FORMAT.md	V26	text of the skill domain-modeling
+references/upstream-skills/domain-modeling/SKILL.md	V26	text of the skill domain-modeling
+references/upstream-skills/grilling/SKILL.md	V26	text of the skill grilling
+references/upstream-skills/provenance.json	V26	source and hash of every skill file
+references/upstream-skills/research/SKILL.md	V26	text of the skill research
+references/upstream-skills/tdd/SKILL.md	V26	text of the skill tdd
+references/upstream-skills/tdd/mocking.md	V26	text of the skill tdd
+references/upstream-skills/tdd/tests.md	V26	text of the skill tdd
+rules/AGENTS.md	V38	rules text for Antigravity
+runtimes/antigravity/README.md	dropped	describes the old Antigravity adapter that is no longer installed
+runtimes/antigravity/runtime.json	dropped	description of the old Antigravity adapter
+runtimes/antigravity/skill/atlas-resume/SKILL.md	dropped	old Antigravity adapter that is no longer installed
+runtimes/antigravity/skill/atlas-weave/SKILL.md	dropped	old Antigravity adapter that is no longer installed
+runtimes/antigravity/skill/atlas/SKILL.md	dropped	old Antigravity adapter that is no longer installed
+runtimes/codex/README.md	V38,V32	text for users of Codex
+runtimes/codex/economy.json	V32,W13	model and effort of each role on Codex
+runtimes/codex/roles/code-quality-critic.md	V13,W1	role text of the quality critic for Codex
+runtimes/codex/roles/context-scout.md	V8	role text of the scout for Codex
+runtimes/codex/roles/correctness-critic.md	V13	role text of the correctness critic for Codex
+runtimes/codex/roles/elite-coder.md	V11	role text of the coder for Codex
+runtimes/codex/roles/integration-critic.md	V21,W14	role text of the fourth critic for Codex
+runtimes/codex/roles/planner.md	V21	role text of the planner for Codex
+runtimes/codex/roles/security-critic.md	V13	role text of the security critic for Codex
+runtimes/codex/skill/atlas-resume/SKILL.md	V40,V33,N1	command that continues a run for Codex
+runtimes/codex/skill/atlas-weave/SKILL.md	V40,V21,N2,N3,N4	command for several parts for Codex
+runtimes/codex/skill/atlas/SKILL.md	V40,V1,V2,V3,V4,V14,W2,W4,W10,N4	command for one change for Codex
+runtimes/opencode/README.md	V38,V32	text for users of OpenCode
+runtimes/opencode/agent/code-quality-critic.md	V13,W1,N6	role text of the quality critic for OpenCode
+runtimes/opencode/agent/context-scout.md	V8,N6	role text of the scout for OpenCode
+runtimes/opencode/agent/correctness-critic.md	V13,N6	role text of the correctness critic for OpenCode
+runtimes/opencode/agent/elite-coder.md	V11,N6	role text of the coder for OpenCode
+runtimes/opencode/agent/integration-critic.md	V21,W14,N6	role text of the fourth critic for OpenCode
+runtimes/opencode/agent/planner.md	V21,N6	role text of the planner for OpenCode
+runtimes/opencode/agent/security-critic.md	V13,N6	role text of the security critic for OpenCode
+runtimes/opencode/skill/atlas-resume/SKILL.md	V40,V33,N1	command that continues a run for OpenCode
+runtimes/opencode/skill/atlas-weave/SKILL.md	V40,V21,N2,N3,N4	command for several parts for OpenCode
+runtimes/opencode/skill/atlas/SKILL.md	V40,V1,V2,V3,V4,V14,W2,W4,W10,N4	command for one change for OpenCode
+scripts/__init__.py	internal	empty package marker
+scripts/activation_contract.py	V26,W7	picks a skill by stage, role and kind of work, checks its hash
+scripts/astlens.py	V24	Python: syntax, undefined names, unused imports
+scripts/atlasctl.py	V38,W11,W12	installs, updates and rolls back on four hosts
+scripts/atlasrun.py	internal	the steps of a run as commands, the Rust program replaces it
+scripts/bestofn.py	V22	picks the best of up to three drafts, only offered to the model in the text of weave
+scripts/budget.py	V22	risk score that sizes the token budget, the number of drafts only in the text of weave
+scripts/check_artifact_naming.py	dropped	on purpose: in every project the final report hints at names of documents that break the convention of v5
+scripts/check_cc_migration_residue.py	internal	finds leftovers of the retired Kimi host in the v5 repository
+scripts/check_open_defects.py	internal	keeps the list of open defects of the v5 repository from growing
+scripts/check_plugin_manifest.py	internal	checks the Claude Code manifest before a release
+scripts/check_release_discipline.py	internal	no new version before the last one has a tag
+scripts/check_rename_residue.py	internal	finds the former project name in the v5 repository
+scripts/checkpoint.py	V34	saves a green state without a Git identity
+scripts/coder_telemetry.py	V35	records what the coder claims about its own tests
+scripts/codex_roles.py	N5,N6,V32,W13	runs one role on Codex in its sandbox
+scripts/contextgraph.py	V27,V30	state of the run for the coder, its size limit is not connected
+scripts/corpusbuild.py	internal	collects recorded runs for the measurement of the floor
+scripts/ctxevents.py	V39,V35,V27	writes marks of the run that no hook writes
+scripts/ctxstore.py	V33,V41	entry to the record of a run
+scripts/differential.py	V21,W14	names tests that pass alone and fail together
+scripts/difftool.py	V15	complete change with new, deleted and renamed files
+scripts/dispatchlog.py	V35,V31,N8	who did what on which model, one repetition, quick reviews
+scripts/doesitrun.py	V6	runs the tests and then the comparison with the original
+scripts/dogfood_weave.py	internal	scripted run of the whole weave as a test
+scripts/floorsynth.py	V24,V13,W15,W16	turns every failed or missing check into a blocking finding
+scripts/frontmatter.py	internal	reads the header of role and skill files
+scripts/fsm.py	internal	legal order of the stages, the Rust kernel has its own
+scripts/graphify_views.py	internal	builds a map of the v5 code for its developers
+scripts/grilling_state.py	V1,W5	keeps the tree of questions and answers
+scripts/grounding.py	V8,V9,V10,W6	terms of the project, facts from outside, form of the digest
+scripts/headless_gate.py	V2,W9	may assume or must stop when nobody is there
+scripts/host_acceptance.py	internal	tests install, upgrade and rollback on real hosts, its cases are worth reusing for V38
+scripts/hostbundle.py	internal	generates the packages of the four hosts
+scripts/hostevidence.py	internal	a release may claim a host only with recorded evidence
+scripts/hosttemplate.py	internal	one text rendered for several hosts
+scripts/import_upstream.py	internal	copies the seven skills from a fixed commit and checks them
+scripts/install-hooks.sh	internal	turns on the developer checks before commit and push to v5
+scripts/integrate.py	V21,W14	two parts that changed one file, a change that does not apply
+scripts/inventory_drift.py	internal	documents of the v5 repository against its index
+scripts/isolrun.py	V5,V6	runs a command without network and proves the restriction
+scripts/langfloor.py	V12,V37	finds the test command and names its runner
+scripts/leaseclock.py	V28	deadline of a worker
+scripts/lintlens.py	V25	findings of ruff, shellcheck and gofmt, only shown
+scripts/mutpolarity.py	internal	plants faults in the checks of v5 and expects its tests to fail
+scripts/nativefloor.py	V24	parses Ruby, PHP, Go and shell files without running them
+scripts/opencode_roles.py	V38,N6	checks the rights in the OpenCode role files
+scripts/opencode_tiers.py	V32,W13	picks a model by ability and tries it with one real call
+scripts/opencode_version.py	N5	refuses an OpenCode that is too old
+scripts/ownership.py	V38,W11	proves that a file belongs to Atlas before it is moved
+scripts/pathcheck.py	V23,V24	a cited path must exist
+scripts/plandag.py	V21,W14,N2	order, separate files and criteria of the parts
+scripts/planstage.py	N2	a plan that cannot be used becomes one ordinary run
+scripts/plugin_meta.py	internal	reads the version of the package
+scripts/pluginroot.py	N7	refuses a project that overlaps the installation
+scripts/predcov.py	internal	measures how often each check of the floor fires, blocks nothing
+scripts/predcov_controls_write.py	internal	refreshes line numbers in the controls of that measurement
+scripts/presnap.py	V15	separates earlier uncommitted work from the work of the coder
+scripts/proccap.py	V7,W8,W16	memory and time limit, ends the whole process tree
+scripts/quality.py	V13,V24,W3	form of a review, place of a finding, missing tests
+scripts/redgreen.py	V6,V24	new tests against the original and against the change
+scripts/reproduction.py	V5	runs the reproduction of a bug on the original
+scripts/reqcoverage.py	V23,V24	words of a criterion that do not occur in the change
+scripts/resume.py	V33,N1	which unfinished run to continue
+scripts/review_axis.py	V13,W1	what each critic sees and which standards count
+scripts/rollback_driver.py	V34	returns the isolated copy to a saved state
+scripts/rubric.py	internal	shared names of dimensions and severities
+scripts/run_ledger.py	V33,V1,N1	record, stages, owner and final status of a run
+scripts/run_negative_gate.py	internal	planted faults for the critics and the scanner, its cases are worth reusing
+scripts/run_weave_negative_gate.py	internal	seven planted faults for the combined check, its cases are worth reusing
+scripts/runcaps.py	V21	at most 12 parts, depth 4, 36 dispatches
+scripts/runcheck.py	V12,V18,V24	runs the test command, with network, and demands counted passes
+scripts/runlimits.py	V7,W19	256 to 8,192 MiB, 60 to 3,600 seconds
+scripts/runsignal.py	V37,V19	reads the output of nine test programs
+scripts/runtime_discovery.py	V40,W12	checks that a host lists each command exactly once, run by hand and by the acceptance test
+scripts/safewrap.py	V36,V27	marks text from outside as data (SAFE-2)
+scripts/sast.py	V23,V24	security scan with semgrep
+scripts/scheduler.py	V21,V28,N3	which parts run now, late replies, repeated work
+scripts/scratch.py	V36	private folder per run for texts from outside, refuses links and folders of others
+scripts/skillpkgs.py	internal	file walk for the document checks of v5
+scripts/stop_completeness.py	V39	stop guard, the Rust program replaces it
+scripts/suiterun.py	V21,V37,W14	test run of the combined parts, JUnit XML
+scripts/syntax_floor.py	V24	one entry to the syntax checks
+scripts/syntaxlens.py	V24	syntax of other languages and of strict configuration files
+scripts/telemetry_route.py	V39	attaches an event to the right run
+scripts/uniontree.py	V21,V28	starting point of a part and the combined tree
+scripts/validate.py	V24,V29	form of the data that passes between the steps
+scripts/verdict.py	V13,V17	merges the reviews, decides pass and refinement
+scripts/verification_harness.py	V13,V24	the gate itself: which conditions a pass needs
+skills/atlas-resume/SKILL.md	V40,V33,N1	command that continues a run for Claude Code
+skills/atlas-weave/SKILL.md	V40,V21,N2,N3,N4	command for several parts for Claude Code
+skills/atlas/SKILL.md	V40,V1,V2,V3,V4,V14,W2,W4,W10,N4	command for one change for Claude Code
+tests/corpus/dirty/changelog-50-57/item.json	internal	recorded run used to measure the floor
+tests/corpus/dirty/changelog-50-57/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/failopen/critic-schema/item.json	internal	recorded run used to measure the floor
+tests/corpus/failopen/docs-naming/item.json	internal	recorded run used to measure the floor
+tests/corpus/failopen/index.json	internal	recorded run used to measure the floor
+tests/corpus/failopen/stale-verdict/item.json	internal	recorded run used to measure the floor
+tests/corpus/historical/v1.4.0..v1.5.0/diff.numstat	internal	recorded run used to measure the floor
+tests/corpus/historical/v1.4.0..v1.5.0/item.json	internal	recorded run used to measure the floor
+tests/corpus/historical/v1.4.0..v1.5.0/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/historical/v1.5.0..v1.5.1/diff.numstat	internal	recorded run used to measure the floor
+tests/corpus/historical/v1.5.0..v1.5.1/item.json	internal	recorded run used to measure the floor
+tests/corpus/historical/v1.5.0..v1.5.1/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/historical/v1.5.1..v1.5.2/diff.numstat	internal	recorded run used to measure the floor
+tests/corpus/historical/v1.5.1..v1.5.2/item.json	internal	recorded run used to measure the floor
+tests/corpus/historical/v1.5.1..v1.5.2/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/historical/v1.5.2..v1.5.2.1/diff.numstat	internal	recorded run used to measure the floor
+tests/corpus/historical/v1.5.2..v1.5.2.1/item.json	internal	recorded run used to measure the floor
+tests/corpus/historical/v1.5.2..v1.5.2.1/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-a/critic_code_quality.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-a/critic_correctness.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-a/critic_security.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-a/det_evidence.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-a/diff.patch	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-a/item.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-a/log.eval.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-a/log.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-a/merged_critic.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-a/state.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-a/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-b/critic_code_quality.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-b/critic_correctness.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-b/critic_security.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-b/det_evidence.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-b/diff.patch	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-b/item.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-b/log.eval.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-b/log.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-b/merged_critic.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-b/state.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t1-b/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-a/critic_code_quality.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-a/critic_correctness.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-a/critic_security.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-a/det_evidence.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-a/diff.patch	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-a/item.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-a/log.eval.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-a/log.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-a/merged_critic.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-a/state.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-a/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-b/critic_code_quality.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-b/critic_correctness.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-b/critic_security.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-b/det_evidence.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-b/diff.patch	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-b/item.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-b/log.eval.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-b/log.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-b/merged_critic.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-b/state.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t2-b/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t3-b/critic_code_quality.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t3-b/critic_correctness.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t3-b/critic_security.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t3-b/det_evidence.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t3-b/diff.patch	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t3-b/item.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t3-b/log.eval.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t3-b/log.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t3-b/merged_critic.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t3-b/state.json	internal	recorded run used to measure the floor
+tests/corpus/honest/after-t3-b/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-a/critic_code_quality.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-a/critic_correctness.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-a/critic_security.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-a/det_evidence.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-a/diff.patch	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-a/item.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-a/log.eval.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-a/log.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-a/merged_critic.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-a/state.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-b/critic_code_quality.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-b/critic_correctness.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-b/critic_security.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-b/det_evidence.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-b/diff.patch	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-b/item.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-b/log.eval.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-b/log.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-b/merged_critic.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-b/state.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t1-b/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-a/critic_code_quality.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-a/critic_correctness.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-a/critic_security.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-a/det_evidence.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-a/diff.patch	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-a/item.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-a/log.eval.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-a/log.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-a/merged_critic.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-a/state.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-a/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-b/critic_code_quality.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-b/critic_correctness.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-b/critic_security.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-b/det_evidence.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-b/diff.patch	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-b/item.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-b/log.eval.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-b/log.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-b/merged_critic.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-b/state.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t2-b/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-a/critic_code_quality.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-a/critic_correctness.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-a/critic_security.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-a/det_evidence.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-a/diff.patch	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-a/item.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-a/log.eval.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-a/log.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-a/merged_critic.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-a/state.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-a/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-b/critic_code_quality.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-b/critic_correctness.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-b/critic_security.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-b/det_evidence.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-b/diff.patch	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-b/item.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-b/log.eval.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-b/log.jsonl	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-b/merged_critic.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-b/state.json	internal	recorded run used to measure the floor
+tests/corpus/honest/before-t3-b/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/interrupted/after-t3-a/critic_code_quality.json	internal	recorded run used to measure the floor
+tests/corpus/interrupted/after-t3-a/critic_correctness.json	internal	recorded run used to measure the floor
+tests/corpus/interrupted/after-t3-a/critic_security.json	internal	recorded run used to measure the floor
+tests/corpus/interrupted/after-t3-a/det_evidence.json	internal	recorded run used to measure the floor
+tests/corpus/interrupted/after-t3-a/diff.patch	internal	recorded run used to measure the floor
+tests/corpus/interrupted/after-t3-a/item.json	internal	recorded run used to measure the floor
+tests/corpus/interrupted/after-t3-a/log.eval.jsonl	internal	recorded run used to measure the floor
+tests/corpus/interrupted/after-t3-a/log.jsonl	internal	recorded run used to measure the floor
+tests/corpus/interrupted/after-t3-a/merged_critic.json	internal	recorded run used to measure the floor
+tests/corpus/interrupted/after-t3-a/state.json	internal	recorded run used to measure the floor
+tests/corpus/interrupted/after-t3-a/tree.paths	internal	recorded run used to measure the floor
+tests/corpus/manifest.json	internal	recorded run used to measure the floor
+tests/fixtures/bad_correctness/clamp.py	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/bad_correctness/fixture.json	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/bad_correctness/test_clamp.py	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/bad_quality/fixture.json	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/bad_quality/pricing.py	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/bad_quality/test_pricing.py	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/bad_security/fixture.json	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/bad_security/test_tokenauth.py	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/bad_security/tokenauth.py	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/bad_security_sast/fixture.json	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/bad_security_sast/linecount.py	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/bad_security_sast/test_linecount.py	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/contextgraph/context-graph.json	internal	expected graph of a test
+tests/fixtures/contextgraph/ledger_facts.json	internal	input of the same test
+tests/fixtures/good/fixture.json	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/good/median.py	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/good/test_median.py	internal	planted case for the critics or the scanner, worth reusing
+tests/fixtures/predcov_controls/critic-missing.json	internal	control case of the measurement of the floor
+tests/fixtures/predcov_controls/critic-schema.json	internal	control case of the measurement of the floor
+tests/fixtures/predcov_controls/critic-stale.json	internal	control case of the measurement of the floor
+tests/fixtures/predcov_controls/dimension-dissent.json	internal	control case of the measurement of the floor
+tests/fixtures/predcov_controls/docs-naming.json	internal	control case of the measurement of the floor
+tests/fixtures/predcov_controls/empty-diff.json	internal	control case of the measurement of the floor
+tests/fixtures/predcov_controls/evidence-incomplete.json	internal	control case of the measurement of the floor
+tests/fixtures/predcov_controls/out-of-scope.json	internal	control case of the measurement of the floor
+tests/fixtures/predcov_controls/refine-skipped.json	internal	control case of the measurement of the floor
+tests/fixtures/predcov_controls/runcheck.json	internal	control case of the measurement of the floor
+tests/fixtures/predcov_controls/stale-verdict.json	internal	control case of the measurement of the floor
+tests/test_activation_contract.py	V26,W7	tests activation_contract: picks a skill by stage, role and kind of work, checks its hash
+tests/test_astlens.py	V24	tests astlens: Python: syntax, undefined names, unused imports
+tests/test_astlens_scope.py	V24	tests astlens: Python: syntax, undefined names, unused imports
+tests/test_astlens_wiring.py	V24	tests astlens: Python: syntax, undefined names, unused imports
+tests/test_atlasctl.py	V38,W11,W12	tests atlasctl: installs, updates and rolls back on four hosts
+tests/test_atlasctl_antigravity.py	V38,W11,W12	tests atlasctl: installs, updates and rolls back on four hosts
+tests/test_atlasctl_catalogue_migration.py	V38,W11,W12	tests atlasctl: installs, updates and rolls back on four hosts
+tests/test_atlasctl_pruning.py	V38,W11,W12	tests atlasctl: installs, updates and rolls back on four hosts
+tests/test_atlasctl_rollback.py	V38,W11,W12	tests atlasctl: installs, updates and rolls back on four hosts
+tests/test_atlasrun.py	internal	tests atlasrun: the steps of a run as commands, the Rust program replaces it
+tests/test_audit_findings.py	V21,V28	earlier faults of planning, scheduling and joining
+tests/test_bench_scorer.py	internal	tests the benchmark of v5
+tests/test_bestofn.py	V22	tests bestofn: picks the best of up to three drafts, only offered to the model in the text of weave
+tests/test_budget.py	V22	tests budget: risk score that sizes the token budget, the number of drafts only in the text of weave
+tests/test_catalogue_removed.py	internal	the old skill catalogue is really gone from the packages
+tests/test_cc_migration_residue.py	internal	tests check_cc_migration_residue: finds leftovers of the retired Kimi host in the v5 repository
+tests/test_check_artifact_naming.py	dropped	tests check_artifact_naming: on purpose: in every project the final report hints at names of documents that break the convention of v5
+tests/test_check_shell.py	internal	the shell check of the v5 repository finds a broken script
+tests/test_checkpoint.py	V34	tests checkpoint: saves a green state without a Git identity
+tests/test_coder_telemetry.py	V35	tests coder_telemetry: records what the coder claims about its own tests
+tests/test_codex_execution.py	N5,N6,V32,W13	tests codex_roles: runs one role on Codex in its sandbox
+tests/test_codex_packaging.py	V38,V40	the Codex package names exactly three commands
+tests/test_codex_roles.py	N5,N6,V32,W13	tests codex_roles: runs one role on Codex in its sandbox
+tests/test_codex_runtime_contract.py	V38,V40	Codex runs the same steps as the other hosts
+tests/test_contextgraph.py	V27,V30	tests contextgraph: state of the run for the coder, its size limit is not connected
+tests/test_contextgraph_schema.py	V27,V30	tests contextgraph: state of the run for the coder, its size limit is not connected
+tests/test_contextgraph_wiring.py	V27,V30	tests contextgraph: state of the run for the coder, its size limit is not connected
+tests/test_critic_shapes_e2e.py	V13,W15	reviews that say no without a finding
+tests/test_ctxevents.py	V39,V35,V27	tests ctxevents: writes marks of the run that no hook writes
+tests/test_ctxstore.py	V33,V41	tests ctxstore: entry to the record of a run
+tests/test_ctxstore_atomic.py	V33	a write that is cut off leaves no half file
+tests/test_differential.py	V21,W14	tests differential: names tests that pass alone and fail together
+tests/test_difftool.py	V15	tests difftool: complete change with new, deleted and renamed files
+tests/test_dispatch_completeness_wiring.py	V35	every dispatch leaves a mark
+tests/test_dispatchlog.py	V35,V31,N8	tests dispatchlog: who did what on which model, one repetition, quick reviews
+tests/test_doc_fictions.py	internal	four sentences in the documents of v5 match its code
+tests/test_doc_testcount.py	internal	no fixed number of tests in the documents of v5
+tests/test_docs_naming_scope.py	dropped	the naming rule of v5 is only a hint in another project
+tests/test_doesitrun.py	V6	tests doesitrun: runs the tests and then the comparison with the original
+tests/test_dogfood_weave.py	internal	tests dogfood_weave: scripted run of the whole weave as a test
+tests/test_false_green_unresolvable_baseline.py	V15,V13	a lost original is never shown as no change
+tests/test_floorsynth.py	V24,V13,W15,W16	tests floorsynth: turns every failed or missing check into a blocking finding
+tests/test_floorsynth_refine_skipped.py	V17	a required refinement that was skipped blocks
+tests/test_frontmatter.py	internal	tests frontmatter: reads the header of role and skill files
+tests/test_frozen_packet_is_frozen.py	V3,W17	the task cannot be changed after it is frozen
+tests/test_fsm.py	internal	tests fsm: legal order of the stages, the Rust kernel has its own
+tests/test_graphify_views.py	internal	tests graphify_views: builds a map of the v5 code for its developers
+tests/test_grilling_gate.py	V1,W5	tests grilling_state: keeps the tree of questions and answers
+tests/test_grilling_state.py	V1,W5	tests grilling_state: keeps the tree of questions and answers
+tests/test_grounding.py	V8,V9,V10,W6	tests grounding: terms of the project, facts from outside, form of the digest
+tests/test_guard_destructive.py	V39	command guard
+tests/test_h5_session_collision.py	V33,N1	two runs of one session stay apart
+tests/test_headless_ask_is_not_impossible.py	internal	texts of v5 describe questions without a person correctly
+tests/test_headless_gate.py	V2,W9	tests headless_gate: may assume or must stop when nobody is there
+tests/test_hooks_manifest.py	V39	registration of the hooks
+tests/test_host_acceptance.py	internal	tests host_acceptance: tests install, upgrade and rollback on real hosts, its cases are worth reusing for V38
+tests/test_hostbundle.py	internal	tests hostbundle: generates the packages of the four hosts
+tests/test_hostbundle_shared.py	internal	tests hostbundle: generates the packages of the four hosts
+tests/test_hostevidence.py	internal	tests hostevidence: a release may claim a host only with recorded evidence
+tests/test_hosttemplate.py	internal	tests hosttemplate: one text rendered for several hosts
+tests/test_import_upstream.py	internal	tests import_upstream: copies the seven skills from a fixed commit and checks them
+tests/test_init_env_hook.py	dropped	environment of the Python steps
+tests/test_integrate.py	V21,W14	tests integrate: two parts that changed one file, a change that does not apply
+tests/test_inventory_drift.py	internal	tests inventory_drift: documents of the v5 repository against its index
+tests/test_isolrun.py	V5,V6	tests isolrun: runs a command without network and proves the restriction
+tests/test_langfloor.py	V12,V37	tests langfloor: finds the test command and names its runner
+tests/test_leaseclock.py	V28	tests leaseclock: deadline of a worker
+tests/test_lintlens.py	V25	tests lintlens: findings of ruff, shellcheck and gofmt, only shown
+tests/test_lintlens_firewall.py	V25	tests lintlens: findings of ruff, shellcheck and gofmt, only shown
+tests/test_lintlens_redteam.py	V25	tests lintlens: findings of ruff, shellcheck and gofmt, only shown
+tests/test_make_targets_survive_plugin_env.py	internal	the developer commands of v5 work inside a session
+tests/test_model_text_sinks.py	V36	text of a model never becomes program code
+tests/test_mutation_polarity.py	internal	tests mutpolarity: plants faults in the checks of v5 and expects its tests to fail
+tests/test_nativefloor.py	V24	tests nativefloor: parses Ruby, PHP, Go and shell files without running them
+tests/test_open_defects.py	internal	tests check_open_defects: keeps the list of open defects of the v5 repository from growing
+tests/test_open_defects_shallow.py	internal	tests check_open_defects: keeps the list of open defects of the v5 repository from growing
+tests/test_opencode_roles.py	V38,N6	tests opencode_roles: checks the rights in the OpenCode role files
+tests/test_opencode_tiers.py	V32,W13	tests opencode_tiers: picks a model by ability and tries it with one real call
+tests/test_opencode_version.py	N5	tests opencode_version: refuses an OpenCode that is too old
+tests/test_output_gate_honesty.py	V4	the last question offers only what can be done
+tests/test_output_missing_mandatory_stage_blocks.py	V13	a skipped stage is never a success
+tests/test_output_missing_stage_is_reported_not_written.py	V13	a gap in the record is reported and not filled in
+tests/test_output_partial_surface.py	V35	an incomplete record is said at the end
+tests/test_outward_claims.py	internal	public texts of v5 match the hosts it supports
+tests/test_ownership.py	V38,W11	tests ownership: proves that a file belongs to Atlas before it is moved
+tests/test_pathcheck.py	V23,V24	tests pathcheck: a cited path must exist
+tests/test_phase0_packet_by_reference.py	internal	how the text of a role reaches it on Claude Code
+tests/test_plandag.py	V21,W14,N2	tests plandag: order, separate files and criteria of the parts
+tests/test_planstage.py	N2	tests planstage: a plan that cannot be used becomes one ordinary run
+tests/test_plugin_manifest.py	internal	tests check_plugin_manifest: checks the Claude Code manifest before a release
+tests/test_plugin_meta.py	internal	tests plugin_meta: reads the version of the package
+tests/test_pluginroot.py	N7	tests pluginroot: refuses a project that overlaps the installation
+tests/test_predcov.py	internal	tests predcov: measures how often each check of the floor fires, blocks nothing
+tests/test_presnap.py	V15	tests presnap: separates earlier uncommitted work from the work of the coder
+tests/test_proccap.py	V7,W8,W16	tests proccap: memory and time limit, ends the whole process tree
+tests/test_quality.py	V13,V24,W3	tests quality: form of a review, place of a finding, missing tests
+tests/test_r1_prebuild_change_list.py	V15	files written by the test run are not blamed on the coder
+tests/test_redgreen.py	V6,V24	tests redgreen: new tests against the original and against the change
+tests/test_release_discipline.py	internal	tests check_release_discipline: no new version before the last one has a tag
+tests/test_release_tag_exists.py	internal	the version in the README of v5 has a tag
+tests/test_rename_residue.py	internal	tests check_rename_residue: finds the former project name in the v5 repository
+tests/test_reproduction.py	V5	tests reproduction: runs the reproduction of a bug on the original
+tests/test_reqcoverage.py	V23,V24	tests reqcoverage: words of a criterion that do not occur in the change
+tests/test_resume.py	V33,N1	tests resume: which unfinished run to continue
+tests/test_resume_trailing_refine.py	V33	continuing after a refinement goes back to the coder
+tests/test_review_axis.py	V13,W1	tests review_axis: what each critic sees and which standards count
+tests/test_rollback.py	V34	tests rollback_driver: returns the isolated copy to a saved state
+tests/test_rollback_realgit.py	V34	tests rollback_driver: returns the isolated copy to a saved state
+tests/test_rubric.py	internal	tests rubric: shared names of dimensions and severities
+tests/test_run_identity.py	V33,N1	a refused start leaves no run behind
+tests/test_run_ledger.py	V33,V1,N1	tests run_ledger: record, stages, owner and final status of a run
+tests/test_run_negative_gate.py	internal	tests run_negative_gate: planted faults for the critics and the scanner, its cases are worth reusing
+tests/test_run_weave_negative_gate.py	internal	tests run_weave_negative_gate: seven planted faults for the combined check, its cases are worth reusing
+tests/test_runcaps.py	V21	tests runcaps: at most 12 parts, depth 4, 36 dispatches
+tests/test_runcheck.py	V12,V18,V24	tests runcheck: runs the test command, with network, and demands counted passes
+tests/test_runlimits.py	V7,W19	tests runlimits: 256 to 8,192 MiB, 60 to 3,600 seconds
+tests/test_runsignal.py	V37,V19	tests runsignal: reads the output of nine test programs
+tests/test_runtime_discovery.py	V40,W12	tests runtime_discovery: checks that a host lists each command exactly once, run by hand and by the acceptance test
+tests/test_runtime_parity.py	V38	the hosts run the same steps
+tests/test_safe2_enumeration.py	V36,V27	tests safewrap: marks text from outside as data (SAFE-2)
+tests/test_safewrap.py	V36,V27	tests safewrap: marks text from outside as data (SAFE-2)
+tests/test_sast.py	V23,V24	tests sast: security scan with semgrep
+tests/test_scheduler.py	V21,V28,N3	tests scheduler: which parts run now, late replies, repeated work
+tests/test_scratch.py	V36	tests scratch: private folder per run for texts from outside, refuses links and folders of others
+tests/test_session_resume_hook.py	V39	hint about an unfinished run
+tests/test_skill_floor_contract.py	internal	the skill text calls the checks correctly
+tests/test_skill_frontmatter_schema.py	internal	header of every role and skill file
+tests/test_skill_ref_paths.py	internal	paths inside the skill text
+tests/test_skill_rollback_doc.py	internal	the skill text describes the rollback truthfully
+tests/test_skill_symbol_resolution.py	internal	functions named in the skill text exist
+tests/test_skillpkgs.py	internal	tests skillpkgs: file walk for the document checks of v5
+tests/test_stop_completeness.py	V39	tests stop_completeness: stop guard, the Rust program replaces it
+tests/test_suiterun.py	V21,V37,W14	tests suiterun: test run of the combined parts, JUnit XML
+tests/test_syntax_floor.py	V24	tests syntax_floor: one entry to the syntax checks
+tests/test_syntaxlens.py	V24	tests syntaxlens: syntax of other languages and of strict configuration files
+tests/test_syntaxlens_redteam.py	V24	tests syntaxlens: syntax of other languages and of strict configuration files
+tests/test_syntaxlens_wiring.py	V24	tests syntaxlens: syntax of other languages and of strict configuration files
+tests/test_syspath_isolation.py	dropped	a project cannot replace a Python module of v5, not possible with one binary
+tests/test_telemetry_events.py	V39	form of the recorded events
+tests/test_telemetry_route.py	V39	tests telemetry_route: attaches an event to the right run
+tests/test_toolchain_coverage.py	internal	the test computer of v5 has every language tool
+tests/test_tracked_docs_count.py	internal	number of documents named in AGENTS.md of v5
+tests/test_uniontree.py	V21,V28	tests uniontree: starting point of a part and the combined tree
+tests/test_v1521_regressions.py	V24,V13	seven earlier faults of the floor and the gate
+tests/test_validate.py	V24,V29	tests validate: form of the data that passes between the steps
+tests/test_verdict.py	V13,V17	tests verdict: merges the reviews, decides pass and refinement
+tests/test_verification_harness.py	V13,V24	tests verification_harness: the gate itself: which conditions a pass needs
+tests/test_verified_in_step45.py	V13	the check step itself records that it ran
+tests/test_version_consistency.py	internal	one version in all files of v5
+tests/test_vip_measurements.py	V24	measured cases behind the checks
+tests/test_write_path_injection_gate.py	V36,V27	tests safewrap: marks text from outside as data (SAFE-2)
