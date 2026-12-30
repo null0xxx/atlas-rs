@@ -501,6 +501,17 @@ mod tests {
         assert!(foreign.join("work").exists());
     }
     #[test]
+    fn a_folder_named_like_a_record_records_nothing() {
+        let base = private_folder();
+        let kept = base.path().join("atlas-rs-snapshotkept");
+        fs::create_dir(&kept).unwrap();
+        fs::write(kept.join("work"), "x").unwrap();
+        fs::create_dir(base.path().join("atlas-rs-snapshotkept.record")).unwrap();
+        assert_eq!(sweep(base.path(), Duration::ZERO), 0);
+        assert!(kept.join("work").exists());
+        assert_eq!(left(base.path()), 2);
+    }
+    #[test]
     fn snapshot_stays_locked_while_in_use() {
         let d = tempfile::tempdir().unwrap();
         let s = take(d.path()).unwrap();
