@@ -2,6 +2,21 @@
 
 Start with [MEMORY.md](MEMORY.md) for the current handoff and [LAW.md](LAW.md) for the kernel's decision rules. Check the working tree and recent commits before editing. Keep the handoff current when a milestone changes.
 
+**Goal.** Rebuild Atlas v5 in Rust as a system founded on proved laws. Nothing v5 can do may be lost. Results must be better, usage lower, and all top programming languages must work. LENREK protects projects that adopt it. The [architecture design](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-design.md) is approved and holds the details.
+
+**The owner.** Reply in Georgian, in plain words, and say first what matters. Ask before each of these, every time: paid model calls with model, number and spending limit, pushes, issues, tags and releases, changes to LAW.md or the approved design, and changes to other projects or installed programs.
+
+**Where you are.** Run `test -d ~/.local/share/atlas-rs/work && echo owner || echo cloud` before planning work.
+
+| | Owner's computer | Cloud |
+| --- | --- | --- |
+| Design, documents, reviews, Rust code | Yes | Yes |
+| `cargo test`, Clippy, `tools/test_live.py` | Yes | Yes |
+| `tools/audit.sh`, `tools/check_*.py`, worker pool, sandbox experiments | Yes | No |
+| LENREK, Atlas v5 checkout, provider programs, live calls | Yes | No |
+
+In the cloud, `$ATLAS_WORK` does not exist. Never report owner-only work as done there. Write down exactly what must run, so that a session on the owner's computer can do it. Fetch before starting, and never let two sessions edit the same files at once.
+
 - Keep the original Atlas v5 checkout separate. Use disposable copies for installation tests.
 - Preserve independent single-host operation, mandatory critics, evidence checks and durable accounting. A model response alone cannot establish a test verdict.
 - Write all documentation, issues, handoffs, CLI guidance and engineering reports in English. Preserve exact multilingual parser inputs and replay fixtures when behavior depends on them. The project owner prioritizes correctness and continuity over minimizing usage.
@@ -21,11 +36,11 @@ Instructions are part of the product and are repaired like code. Do this when th
 3. Test the new wording against the case that failed: would it have prevented it?
 4. Commit it separately with the reason, and tell the owner in one sentence.
 
-An agent may make such corrections itself. Three kinds need the owner's yes first: anything that weakens an approval, a check or a safety rule, changes to [LAW.md](LAW.md), and changes to the approved design. The text for the Claude Project is [kept here](docs/agents/project-instructions.md) and changes together with this file.
+An agent may make such corrections itself. Three kinds need the owner's yes first: anything that weakens an approval, a check or a safety rule, changes to [LAW.md](LAW.md), and changes to the approved design. The text for the Claude Project is [kept here](docs/agents/project-instructions.md). It only points to this file, so it rarely changes.
 
 ## Agent skills
 
-For every Atlas engineering task, use the installed Matt Pocock plugin. Start with `ask-matt`, read the relevant SKILL.md files and apply their workflows. Record the chosen skills and verification in the issue or handoff. If a required skill is unavailable, identify the gap explicitly.
+For every Atlas engineering task, use the installed Matt Pocock plugin. Start with `ask-matt`, read the relevant SKILL.md files and apply their workflows. Record the chosen skills and verification in the issue or handoff. If a required skill is unavailable, as may happen in the cloud, follow the workflow described here and name the gap.
 
 - Design changes use `grilling` via `grill-with-docs`, `domain-modeling` and `codebase-design`. Use `wayfinder` to map unresolved multi-session decisions.
 - For scoped milestones use `to-spec` then `to-tickets`. Agree on public test seams and blockers before implementation.

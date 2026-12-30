@@ -24,6 +24,8 @@ v0.23.0 is complete, with no tag or release. Its push to GitHub `master` was app
 
 ## Confirm the baseline
 
+Lines that use `$ATLAS_WORK` apply to the owner's computer only. The Rust and harness tests also passed on a fresh clone without a systemd user session.
+
 ```bash
 git fetch && git status -sb && git log -3 --oneline
 gh issue list --state open
@@ -38,7 +40,7 @@ Expect 113 Rust tests and 26 harness tests. Explain any difference before editin
 
 ## Next work
 
-The [architecture design](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-design.md) returns the project to the owner's original goal: Atlas v5 rebuilt in Rust, with nothing lost, better results, lower usage, all top languages and LENREK. The owner chose approach A on 2026-12-30. The owner approved the document on 2026-12-30. The [plan for milestone 0](docs/superpowers/plans/2026-12-30-milestone-0-facts.md) awaits the owner's review. It answers the open questions by experiment. Milestone 1 gets its own specification and tickets afterwards.
+The [architecture design](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-design.md) returns the project to the owner's original goal: Atlas v5 rebuilt in Rust, with nothing lost, better results, lower usage, all top languages and LENREK. The owner chose approach A on 2026-12-30. The owner approved the document on 2026-12-30. The [plan for milestone 0](docs/superpowers/plans/2026-12-30-milestone-0-facts.md) awaits the owner's confirmation. It answers the open questions by experiment, and all its tasks except the usage split and the kernel model need the owner's computer. Milestone 1 gets its own specification and tickets afterwards.
 
 Earlier proposals wait on the list of ideas: repairing the three Atlas v5 defects, where `_changed_paths` still needs a bound for huge hunk counts, and refilling critic slots.
 
