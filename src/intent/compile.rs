@@ -3,6 +3,31 @@ use super::*;
 use atlas_kernel::agents::{Job, Region};
 use std::collections::BTreeSet;
 const HELP: &str = "Which function and expected result? Start with Fix and a description. Put each example on a new line, such as prices.total(3, 4) -> 7.";
+/// Python calls `[1]` and `[True]` equal. This adds the exact type of every nested value.
+const TYPED: &str = "    def typed(self, value):
+        if type(value) is list:
+            return [self.typed(item) for item in value]
+        if type(value) is dict:
+            return {key: (type(key), self.typed(item)) for key, item in value.items()}
+        return type(value), value
+";
+/// Valid JSON without the blanks between its parts. Everything else stays as written.
+fn compact(json: &str) -> String {
+    let (mut quoted, mut escaped) = (false, false);
+    json.chars()
+        .filter(|&c| {
+            let keep = quoted || !c.is_ascii_whitespace();
+            if escaped {
+                escaped = false;
+            } else if c == '"' {
+                quoted = !quoted;
+            } else {
+                escaped = quoted && c == '\\';
+            }
+            keep
+        })
+        .collect()
+}
 fn identifier(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 80
@@ -110,9 +135,11 @@ fn examples(
         {
             return Err(HELP.into());
         }
-        let args: Vec<Value> = serde_json::from_str(&format!("[{args}]")).map_err(|_| HELP)?;
+        let written = format!("[{args}]");
+        let args: Vec<Value> = serde_json::from_str(&written).map_err(|_| HELP)?;
         let expected: Value = serde_json::from_str(want).map_err(|_| HELP)?;
-        let payload = json!([args, expected]).to_string();
+        // The approved text itself, because parsing here rounds some numbers and sorts maps.
+        let payload = compact(&format!("[{written},{want}]"));
         if !seen.insert((target.to_owned(), json!(args).to_string())) {
             return Err("Duplicate or conflicting examples. Give one result per input.".into());
         }
@@ -136,7 +163,17 @@ fn examples(
         r.criterion.push_str(&format!("\n{line}"));
         // Transport example values exclusively as data. No Python expression interpolation.
         let data = hex(payload.as_bytes());
+        // A single value needs no more than its own type and equality.
+        let nested = expected.is_array() || expected.is_object();
+        if nested && !r.regression.contains(TYPED) {
+            r.regression.push_str(TYPED);
+        }
         r.regression.push_str(&format!("    def test_case_{i}(self):\n        args, expected = json.loads(bytes.fromhex('{data}'))\n        actual = subject(*args)\n        self.assertIs(type(actual), type(expected))\n        self.assertEqual(actual, expected)\n"));
+        if nested {
+            // Runs last. A cyclic result has already failed, so `typed` cannot recurse forever.
+            r.regression
+                .push_str("        self.assertEqual(self.typed(actual), self.typed(expected))\n");
+        }
         if r.regression.len() > 16384 || r.criterion.len() > 2048 {
             return Err("Shorten examples.".into());
         }
