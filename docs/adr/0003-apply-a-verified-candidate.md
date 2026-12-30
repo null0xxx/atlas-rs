@@ -3,7 +3,7 @@ status: proposed
 ---
 # Apply a verified candidate on explicit approval
 
-A `Ready` result is only a proposal, so a person copies the code by hand and nothing checks the copy. We propose a separate `apply` command that proves the candidate again, asks a person to approve that exact change, writes it under a lock and can undo it. No model, host or automatic step may start it. Nothing is implemented. Four choices below are open.
+A `Ready` result is only a proposal, so a person copies the code by hand and nothing checks the copy. We propose a separate `apply` command that proves the candidate again, asks a person to approve that exact change, writes it under a lock and can undo it. No model, host or automatic step may start it. The owner settled the four choices below on 2026-12-30. The law text at the end still needs approval, and nothing is implemented.
 
 ## What exists
 
@@ -16,7 +16,7 @@ A trial on a recorded live result rebuilt the candidate in disposable copies. Th
 
 ## Proposed flow
 
-`review SESSION` writes nothing. It proves the candidate again and prints the diff, findings, test counts and one digest. `apply SESSION DIGEST` repeats the proof and writes. `undo SESSION` restores the files.
+`review SESSION` writes nothing. It proves the candidate again and prints the diff, findings, test counts and one digest. `apply SESSION DIGEST` repeats the proof, asks for an answer on the terminal and writes. `undo SESSION` asks the same way and restores the files. Without a terminal both refuse.
 
 **Proof, repeated under the locks:**
 
@@ -29,13 +29,13 @@ A trial on a recorded live result rebuilt the candidate in disposable copies. Th
 **Write:**
 
 1. Save the original bytes and mode of each file in the private session directory, together with the intended result, and sync it. Only then touch the project.
-2. Stage each new file beside its target with the same mode. Swap the two names atomically with `RENAME_EXCHANGE`.
+2. Stage the new files with the original modes in `.atlas/apply` inside the project. Snapshots already skip `.atlas`, so staging cannot change a tree identity. Swap each staged file with its target atomically, using `RENAME_EXCHANGE`.
 3. Check the file that came out. If it is not the expected original, someone saved in between. Swap back, restore the files already written and stop.
-4. Copy the project again and require the expected tree. Then record `applied`.
+4. Copy the project again and require the expected tree. Otherwise restore the files and stop. Then record `applied` and remove `.atlas/apply`.
 
-**After a crash** every file is either the original or the new version, decided by its hash. `apply` and `undo` both finish from that state. A file that is neither stops the command and is left alone for a person.
+**After a crash** every file is either the original or the new version, decided by its hash. `apply` and `undo` both finish from that state. A file that is neither stops the command and is left alone for a person. While `.atlas/apply` exists, every new run on that project is refused, because it would freeze a half-written state.
 
-**Undo** restores a file only while it still holds exactly what `apply` wrote. A later edit is never overwritten.
+**Undo** first checks every file and restores them only if all still hold exactly what `apply` wrote. A later edit is never overwritten. A session is applied at most once, also after an undo.
 
 ## Limits
 
@@ -45,14 +45,14 @@ A trial on a recorded live result rebuilt the candidate in disposable copies. Th
 - The profile stays the same: existing modules in `scripts/`, one function each. Symbolic links, hard links and files of another owner are refused.
 - Both names must be on one filesystem that supports the swap. It worked on ext4 and tmpfs here. There is no weaker fallback.
 
-## Open choices
+## Decided
 
-| Choice | Options | Recommendation |
+| Choice | Decision | Alternatives |
 | --- | --- | --- |
-| Destination | Working files, a new Git branch, or a patch file | Working files. Git is not required, and the owner commits |
-| Regressions | Leave out, or add as new test files | Leave out at first, and show them in `review` |
-| Runs | Intent sessions only, or `local-start` as well | Intent sessions. They bind the request, project and regressions |
-| Confirmation | Digest only, or digest and an answer on the terminal | Both, so that a coding agent cannot apply by copying the digest |
+| Destination | The working files. The owner commits | A new Git branch, a patch file |
+| Regressions | Left out of the project and shown in `review` | Added as new test files |
+| Runs | Intent sessions only | `local-start` runs as well |
+| Confirmation | The digest and an answer on the terminal | The digest only |
 
 A patch file is the safest option, but it leaves the unchecked manual step in place. A Git branch gives easy undo. It also needs a repository, touches its index and references, and cannot represent uncommitted work, which the snapshot includes.
 
@@ -62,4 +62,27 @@ A patch file is the safest option, but it leaves the unchecked manual step in pl
 - **Writer tests on disposable projects:** a crash at every step ends in the old or the new state, a concurrent save survives, undo refuses a later edit, and mode and unrelated files stay the same.
 - **Proof tests:** a changed project, kernel policy, checkpoint, edit or digest writes nothing.
 - **Real kernel check:** a recorded intent run goes through `review`, `apply` and `undo`, and the tree ends identical to the start. A killed coordinator is included.
-- `LAW.md` needs a new section and changed wording where it says that nothing is ever written. The owner approves that text with this ADR.
+
+## Proposed law text
+
+`LAW.md` is unchanged until the owner approves this wording. The new section would read:
+
+> **Applying a candidate 0.23**
+>
+> 1. Only a person starts a write. No model, host, skill, resume or replay may start one. Require the digest of the reviewed change and an answer on the controlling terminal. Neither authenticates a human against other processes of the same user.
+> 2. Call approval and apply approval are separate. A right to send requests never permits a write.
+> 3. A historical Ready result is not proof. Under the locks, rebuild the baseline and the candidate from the live project, require the recorded trees and policy, and pass the full suite again with the same test identities. Any difference refuses the write.
+> 4. Write only the verified replacements, only to the files of the approved regions. Keep each file's mode. Do not add the regressions or commit to version control.
+> 5. Persist the original and intended bytes before the first change. Replace each file atomically and check what was replaced. Unexpected content stops the write and restores the files already written.
+> 6. After an interruption, decide each file by its content. Finish or restore only files that hold the original or the intended bytes. Leave any other content to a person. Refuse new runs on a project with an unfinished write.
+> 7. Undo only while every file still holds the applied bytes. Never overwrite a later edit. Apply a session at most once.
+
+Three existing sentences would change, because they say that nothing is ever written:
+
+| Place | Now | Proposed |
+| --- | --- | --- |
+| Opening paragraph | It never writes the target. | The reducer never writes the target. Only the apply command may, under its own section. |
+| Execution protocol, rule 6 | A future writer must independently revalidate the live baseline, candidate and policy under lock. | The writer independently revalidates the live baseline, candidate and policy under lock. |
+| Intent and approval | Ready is a proposal. No source write is authorized. | Ready is a proposal. It authorizes no source write. |
+
+All other rules stay as they are. In particular, "Approval of a historical card cannot authorize a new write" still holds, because rule 3 demands a fresh proof.

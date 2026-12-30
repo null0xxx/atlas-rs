@@ -40,7 +40,7 @@ Expect 112 Rust tests and 26 harness tests. Explain any difference before editin
 
 The owner chose item 1 for design on 2026-12-30. Its open choices come first. The other items were not chosen.
 
-1. **Apply a verified candidate safely.** [ADR 0003](docs/adr/0003-apply-a-verified-candidate.md) is a proposal. Do not implement it, and do not change LAW.md, before the owner has answered its four open choices and accepted it.
+1. **Apply a verified candidate safely.** [ADR 0003](docs/adr/0003-apply-a-verified-candidate.md) has its four choices settled. The owner still has to approve its proposed law text. Until then, do not implement it and do not change LAW.md.
 2. **Propose the three Atlas v5 repairs.** First bound the hunk count in `_changed_paths`. More than 4,300 digits makes `int()` raise, and the reference repair has the same gap. Add a withheld test for it. Changing the Atlas v5 repository needs its own approval.
 3. **Refill critic slots.** Option C in ADR 0002 projects 8 more seconds on the independent job. It needs a new state for calls that are reserved and not yet launched.
 
