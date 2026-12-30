@@ -14,7 +14,7 @@ A request to continue authorizes offline work on the next step below. A request 
 
 ## Where things stand
 
-v0.23.0 is complete, with no tag or release. Its push to GitHub `master` was approved on 2026-12-30, on condition that the complete audit passes on the version commit. Confirm the push with Git. Issues #1 to #4 are closed and none are open. The complete offline audit passed on `73560b1`, which holds the final kernel code except for the version. [The study](docs/schedule.md) holds the evidence. The findings that shape the next step are:
+v0.23.0 is complete and tagged on GitHub, without a release. Issues #1 to #4 are closed and none are open. The complete offline audit passed on `73560b1`, which holds the final kernel code except for the version. [The study](docs/schedule.md) holds the evidence. The findings that shape the next step are:
 
 - Coders in one dependency wave overlap, and critics run in waves of at most three. Scout and Planner run alone.
 - Parallel coders were 13% faster in three pairs on two files and 16% faster in three pairs on three independent files. Tokens did not change. The samples are small.
