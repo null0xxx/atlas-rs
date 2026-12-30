@@ -3,6 +3,7 @@
 A local stand-in replaces the Claude CLI, so no provider is contacted. Runs share one
 worker pool and therefore execute one after another.
 Usage: check_schedule.py KERNEL ATLAS_V5 [graphs|conflict|interrupt|single|workspace|joint|independent ...]"""
+import atexit
 import hashlib
 import json
 import os
@@ -225,6 +226,7 @@ def killed(kernel, tmp, name, delay, answered, slow):
     assert kept == {*left, *(p.with_name(p.name+'.record') for p in left)}, 'copy without a record'
     # A folder that only has a similar name belongs to someone else, however old it is.
     foreign = Path(tempfile.mkdtemp(prefix='atlas-rs-snapshot', dir='/tmp'))
+    atexit.register(shutil.rmtree, foreign, ignore_errors=True)
     (foreign/'work').touch()
     os.utime(foreign, (0, 0))
     for path in left:
@@ -262,7 +264,6 @@ def killed(kernel, tmp, name, delay, answered, slow):
     assert final.returncode == 0, final.stderr[-400:]
     assert not [p for p in kept if p.exists()], 'abandoned snapshots kept'
     assert (foreign/'work').exists(), 'foreign folder removed'
-    shutil.rmtree(foreign)
     card = json.loads(final.stdout)
     log = calls(cli)
     assert card['result']['phase'] == 'Ready' and len(log) == len({c['prompt'] for c in log}) == 8

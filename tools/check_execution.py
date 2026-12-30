@@ -152,6 +152,7 @@ finally:
         subprocess.run(["systemctl","--user","reset-failed",unit],capture_output=True,timeout=4)
         if scratch.exists() and os.path.samestat(original,scratch.lstat()):
             shutil.rmtree(scratch)
+            scratch.with_name(scratch.name+".record").unlink()
     finally:
         if owner.poll() is None:owner.communicate(timeout=12)
 print(json.dumps({"after_supervisor_kill_empty_seconds":elapsed,"runs":rows,"outside_link":"refused","concurrent_invocation":"refused"},indent=2,sort_keys=True))

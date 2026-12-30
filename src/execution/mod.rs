@@ -404,7 +404,10 @@ pub(crate) fn acquire() -> Result<fs::File, String> {
     }
     crate::governor::ensure()?;
     // No unit is left that could still read an abandoned copy.
-    let removed = snapshot::sweep(&snapshot::copies(), std::time::Duration::from_secs(60));
+    let removed = snapshot::sweep(
+        &snapshot::folder_of_copies(),
+        std::time::Duration::from_secs(60),
+    );
     if removed > 0 {
         eprintln!("Atlas removed {removed} abandoned snapshots");
     }

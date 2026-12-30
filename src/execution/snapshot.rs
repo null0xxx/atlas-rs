@@ -24,7 +24,7 @@ const PREFIX: &str = "atlas-rs-snapshot";
 /// A copy named NAME belongs to Atlas only if NAME.record lies next to it.
 const RECORD: &str = ".record";
 /// Every copy lies here, next to its record. Only the owner can open the folder.
-pub(crate) fn copies() -> PathBuf {
+pub(crate) fn folder_of_copies() -> PathBuf {
     let uid = rustix::process::getuid().as_raw();
     format!("/tmp/atlas-rs-copies-{uid}").into()
 }
@@ -47,6 +47,16 @@ fn open_folder(base: &Path) -> io::Result<File> {
         .filter(|f| f.metadata().is_ok_and(|m| m.mode() & 0o777 == 0o700))
         .ok_or_else(|| io::Error::other(format!("{} is not a private folder", base.display())))
 }
+/// The folder is held only for moments. A process that keeps it must not hang this one.
+fn wait_for(folder: &File) -> io::Result<()> {
+    for _ in 0..200 {
+        match folder.try_lock() {
+            Err(fs::TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(10)),
+            other => return Ok(other?),
+        }
+    }
+    Err(io::Error::other("the folder of the copies stays locked"))
+}
 /// A private copy. The lock marks it as in use until its process exits.
 pub struct Private {
     path: PathBuf,
@@ -62,7 +72,7 @@ impl Private {
             _ => {}
         }
         let folder = open_folder(base)?;
-        folder.lock()?;
+        wait_for(&folder)?;
         // Until the copy exists, an error takes the record back.
         let record = tempfile::Builder::new()
             .prefix(PREFIX)
@@ -95,19 +105,21 @@ fn discard(copy: &Path, record: &Path) -> io::Result<()> {
     fs::remove_file(record)
 }
 /// Remove recorded copies abandoned by a killed process. Skip anything locked, recent or
-/// without a record. Cleanup is best effort and never blocks a run.
+/// without a record. Cleanup is best effort. The folder is locked only while the copies are
+/// chosen, so another run never waits for a deletion.
 pub(crate) fn sweep(base: &Path, age: Duration) -> usize {
-    let mut removed = 0;
-    let Ok(folder) = open_folder(base) else {
-        return 0;
-    };
-    if folder.try_lock().is_err() {
-        return 0;
-    }
-    let Ok(items) = fs::read_dir(base) else {
-        return 0;
-    };
-    for item in items.flatten() {
+    abandoned(base, age)
+        .unwrap_or_default()
+        .iter()
+        .filter(|(copy, record, _lock)| discard(copy, record).is_ok())
+        .count()
+}
+/// Each abandoned copy with its record and its lock, which keeps other clean-ups away.
+fn abandoned(base: &Path, age: Duration) -> io::Result<Vec<(PathBuf, PathBuf, File)>> {
+    let folder = open_folder(base)?;
+    folder.try_lock()?;
+    let mut found = vec![];
+    for item in fs::read_dir(base)?.flatten() {
         let name = item.file_name();
         let Some(name) = name.to_str().and_then(|n| n.strip_suffix(RECORD)) else {
             continue;
@@ -116,25 +128,24 @@ pub(crate) fn sweep(base: &Path, age: Duration) -> usize {
             continue;
         }
         let copy = base.join(name);
-        let lock = match open_own(&copy) {
-            Ok(lock) => lock,
-            Err(e) => {
-                // The process died between the record and the copy, or between the two deletions.
-                if e.kind() == io::ErrorKind::NotFound {
-                    let _ = fs::remove_file(item.path());
+        match open_own(&copy) {
+            Ok(lock) => {
+                let old = lock.metadata().is_ok_and(|m| {
+                    m.modified()
+                        .is_ok_and(|t| t.elapsed().is_ok_and(|e| e >= age))
+                });
+                if old && lock.try_lock().is_ok() {
+                    found.push((copy, item.path(), lock));
                 }
-                continue;
             }
-        };
-        let old = lock.metadata().is_ok_and(|m| {
-            m.modified()
-                .is_ok_and(|t| t.elapsed().is_ok_and(|e| e >= age))
-        });
-        if old && lock.try_lock().is_ok() && discard(&copy, &item.path()).is_ok() {
-            removed += 1;
+            // The process died between the record and the copy, or between the two deletions.
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                let _ = fs::remove_file(item.path());
+            }
+            Err(_) => {}
         }
     }
-    removed
+    Ok(found)
 }
 pub(crate) struct Snapshot {
     pub dir: Private,
@@ -236,7 +247,7 @@ impl CopyState {
     }
 }
 pub(crate) fn take(path: &Path) -> io::Result<Snapshot> {
-    take_in(&copies(), path)
+    take_in(&folder_of_copies(), path)
 }
 fn take_in(base: &Path, path: &Path) -> io::Result<Snapshot> {
     let source = File::from(openat2(
@@ -342,6 +353,18 @@ mod tests {
         assert!(refused.to_string().contains("not a private folder"));
         assert_eq!(fs::metadata(base.path()).unwrap().mode() & 0o777, 0o755);
         assert_eq!(left(base.path()), 0);
+    }
+    #[test]
+    fn a_folder_that_stays_locked_stops_the_copy_and_does_not_hang() {
+        let project = tempfile::tempdir().unwrap();
+        let base = private_folder();
+        let holder = File::open(base.path()).unwrap();
+        holder.try_lock().unwrap();
+        let refused = take_in(base.path(), project.path()).err().unwrap();
+        assert!(refused.to_string().contains("stays locked"));
+        assert_eq!(left(base.path()), 0);
+        drop(holder);
+        assert!(take_in(base.path(), project.path()).is_ok());
     }
     #[test]
     fn sweep_removes_only_abandoned_copies() {

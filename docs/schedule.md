@@ -121,11 +121,13 @@ The live run used the first version of this change (`2d5cb84`). Review then led 
 
 A coordinator killed by SIGKILL used to leave private project copies in `/tmp`. Copies now carry a lock. The next admission removes unlocked ones older than 60 seconds. The interruption check kills a coordinator and confirms that both of its copies disappear on resume.
 
-The first version recognized a copy by its name alone, so it also deleted any folder of the user in `/tmp` whose name began with `atlas-rs-snapshot`. Copies now lie in `/tmp/atlas-rs-copies-UID`, a folder with mode 0700. If something else has that name, or others can open the folder, Atlas refuses to make a copy and changes nothing.
+The first version recognized a copy by its name alone, so it also deleted a folder of the user in `/tmp` whose name began with `atlas-rs-snapshot`, once it was unlocked and older than 60 seconds. Copies now lie in `/tmp/atlas-rs-copies-UID`, a folder with mode 0700. If something else has that name, or the mode differs, Atlas refuses to make a copy and changes nothing. On a computer with several users, another user can take the name first. Atlas then stays blocked until an administrator removes that folder.
 
-- The empty file `NAME.record` is written before the copy `NAME` is created, and deleted after it. The folder stays locked while a copy is created and while the clean-up runs.
+- The empty file `NAME.record` is written before the copy `NAME` is created, and deleted after it. The folder is locked only while a copy is created and while the clean-up chooses copies, not while it deletes them.
 - The clean-up deletes only a recorded copy that is unlocked and older than 60 seconds. A record whose copy is missing is cleared.
-- Copies made by earlier versions have no record. They are not removed automatically. These are `/tmp/atlas-rs-` plus six characters from v0.20 or earlier, and `/tmp/atlas-rs-snapshot` plus six characters from v0.21 to v0.23.
+- Copies made by earlier versions have no record. They are not removed automatically. These are `/tmp/atlas-rs-` plus six characters from v0.20 or earlier, and `/tmp/atlas-rs-snapshot` plus six characters from v0.21 up to the release before this change.
+
+The extended interruption check has not run yet. It needs the owner's computer.
 
 ## Independent job
 
