@@ -79,7 +79,7 @@ impl Entry {
 }
 pub struct Store {
     dir: PathBuf,
-    lock: File,
+    lock: Lock,
     frame: Frame,
     poisoned: bool,
 }
@@ -104,7 +104,16 @@ fn project_id(project: &Path) -> Result<Id, String> {
     let m = path.metadata().map_err(io)?;
     hash(&(path, m.dev(), m.ino()))
 }
-fn lock(dir: &Path) -> Result<File, String> {
+/// The open folder of the store. Only one writer has it.
+struct Lock(File);
+impl Drop for Lock {
+    /// Closing alone frees it only after every child that is just being started has closed
+    /// its copy.
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+fn lock(dir: &Path) -> Result<Lock, String> {
     let m = dir.symlink_metadata().map_err(io)?;
     check(
         m.is_dir() && m.uid() == rustix::process::getuid().as_raw() && m.mode() & 0o077 == 0,
@@ -112,7 +121,7 @@ fn lock(dir: &Path) -> Result<File, String> {
     )?;
     let f = File::open(dir).map_err(io)?;
     f.try_lock().map_err(|_| "recovery busy")?;
-    Ok(f)
+    Ok(Lock(f))
 }
 impl State {
     fn overrun(&self) -> bool {
@@ -234,7 +243,7 @@ impl Store {
         staged
             .persist(self.dir.join("checkpoint.json"))
             .map_err(|e| io(e.error))?;
-        self.lock.sync_all().map_err(io)?;
+        self.lock.0.sync_all().map_err(io)?;
         self.poisoned = false;
         Ok(())
     }
@@ -655,6 +664,20 @@ mod tests {
         let file = dir.join("checkpoint.json");
         fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
         assert!(Store::open(&dir, "a").is_err());
+    }
+
+    #[test]
+    fn a_closed_store_is_free_although_a_child_still_holds_a_copy() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("state");
+        let project = root.path().join("src");
+        fs::create_dir(&project).unwrap();
+        let s = Store::create(&dir, &project, "a", Id::digest(b"run")).unwrap();
+        // A child process holds such a copy between its fork and its exec.
+        let _copy = s.lock.0.try_clone().unwrap();
+        assert!(Store::open(&dir, "a").is_err());
+        drop(s);
+        Store::open(&dir, "a").unwrap();
     }
 
     #[test]
