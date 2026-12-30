@@ -20,6 +20,7 @@ const SKIP: [&str; 7] = [
     ".venv",
     "node_modules",
 ];
+const RANDOM_LEN: usize = 6;
 const PREFIX: &str = "atlas-rs-snapshot";
 /// A copy named NAME belongs to Atlas only if NAME.record lies next to it.
 const RECORD: &str = ".record";
@@ -66,6 +67,16 @@ pub struct Private {
     record: PathBuf,
     _lock: File,
 }
+// Called under the folder lock. A kill after publishing the record must
+// never turn an older, unrecorded sibling into an abandoned Atlas copy.
+fn reserve_record(record: &Path) -> io::Result<File> {
+    match fs::symlink_metadata(record.with_extension("")) {
+        Ok(_) => Err(io::ErrorKind::AlreadyExists.into()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => File::create_new(record),
+        Err(e) => Err(e),
+    }
+}
+
 impl Private {
     /// Write the record, then create the empty copy. The folder stays locked meanwhile, so
     /// a clean-up never meets a copy that is recorded but not locked yet.
@@ -78,9 +89,10 @@ impl Private {
         wait_for(&folder)?;
         // Until the copy exists, an error takes the record back.
         let record = tempfile::Builder::new()
+            .rand_bytes(RANDOM_LEN)
             .prefix(PREFIX)
             .suffix(RECORD)
-            .tempfile_in(base)?
+            .make_in(base, reserve_record)?
             .into_temp_path();
         let path = record.with_extension("");
         fs::DirBuilder::new().mode(0o700).create(&path)?;
@@ -113,7 +125,7 @@ fn discard(copy: &Path, record: &Path) -> io::Result<()> {
 pub(crate) fn sweep(base: &Path, age: Duration) -> usize {
     abandoned(base, age)
         .unwrap_or_default()
-        .iter()
+        .into_iter()
         .filter(|(copy, record, _lock)| discard(copy, record).is_ok())
         .count()
 }
@@ -122,15 +134,23 @@ fn abandoned(base: &Path, age: Duration) -> io::Result<Vec<(PathBuf, PathBuf, Fi
     let folder = open_folder(base)?;
     folder.try_lock()?;
     let mut found = vec![];
+    let mut orphans = 0;
     for item in fs::read_dir(base)?.flatten() {
-        if found.len() == BATCH {
+        if found.len() + orphans == BATCH {
             break;
         }
         let name = item.file_name();
         let Some(name) = name.to_str().and_then(|n| n.strip_suffix(RECORD)) else {
             continue;
         };
-        if !name.starts_with(PREFIX) || !item.file_type().is_ok_and(|t| t.is_file()) {
+        if !name.strip_prefix(PREFIX).is_some_and(|id| {
+            id.len() == RANDOM_LEN && id.bytes().all(|c| c.is_ascii_alphanumeric())
+        }) || !item.metadata().is_ok_and(|m| {
+            m.is_file()
+                && m.len() == 0
+                && m.nlink() == 1
+                && m.uid() == rustix::process::getuid().as_raw()
+        }) {
             continue;
         }
         let copy = base.join(name);
@@ -146,6 +166,7 @@ fn abandoned(base: &Path, age: Duration) -> io::Result<Vec<(PathBuf, PathBuf, Fi
             }
             // The process died between the record and the copy, or between the two deletions.
             Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                orphans += 1;
                 let _ = fs::remove_file(item.path());
             }
             Err(_) => {}
@@ -347,13 +368,87 @@ mod tests {
         drop(s);
         assert_eq!(left(&base), 0);
     }
+    // Only a regular file establishes ownership. Even a zero removal count
+    // could hide a deleted copy if removing its bogus record failed afterwards.
+    #[test]
+    fn a_directory_is_not_a_record() {
+        let base = private_folder();
+        let copy = base.path().join("atlas-rs-snapshotothers");
+        let record = copy.with_extension("record");
+        for path in [&copy, &record] {
+            fs::create_dir(path).unwrap();
+            fs::write(path.join("keep"), b"untouched").unwrap();
+        }
+        // A second suffix must not make the record directory a copy either.
+        fs::write(
+            base.path().join("atlas-rs-snapshotothers.record.record"),
+            "",
+        )
+        .unwrap();
+        assert_eq!(sweep(base.path(), Duration::ZERO), 0);
+        for path in [&copy, &record] {
+            assert_eq!(fs::read(path.join("keep")).unwrap(), b"untouched");
+        }
+    }
+
+    // Observe both creates at the filesystem boundary. The final directory
+    // listing alone cannot tell which name became visible first.
+    #[test]
+    fn the_record_appears_before_the_copy() {
+        use rustix::fs::inotify;
+        use std::mem::MaybeUninit;
+
+        let base = private_folder();
+        let project = tempfile::tempdir().unwrap();
+        let watch = inotify::init(inotify::CreateFlags::NONBLOCK).unwrap();
+        inotify::add_watch(&watch, base.path(), inotify::WatchFlags::CREATE).unwrap();
+        let snapshot = take_in(base.path(), project.path()).unwrap();
+        let copy = snapshot.dir.path();
+        let mut buffer = [MaybeUninit::uninit(); 1024];
+        let mut events = inotify::Reader::new(watch, &mut buffer);
+        for expected in [copy.with_extension("record"), copy.to_owned()] {
+            let event = events.next().unwrap();
+            assert_eq!(
+                event.file_name().unwrap().to_bytes(),
+                expected.file_name().unwrap().as_encoded_bytes()
+            );
+        }
+    }
+
+    #[test]
+    fn an_unrelated_sidecar_is_not_a_record() {
+        let base = private_folder();
+        let copy = base.path().join("atlas-rs-snapshotABC123");
+        let record = copy.with_extension("record");
+        fs::create_dir(&copy).unwrap();
+        fs::write(&record, b"notes").unwrap();
+        assert_eq!(sweep(base.path(), Duration::ZERO), 0);
+        assert!(copy.is_dir());
+        assert_eq!(fs::read(record).unwrap(), b"notes");
+    }
+
+    #[test]
+    fn a_collision_never_publishes_a_record_for_an_existing_copy() {
+        let base = private_folder();
+        let copy = base.path().join("atlas-rs-snapshotABC123");
+        fs::create_dir(&copy).unwrap();
+        let record = copy.with_extension("record");
+        assert_eq!(
+            reserve_record(&record).unwrap_err().kind(),
+            io::ErrorKind::AlreadyExists
+        );
+        assert!(!record.exists());
+    }
+
     #[test]
     fn an_open_or_linked_folder_is_refused_and_left_alone() {
         let project = tempfile::tempdir().unwrap();
         let base = private_folder();
-        let link = project.path().join("link");
+        let outer = private_folder();
+        let link = outer.path().join("link");
         std::os::unix::fs::symlink(base.path(), &link).unwrap();
-        assert!(take_in(&link, project.path()).is_err());
+        let refused = take_in(&link, project.path()).err().unwrap();
+        assert!(refused.to_string().contains("not a private folder"));
         fs::set_permissions(base.path(), fs::Permissions::from_mode(0o755)).unwrap();
         let refused = take_in(base.path(), project.path()).err().unwrap();
         assert!(refused.to_string().contains("not a private folder"));
@@ -365,7 +460,7 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let base = private_folder();
         // Another process may be between this record and its copy.
-        let record = base.path().join("atlas-rs-snapshotnew.record");
+        let record = base.path().join("atlas-rs-snapshotnew000.record");
         fs::write(&record, "").unwrap();
         let holder = File::open(base.path()).unwrap();
         holder.try_lock().unwrap();
@@ -386,13 +481,13 @@ mod tests {
             fs::write(base.path().join(format!("{name}.record")), "").unwrap();
             p
         };
-        let dead = make("atlas-rs-snapshotdead");
-        let live = make("atlas-rs-snapshotlive");
+        let dead = make("atlas-rs-snapshotdead00");
+        let live = make("atlas-rs-snapshotlive00");
         let target = base.path().join("elsewhere");
         fs::create_dir(&target).unwrap();
-        let link = base.path().join("atlas-rs-snapshotlink");
+        let link = base.path().join("atlas-rs-snapshotlink00");
         std::os::unix::fs::symlink(&target, &link).unwrap();
-        fs::write(base.path().join("atlas-rs-snapshotlink.record"), "").unwrap();
+        fs::write(base.path().join("atlas-rs-snapshotlink00.record"), "").unwrap();
         let guard = File::open(&live).unwrap();
         guard.try_lock().unwrap();
         assert_eq!(sweep(base.path(), Duration::from_secs(60)), 0);
@@ -406,12 +501,12 @@ mod tests {
         assert_eq!(sweep(base.path(), Duration::ZERO), 1);
     }
     fn leftover(base: &Path, i: usize, files: usize) {
-        let copy = base.join(format!("atlas-rs-snapshot{i}"));
+        let copy = base.join(format!("atlas-rs-snapshot{i:06}"));
         fs::create_dir(&copy).unwrap();
         for n in 0..files {
             fs::write(copy.join(n.to_string()), "").unwrap();
         }
-        fs::write(base.join(format!("atlas-rs-snapshot{i}.record")), "").unwrap();
+        fs::write(base.join(format!("atlas-rs-snapshot{i:06}.record")), "").unwrap();
     }
     #[test]
     fn many_leftovers_go_in_bounded_steps() {
@@ -420,6 +515,48 @@ mod tests {
         (0..100).for_each(|i| leftover(base.path(), i, 0));
         assert_eq!(sweep(base.path(), Duration::ZERO), 64);
         assert_eq!(sweep(base.path(), Duration::ZERO), 36);
+        assert_eq!(left(base.path()), 0);
+    }
+    // Even if lock acquisition exhausts the file limit, deletion must
+    // release locks as it goes so later nested copies can be removed.
+    #[test]
+    fn cleanup_makes_progress_with_few_descriptors() {
+        const CHILD: &str = "ATLAS_LOW_FD_TEST";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new("/bin/sh")
+                .args(["-c", r#"ulimit -n 64 && exec "$1" --exact "$2""#, "sh"])
+                .arg(std::env::current_exe().unwrap())
+                .arg("execution::snapshot::tests::cleanup_makes_progress_with_few_descriptors")
+                .env(CHILD, "1")
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+            assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+            return;
+        }
+        let base = private_folder();
+        for i in 0..70 {
+            leftover(base.path(), i, 0);
+            fs::create_dir_all(base.path().join(format!("atlas-rs-snapshot{i:06}/a/b/c/d")))
+                .unwrap();
+        }
+        while left(base.path()) > 0 {
+            assert!(sweep(base.path(), Duration::ZERO) > 0);
+        }
+    }
+    #[test]
+    fn abandoned_records_also_obey_the_batch_limit() {
+        let base = private_folder();
+        for i in 0..100 {
+            fs::write(
+                base.path().join(format!("atlas-rs-snapshot{i:06}.record")),
+                "",
+            )
+            .unwrap();
+        }
+        assert_eq!(sweep(base.path(), Duration::ZERO), 0);
+        assert_eq!(left(base.path()), 36);
+        assert_eq!(sweep(base.path(), Duration::ZERO), 0);
         assert_eq!(left(base.path()), 0);
     }
     #[test]
@@ -447,7 +584,7 @@ mod tests {
     #[test]
     fn a_record_without_its_copy_is_cleared() {
         let base = private_folder();
-        fs::write(base.path().join("atlas-rs-snapshotgone.record"), "").unwrap();
+        fs::write(base.path().join("atlas-rs-snapshotgone00.record"), "").unwrap();
         assert_eq!(sweep(base.path(), Duration::ZERO), 0);
         assert_eq!(left(base.path()), 0);
     }
@@ -497,6 +634,7 @@ mod tests {
         let foreign = base.path().join("atlas-rs-snapshot-notes");
         fs::create_dir(&foreign).unwrap();
         fs::write(foreign.join("work"), "x").unwrap();
+        fs::write(foreign.with_extension("record"), "").unwrap();
         assert_eq!(sweep(base.path(), Duration::ZERO), 0);
         assert!(foreign.join("work").exists());
     }

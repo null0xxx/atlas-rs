@@ -123,8 +123,8 @@ A coordinator killed by SIGKILL used to leave private project copies in `/tmp`. 
 
 The first version recognized a copy by its name alone, so it also deleted a folder of the user in `/tmp` whose name began with `atlas-rs-snapshot`, once it was unlocked and older than 60 seconds. Copies now lie in `/tmp/atlas-rs-copies-UID`, a folder with mode 0700. If something else has that name, or the mode differs, Atlas refuses to make a copy and changes nothing. On a computer with several users, another user can take the name first. Atlas then stays blocked until an administrator removes that folder.
 
-- The empty file `NAME.record` is written before the copy `NAME` is created, and deleted after it. The folder is locked only while a copy is created and while the clean-up chooses copies, not while it deletes them.
-- The clean-up deletes only a recorded copy that is unlocked and older than 60 seconds, at most 64 at a time. A record whose copy is missing is cleared.
+- The empty, single-link regular file `NAME.record` is written before the copy `NAME` is created, and deleted after it. The folder is locked only while a copy is created and while the clean-up chooses copies, not while it deletes them.
+- The clean-up deletes only a recorded copy that is unlocked and older than 60 seconds, at most 64 at a time. Clearing a record whose copy is missing also consumes a slot. Only names with the exact prefix and six alphanumeric characters qualify. The creator checks that the copy name is free under the folder lock before publishing its record. A process with the same user ID can still forge a matching pair. The lock coordinates Atlas processes only.
 - Copies made by earlier versions have no record. They are not removed automatically. These are `/tmp/atlas-rs-` plus six characters from v0.20 or earlier, and `/tmp/atlas-rs-snapshot` plus six characters from v0.21 up to the release before this change.
 
 The extended interruption check has not run yet. It needs the owner's computer.
