@@ -327,19 +327,21 @@ fn commute<R: Rules>(state: &R, first: &Event, second: &Event) -> bool {
 /// A pass shows: results, faults and doubts have the same effect in any order,
 /// because swapping two neighbours leads from any order to any other. The
 /// record decides about three things instead, decision L5: when an attempt
-/// begins, when the work ends, and whether an attempt was unusable before the
-/// same attempt gave a result, because that can use up the last one.
+/// begins, when the work ends, and whether the last attempt that is allowed was
+/// unusable before it gave a result, because the check is given up there.
 #[test]
 fn results_have_the_same_effect_in_any_order() {
-    let unusable_first = |a: &Event, b: &Event| match (a, b) {
-        (
-            Event::Report { attempt, outcome },
-            Event::Report {
-                attempt: other,
-                outcome: second,
-            },
-        ) => attempt == other && [outcome, second].contains(&&Outcome::Inconclusive),
-        _ => false,
+    let same_attempt = |a: &Event, b: &Event| {
+        let of = |e: &Event| match e {
+            Event::Report { attempt, .. } => Some(*attempt),
+            _ => None,
+        };
+        of(a).is_some() && of(a) == of(b)
+    };
+    let gives_up = |state: &Judgement, event: &Event| {
+        let mut after = state.clone();
+        after.accepts(event);
+        after.report().missing != state.report().missing
     };
     for world in &WORLDS {
         let news = news(world);
@@ -348,7 +350,9 @@ fn results_have_the_same_effect_in_any_order() {
                 return Ok(());
             };
             for second in &news[at + 1..] {
-                if !unusable_first(first, second) && !commute(state, first, second) {
+                let decided_by_the_record = same_attempt(first, second)
+                    && (gives_up(state, first) || gives_up(state, second));
+                if !decided_by_the_record && !commute(state, first, second) {
                     return Err(format!("{first:?} and {second:?} depend on their order"));
                 }
             }

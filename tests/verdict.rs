@@ -138,6 +138,35 @@ fn an_unusable_reply_leaves_its_attempt_awaited() {
     report(&mut j, 1, Passed);
     assert_eq!(j.verdict(), Some(Unverified), "given up, none was left");
 }
+/// Decision L5 names no loss of the pass. A finding in either answer counts.
+#[test]
+fn a_damaged_second_answer_does_not_void_a_pass() {
+    for most in [1, 2] {
+        let mut j = judge(&[("security", most)]);
+        begin(&mut j, "security", 1);
+        report(&mut j, 1, Passed);
+        report(&mut j, 1, Inconclusive);
+        assert_eq!(j.verdict(), Some(Ready));
+        j.apply(&Fault {
+            check: check("security"),
+        })
+        .unwrap();
+        assert_eq!(j.verdict(), Some(Blocked));
+    }
+}
+#[test]
+fn a_finding_in_a_damaged_reply_blocks_and_the_check_is_missing() {
+    let mut j = judge(&[("security", 1)]);
+    begin(&mut j, "security", 1);
+    j.apply(&Fault {
+        check: check("security"),
+    })
+    .unwrap();
+    report(&mut j, 1, Inconclusive);
+    assert_eq!(j.verdict(), Some(Blocked));
+    assert_eq!(names(j.faults()), ["security"]);
+    assert_eq!(names(j.missing()), ["security"]);
+}
 #[test]
 fn new_information_only_makes_a_verdict_worse() {
     let mut j = judge(&[("quality", 1), ("example", 1)]);

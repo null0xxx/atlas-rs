@@ -4,8 +4,11 @@
 //!
 //! The caller is trusted, as LAW.md says of the old reducer. It names the
 //! checks, keeps one [`Judgement`] for each sealed candidate, records every
-//! event before it acts on it, and turns a High or Critical finding into
-//! [`Outcome::Failed`] or [`Event::Fault`].
+//! event before it acts on it, and reports what changes no verdict, such as
+//! smaller findings and damaged replies. A High or Critical finding in a
+//! complete reply is [`Outcome::Failed`]. One that can still be read in a
+//! damaged reply is [`Event::Fault`] and then [`Outcome::Inconclusive`], because
+//! the check itself is not complete.
 //!
 //! Architecture, version 2: rules 10, 12, 19 and 20. Milestone 1: V1, V4, L5.
 use crate::Id;
@@ -30,6 +33,11 @@ pub enum Outcome {
     /// No conclusive result: cut off, damaged or unusable. If no attempt is
     /// left, this gives the check up. A reply that is only late is not reported
     /// yet, because it still counts when it arrives.
+    ///
+    /// After a pass of the same attempt it changes nothing: decision L5 lets a
+    /// complete reply count and does not say that a second one voids it. The
+    /// caller still reports that a damaged reply exists, decision V5. To
+    /// withdraw a pass, use [`Event::Unproved`].
     Inconclusive,
 }
 
