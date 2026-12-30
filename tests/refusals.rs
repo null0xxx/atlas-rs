@@ -138,6 +138,22 @@ fn the_fourth_refusal_is_accepted_and_no_fifth_attempt_starts() {
     assert_eq!(run.sent(), 4);
     assert_eq!(run.status(), ended);
 }
+/// The pre-#70 reader checks version == 1 before replay. Changing only
+/// the phase would leave a resumable checkpoint for that reader.
+#[test]
+fn the_fourth_proof_closes_the_old_checkpoint_format() {
+    let run = Run::new();
+    for n in 1..=4 {
+        run.attempt(1, 0).unwrap();
+        run.refuse(n);
+        let bytes = std::fs::read(run.root.path().join("state/checkpoint.json")).unwrap();
+        let frame: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(frame["state"]["version"], if n == 4 { 2 } else { 1 });
+        assert_eq!(run.status()["confirmed_no_charge"], n);
+    }
+    assert_eq!(run.sent(), 4);
+}
+
 #[test]
 fn an_answer_to_the_last_attempt_still_continues_the_run() {
     let run = Run::new();
@@ -254,4 +270,56 @@ fn the_command_line_accepts_the_last_proof_and_resume_states_the_reason() {
     assert_eq!((code, out.as_slice()), (Some(2), &b""[..]));
     assert!(err.starts_with(b"no attempt left"));
     assert_eq!(run.status()["phase"], "refused");
+}
+
+/// Re-encode a real exhausted record in the exact pre-upgrade wire format.
+/// Exercise the CLI so the expected head is checked against the input record.
+#[test]
+fn a_pinned_legacy_checkpoint_upgrades_only_after_validation() {
+    let run = Run::new();
+    for n in 1..=4 {
+        run.attempt(1, 0).unwrap();
+        run.refuse(n);
+    }
+    let file = run.root.path().join("state/checkpoint.json");
+    let current = std::fs::read_to_string(&file).unwrap();
+    let state = current
+        .split_once("\"state\":")
+        .unwrap()
+        .1
+        .strip_suffix('}')
+        .unwrap()
+        .replacen("\"version\":2", "\"version\":1", 1);
+    let head = Id::digest(format!("atlas-kernel/v1\0{state}").as_bytes());
+    let legacy = format!(
+        "{{\"head\":{},\"state\":{state}}}",
+        serde_json::to_string(&head).unwrap()
+    );
+    std::fs::write(&file, &legacy).unwrap();
+    let status = |pin: &str| {
+        Command::new(env!("CARGO_BIN_EXE_atlas-kernel"))
+            .current_dir(run.root.path())
+            .args(["status", "state"])
+            .env("ATLAS_RECOVERY_OWNER", "owner")
+            .env("ATLAS_EXPECT_HEAD", pin)
+            .output()
+            .unwrap()
+    };
+    let stale = status(&"0".repeat(64));
+    assert!(stale.stderr.starts_with(b"checkpoint head mismatch"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), legacy);
+    let pin = head
+        .0
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    let valid = status(&pin);
+    assert!(valid.status.success(), "{valid:?}");
+    let upgraded: Value = serde_json::from_slice(&valid.stdout).unwrap();
+    assert_eq!(upgraded["confirmed_no_charge"], 4);
+    assert_ne!(upgraded["head"], json!(head));
+    assert_eq!(run.status(), upgraded);
+    let frame: Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+    assert_eq!(frame["state"]["version"], 2);
+    assert_eq!(frame["state"]["previous"], json!(head));
 }

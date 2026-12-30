@@ -61,3 +61,28 @@ python3 -I tools/check_recovery.py "${CARGO_TARGET_DIR:-target}/debug/examples/a
 ```
 
 PROJECT must be a clean atlas-orchestrator checkout at d66321e6041818658060c9a20f03aeaf040b6032. The same Linux isolation environment as for the Weave tests is required.
+
+## Downgrades after a fourth refusal (S8)
+
+A build before PR #70 can retry a position with four proofs if it originally
+created that run and a later build accepted the fourth proof. Pinning alone
+does not stop that original executable.
+
+The fourth proof and checkpoint version 2 are saved together. The old reader
+refuses version 2 as a damaged checkpoint before dispatch. A new reader still
+accepts version 1. On the first validated open of a version 1 record containing
+an exhausted position it writes version 2, advancing the generation and head
+once. Read status with the updated executable before resuming such a run.
+Preserve the new head for subsequent checks. Earlier readers cannot settle
+other pending calls in the upgraded record. Use the updated reader for them.
+
+An old executable with an untouched old file or a restored backup cannot be
+stopped by this change. Do not use older builds to resume those records.
+If a fifth request already went out, reconcile its actual usage. Upgrading
+cannot retract an earlier dispatch.
+
+Measured offline with a counting worker and the reader at 2ef7b12. After the
+fourth proof on the previous format the old worker ran once more. With the
+new proof writer, and separately after upgrading an exhausted version 1
+record, the same old reader refused before calling the worker. No provider
+was contacted.
