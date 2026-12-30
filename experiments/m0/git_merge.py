@@ -234,7 +234,12 @@ def race_controls(root):
                 must(repo,'symbolic-ref','HEAD','refs/heads/other')
             else:
                 (repo/'data').write_text('editor\n')
+        before = {p.name: p.read_bytes() for p in repo.iterdir() if p.is_file()}
         outcome = deliver(repo, base, tip, 'main', intervene)
+        if action == 'update':
+            assert before == {p.name: p.read_bytes() for p in repo.iterdir() if p.is_file()}
+            assert must(repo, 'rev-parse', 'main') == other
+            assert must(repo, 'write-tree') == must(repo, 'rev-parse', 'HEAD^{tree}')
         rows[action] = dict(delivery=outcome, data=(repo/'data').read_text().strip(),
                             other_update_kept=must(repo,'rev-parse','main') == other,
                             branch=must(repo,'branch','--show-current'),

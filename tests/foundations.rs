@@ -7,7 +7,7 @@
 mod support;
 use atlas_kernel::{Action::*, Check::*, Phase::*, *};
 use std::collections::{HashSet, VecDeque};
-use std::sync::OnceLock;
+
 use support::*;
 
 const VARIABLE: [Check; 3] = [Tests, Correctness, Security];
@@ -43,6 +43,7 @@ enum Step {
     Finish(usize, Finding),
     BadLease(usize),
     OldHead,
+    OldTicket(Id),
     Accept,
 }
 
@@ -130,6 +131,11 @@ fn make(k: &Kernel, history: &[Event], step: Step) -> Event {
         Step::SubmitTree(tree) => Submit {
             draft: k.head(),
             tree: id(tree),
+        },
+        Step::OldTicket(stale) => StartCheck {
+            ticket: stale,
+            check: Tests,
+            cost: cost(),
         },
         Step::Begin(i, enough) => StartCheck {
             ticket,
@@ -221,6 +227,17 @@ fn explore() -> Evidence {
             }
         }
         let mut steps = vec![Step::Draft, Step::Accept, Step::OldHead];
+        let mut submitted = history
+            .windows(2)
+            .filter_map(|w| matches!(w[0].action, Submit { .. }).then_some(w[1].previous))
+            .collect::<Vec<_>>();
+        let current = if matches!(m.phase(), Checking | Blocked | Ready | Approved) {
+            submitted.pop()
+        } else {
+            None
+        };
+        assert_eq!(before.ticket(), current, "LAW I candidate identity");
+        steps.extend(submitted.into_iter().map(Step::OldTicket));
         for tree in 6..=6 + m.trees.len() as u8 {
             steps.push(Step::SubmitTree(tree));
         }
@@ -255,7 +272,7 @@ fn explore() -> Evidence {
                 counts.suspended += 1;
                 assert!(outcome.is_err(), "F6");
             }
-            if matches!(step, Step::BadLease(_) | Step::OldHead) {
+            if matches!(step, Step::BadLease(_) | Step::OldHead | Step::OldTicket(_)) {
                 counts.stale += 1;
                 assert!(outcome.is_err(), "F9 stale event");
             }
@@ -268,11 +285,17 @@ fn explore() -> Evidence {
             let mut path = history.clone();
             path.push(e);
             if matches!(step, Step::SubmitTree(_)) {
+                let submission = outcome.unwrap();
+                assert_eq!(
+                    k.ticket(),
+                    Some(submission),
+                    "LAW I submission establishes ticket"
+                );
                 for check in FIXED {
                     let start = event(
                         &k,
                         StartCheck {
-                            ticket: k.ticket().unwrap(),
+                            ticket: submission,
                             check,
                             cost: cost(),
                         },
@@ -309,35 +332,100 @@ fn explore() -> Evidence {
     }
     counts
 }
-fn evidence() -> &'static Evidence {
-    static DATA: OnceLock<Evidence> = OnceLock::new();
-    DATA.get_or_init(|| {
-        let e = explore();
-        println!("{} states, {} edges", e.states, e.edges);
-        e
-    })
-}
 #[test]
 fn kernel_refines_the_model() {
-    assert!(evidence().states > 0);
+    let e = explore();
+    println!("{} states, {} edges", e.states, e.edges);
+    assert!(
+        [
+            e.states,
+            e.failures,
+            e.ready,
+            e.suspended,
+            e.stale,
+            e.refused
+        ]
+        .iter()
+        .all(|n| *n > 0)
+    );
 }
+
+fn candidate() -> Kernel {
+    let mut k = Kernel::freeze(contract_k()).unwrap();
+    propose(&mut k, 6);
+    for c in FIXED {
+        start(&mut k, c);
+        report(&mut k, c, pass(c));
+    }
+    k
+}
+
 #[test]
 fn a_failure_is_never_outvoted() {
-    assert!(evidence().failures > 0);
+    for failed in VARIABLE {
+        let mut k = candidate();
+        start(&mut k, failed);
+        report(&mut k, failed, Finding::Fail);
+        for c in VARIABLE.into_iter().filter(|c| *c != failed) {
+            start(&mut k, c);
+            report(&mut k, c, pass(c));
+            assert_eq!(k.phase(), Blocked, "F2");
+        }
+    }
 }
 #[test]
 fn ready_needs_every_required_check() {
-    assert!(evidence().ready > 0);
+    for last in VARIABLE {
+        let mut k = candidate();
+        for c in VARIABLE.into_iter().filter(|c| *c != last) {
+            start(&mut k, c);
+            report(&mut k, c, pass(c));
+        }
+        assert_eq!(k.phase(), Checking);
+        start(&mut k, last);
+        assert_eq!(k.phase(), Checking);
+        report(&mut k, last, pass(last));
+        assert_eq!(k.phase(), Ready);
+    }
 }
 #[test]
 fn unknown_ends_the_run() {
-    assert!(evidence().suspended > 0);
+    let mut k = candidate();
+    start(&mut k, Tests);
+    let lease = start(&mut k, Security);
+    report(&mut k, Tests, Finding::Unknown);
+    let late = Report {
+        lease,
+        check: Security,
+        finding: pass(Security),
+        artifact: id(100),
+    };
+    assert!(k.apply(event(&k, late)).is_err());
+    assert_eq!(k.phase(), Suspended);
 }
 #[test]
 fn effects_follow_causes() {
-    assert!(evidence().stale > 0);
+    let mut k = candidate();
+    let lease = start(&mut k, Tests);
+    let stale = event(
+        &k,
+        Report {
+            lease,
+            check: Tests,
+            finding: pass(Tests),
+            artifact: id(100),
+        },
+    );
+    report(&mut k, Tests, Finding::Infrastructure);
+    start(&mut k, Tests);
+    assert_eq!(k.apply(stale), Err(Refusal::Stale));
+    assert_eq!(k.apply(event(&k, stale.action)), Err(Refusal::Stale));
 }
 #[test]
 fn refusals_change_nothing() {
-    assert!(evidence().refused > 0);
+    let before = candidate();
+    let mut k = candidate();
+    let denied = make(&k, &[], Step::Begin(0, false));
+    assert_eq!(k.apply(denied), Err(Refusal::WaitMemory));
+    assert_eq!(k, before);
 }
