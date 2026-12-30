@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted for the old driver, superseded for the conductor by 0004
 ---
 # Hand over a verified candidate as a patch
 

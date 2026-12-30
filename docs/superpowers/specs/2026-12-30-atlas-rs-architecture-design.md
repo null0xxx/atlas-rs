@@ -1,6 +1,6 @@
 # Atlas RS architecture
 
-Status: approved by the owner on 2026-12-30, together with four decisions: only proved laws are foundations, Atlas may merge after an explicit yes if other changes can be excluded, the coder is treated as fallible and not as malicious, and Atlas v5 is replaced only after 59 different tasks without a false green.
+Status: **replaced on 2026-12-30** by [version 2](2026-12-30-atlas-rs-architecture-v2.md). Nothing in it is valid any more. It is kept only because the plan for milestone 0 refers to its sections. Before that it was approved by the owner on 2026-12-30, together with four decisions: only proved laws are foundations, Atlas may merge after an explicit yes if other changes can be excluded, the coder is treated as fallible and not as malicious, and Atlas v5 is replaced only after 59 different tasks without a false green.
 
 ## Goal
 
