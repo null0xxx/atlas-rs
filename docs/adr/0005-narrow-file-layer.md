@@ -39,6 +39,7 @@ One run with three sent calls, a lost reply, a refusal and a result was cut afte
 ## Limits
 
 - **Assumption:** a flush that is reported as done is done, also when an earlier flush of the same file failed. Disks and file systems that break this are not covered.
+- For files this assumption is known to fail on Linux after a failed flush. A file whose flush failed is therefore never given the name of the record. For folders we found no test. If it fails there too, a command could report a state that a power cut takes back, but no call is sent on it: every reservation saves the whole record again in a new file first. Writing a new file at each `open` would also protect the report. We did not do it, because `status` would then fail on a full disk, when it is needed most.
 - The test version is more pessimistic than usual Linux file systems: unflushed changes may survive in any combination. It does not cover damage to data that was already flushed. The checksum finds that, and the store refuses to open.
 - No test notices if `ask` makes its session without `create_session`. This was only looked at with `strace`.
 - Folders above the one that holds the session or the store belong to the person. Atlas does not flush them.
