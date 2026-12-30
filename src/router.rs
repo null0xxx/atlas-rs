@@ -256,13 +256,78 @@ impl Usage {
             .checked_add(self.output)
     }
 }
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Answer {
     pub host: Host,
     pub model: String,
     pub usage: Option<Usage>,
     pub reply: Reply,
+}
+/// The longest reply text that can answer a call.
+pub const MAX_BODY: usize = 16384;
+/// A reply that reports its usage but cannot answer the call. Its text is
+/// dropped, so nothing can read it as an answer later.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bill {
+    pub reason: String,
+    pub receipt: Box<Answer>,
+}
+/// A reply with an account of its usage, usable as an answer or not.
+pub type Receipt = Result<Answer, Bill>;
+/// Why a call has no answer.
+#[derive(Debug, Clone)]
+pub enum Failure {
+    /// The usage is unknown, so the full reservation stays charged.
+    Lost(String),
+    /// The usage is known.
+    Unusable(Bill),
+}
+impl Failure {
+    /// Separate what must be saved from a call that left nothing to save.
+    pub fn receipt(result: Result<Answer, Self>) -> Result<Receipt, String> {
+        match result {
+            Ok(answer) => Ok(Ok(answer)),
+            Err(Self::Unusable(bill)) => Ok(Err(bill)),
+            Err(Self::Lost(reason)) => Err(reason),
+        }
+    }
+}
+impl From<Bill> for Failure {
+    fn from(bill: Bill) -> Self {
+        Self::Unusable(bill)
+    }
+}
+impl From<String> for Failure {
+    fn from(reason: String) -> Self {
+        Self::Lost(reason)
+    }
+}
+impl From<&str> for Failure {
+    fn from(reason: &str) -> Self {
+        Self::Lost(reason.into())
+    }
+}
+impl Answer {
+    /// The only test of whether the text can answer a call at all.
+    pub fn usable(self) -> Receipt {
+        let reason = if self.reply.body.trim().is_empty() {
+            "empty reply"
+        } else if self.reply.body.len() > MAX_BODY {
+            "oversized reply"
+        } else {
+            return Ok(self);
+        };
+        Err(self.unusable(reason))
+    }
+    pub fn unusable(mut self, reason: &str) -> Bill {
+        self.reply.body = String::new();
+        Bill {
+            reason: reason.into(),
+            receipt: Box::new(self),
+        }
+    }
 }
 pub type Invocation<'a> = (&'a Ticket, Id, &'a str);
 pub trait Backend {
@@ -276,19 +341,12 @@ pub trait Backend {
         &mut self,
         first: usize,
         work: &[Invocation<'_>],
-        save: &mut dyn FnMut(Answer) -> Result<(), String>,
+        save: &mut dyn FnMut(Receipt) -> Result<(), String>,
     ) -> Result<(), String> {
         let mut error = None;
         for answer in self.batch(first, work) {
-            match answer {
-                Ok(a) => {
-                    if let Err(e) = save(a) {
-                        error.get_or_insert(e);
-                    }
-                }
-                Err(e) => {
-                    error.get_or_insert(e);
-                }
+            if let Err(e) = Failure::receipt(answer).and_then(&mut *save) {
+                error.get_or_insert(e);
             }
         }
         error.map_or(Ok(()), Err)
@@ -303,10 +361,10 @@ pub trait Backend {
     fn capacity(&self, _ready: usize) -> Result<crate::weave::Permit, String> {
         Ok(crate::weave::Permit::serial())
     }
-    fn batch(&mut self, _first: usize, work: &[Invocation<'_>]) -> Vec<Result<Answer, String>> {
+    fn batch(&mut self, _first: usize, work: &[Invocation<'_>]) -> Vec<Result<Answer, Failure>> {
         work.iter().map(|(t, id, p)| self.call(t, *id, p)).collect()
     }
-    fn call(&mut self, ticket: &Ticket, id: Id, prompt: &str) -> Result<Answer, String>;
+    fn call(&mut self, ticket: &Ticket, id: Id, prompt: &str) -> Result<Answer, Failure>;
 }
 #[derive(Debug, Serialize)]
 pub struct Attempt {
@@ -501,9 +559,7 @@ impl<B: Backend> Transport for Router<B> {
             for (j, result) in answers.into_iter().enumerate() {
                 let (ticket, id, _) = batch[j];
                 let attempt = &mut self.ledger.attempts[start + begin + j];
-                match result
-                    .and_then(|answer| Self::settle(&mut self.seen, ticket, id, attempt, answer))
-                {
+                match Self::settle(&mut self.seen, ticket, id, attempt, result) {
                     Ok(reply) => replies.push(reply),
                     Err(reason) => {
                         error.get_or_insert(reason);
@@ -525,8 +581,12 @@ impl<B: Backend> Router<B> {
         t: &Ticket,
         request: Id,
         a: &mut Attempt,
-        mut answer: Answer,
+        result: Result<Answer, Failure>,
     ) -> Result<Reply, String> {
+        let (mut answer, unusable) = match Failure::receipt(result)?.and_then(Answer::usable) {
+            Ok(answer) => (answer, None),
+            Err(bill) => (*bill.receipt, Some(bill.reason)),
+        };
         a.reported_host = Some(answer.host);
         a.reported_model = (answer.reply.provider != "requested_only")
             .then(|| answer.model.chars().take(96).collect());
@@ -551,8 +611,12 @@ impl<B: Backend> Router<B> {
             a.status = "identity_mismatch";
             return Err(a.status.into());
         }
-        answer.reply.provider = format!("{:?}", t.host);
         a.charged = used;
+        if let Some(reason) = unusable {
+            a.status = "unusable";
+            return Err(reason);
+        }
+        answer.reply.provider = format!("{:?}", t.host);
         a.status = "reported";
         Ok(answer.reply)
     }

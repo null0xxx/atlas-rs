@@ -13,6 +13,7 @@ In two reviews with Claude, we examined the opposite case. If the record has alr
 | open | Work that has been started can be continued |
 | paused | A new limit sufficient for the next group is required |
 | uncertain | The full reserve remains on an unconfirmed request. A receipt or quota-refusal is required |
+| unusable | A reply arrived and reported its usage, but it cannot answer the call. Its real usage is recorded. This run cannot continue |
 | finished | result shows the historical outcome. resume is blocked |
 | reload_required | Persistence could not be confirmed. The process must be closed and the record reopened |
 
@@ -42,6 +43,8 @@ If no evidence can be found, keep the old state and verify the cost with the hos
 ## Trust and storage
 
 [Store](../src/recovery.rs) locks a stable directory. Every update is completed by synchronizing a temporary file, replacing the old file atomically and synchronizing the directory. There is one current checkpoint, at most 2 MiB. Storing the previous hash does not create a full history. The owner name is not authorization. Responses are plaintext. Use a protected directory (0700), a protected file (0600) and, where necessary, an encrypted disk. Without a trusted external value, the hash will not detect a rollback to an old copy.
+
+A receipt with an empty text or one above 16 KiB records its usage and answers nothing. status lists such calls under unusable, with the usage and the reason. Their text is not kept. A second receipt or a quota-refusal for them is refused. A program from before this change cannot open a record that holds such a call.
 
 A response is stored before its quality is checked. During recovery, the task, source, tools and request correspondence are verified again. Changes are reassembled in a separate working copy and the tests are run again. Replaying an incorrect response may result in rejection again. Ready means ready for human review. Changes are not automatically applied to the project.
 

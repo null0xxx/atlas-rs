@@ -19,12 +19,12 @@ struct Received {
     body: String,
 }
 impl<R: BufRead, W: Write> Backend for Bridge<R, W> {
-    fn call(&mut self, ticket: &Ticket, id: Id, prompt: &str) -> Result<Answer, String> {
+    fn call(&mut self, ticket: &Ticket, id: Id, prompt: &str) -> Result<Answer, Failure> {
         let packet = serde_json::json!({"type":"atlas.dispatch.v1","ticket":ticket,"request":id,"prompt":prompt});
         writeln!(self.output, "{packet}")
             .and_then(|_| self.output.flush())
             .map_err(|_| "host write")?;
-        self.receive()
+        Ok(self.receive()?)
     }
     fn parallel(&self) -> bool {
         self.parallel
@@ -40,10 +40,10 @@ impl<R: BufRead, W: Write> Backend for Bridge<R, W> {
         &mut self,
         _first: usize,
         work: &[Invocation<'_>],
-        save: &mut dyn FnMut(Answer) -> Result<(), String>,
+        save: &mut dyn FnMut(Receipt) -> Result<(), String>,
     ) -> Result<(), String> {
         if let [(t, id, p)] = work {
-            return save(self.call(t, *id, p)?);
+            return save(Failure::receipt(self.call(t, *id, p))?);
         }
         let mut pending: BTreeSet<_> = work.iter().map(|(_, id, _)| *id).collect();
         let packet = serde_json::json!({"type":"atlas.wave.v1","worker_mib":crate::weave::WORKER_MIB,"items":work.iter().map(|(t,id,p)|serde_json::json!({"ticket":t,"request":id,"prompt":p})).collect::<Vec<_>>()});
@@ -56,21 +56,28 @@ impl<R: BufRead, W: Write> Backend for Bridge<R, W> {
             if !pending.remove(&a.reply.request) {
                 return Err("invalid or incomplete wave".into());
             }
-            if let Err(e) = save(a) {
+            if let Err(e) = save(Ok(a)) {
                 rejected.get_or_insert(e);
             }
         }
         rejected.map_or(Ok(()), Err)
     }
-    fn batch(&mut self, first: usize, work: &[Invocation<'_>]) -> Vec<Result<Answer, String>> {
+    fn batch(&mut self, first: usize, work: &[Invocation<'_>]) -> Vec<Result<Answer, Failure>> {
         let mut rows = BTreeMap::new();
-        let result = self.deliver(first, work, &mut |a| {
-            rows.insert(a.reply.request, a);
+        let result = self.deliver(first, work, &mut |receipt| {
+            let (id, row) = match receipt {
+                Ok(a) => (a.reply.request, Ok(a)),
+                Err(b) => (b.receipt.reply.request, Err(b.into())),
+            };
+            rows.insert(id, row);
             Ok(())
         });
         let missing = result.err().unwrap_or_else(|| "missing reply".into());
         work.iter()
-            .map(|(_, id, _)| rows.remove(id).ok_or_else(|| missing.clone()))
+            .map(|(_, id, _)| {
+                rows.remove(id)
+                    .unwrap_or_else(|| Err(missing.clone().into()))
+            })
             .collect()
     }
 }

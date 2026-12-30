@@ -39,7 +39,8 @@ fn invalid_receipt_does_not_discard_later_siblings() {
         parallel: true,
     };
     let mut saved = vec![];
-    let result = bridge.deliver(0, &work, &mut |a| {
+    let result = bridge.deliver(0, &work, &mut |receipt| {
+        let a = receipt.unwrap();
         if a.usage.is_none() {
             return Err("missing".into());
         }

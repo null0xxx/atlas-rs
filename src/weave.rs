@@ -1,7 +1,7 @@
 //! Bounded fork/join for trusted adapters. Workers only return proposals.
 use crate::{
     Id, execution,
-    router::{Answer, Backend, Invocation, Ticket},
+    router::{Answer, Backend, Failure, Invocation, Receipt, Ticket},
 };
 use std::{fs::File, thread};
 pub const WORKER_MIB: u64 = 1024;
@@ -45,7 +45,7 @@ pub trait Worker: Sync {
     fn ready(&self) -> Result<(), String> {
         Ok(())
     }
-    fn run(&self, index: usize, t: &Ticket, id: Id, prompt: &str) -> Result<Answer, String>;
+    fn run(&self, index: usize, t: &Ticket, id: Id, prompt: &str) -> Result<Answer, Failure>;
 }
 pub struct Weave<W>(pub W);
 impl<W: Worker> Backend for Weave<W> {
@@ -58,7 +58,7 @@ impl<W: Worker> Backend for Weave<W> {
         self.0.allocate(permit.worker_mib);
         Ok(permit)
     }
-    fn call(&mut self, _: &Ticket, _: Id, _: &str) -> Result<Answer, String> {
+    fn call(&mut self, _: &Ticket, _: Id, _: &str) -> Result<Answer, Failure> {
         Err("use routed Weave batches".into())
     }
     // Save each completed worker before waiting on slower siblings.
@@ -66,7 +66,7 @@ impl<W: Worker> Backend for Weave<W> {
         &mut self,
         first: usize,
         work: &[Invocation<'_>],
-        save: &mut dyn FnMut(Answer) -> Result<(), String>,
+        save: &mut dyn FnMut(Receipt) -> Result<(), String>,
     ) -> Result<(), String> {
         let worker = &self.0;
         thread::scope(|scope| {
@@ -85,9 +85,9 @@ impl<W: Worker> Backend for Weave<W> {
             drop(tx);
             let mut write = Ok(());
             for result in rx {
-                match result {
-                    Ok(a) => {
-                        let result = save(a);
+                match Failure::receipt(result) {
+                    Ok(receipt) => {
+                        let result = save(receipt);
                         if write.is_ok() {
                             write = result;
                         }
@@ -104,7 +104,7 @@ impl<W: Worker> Backend for Weave<W> {
             failure.map_or(Ok(()), Err)
         })
     }
-    fn batch(&mut self, first: usize, work: &[Invocation<'_>]) -> Vec<Result<Answer, String>> {
+    fn batch(&mut self, first: usize, work: &[Invocation<'_>]) -> Vec<Result<Answer, Failure>> {
         let worker = &self.0;
         thread::scope(|scope| {
             let threads = work
@@ -241,7 +241,7 @@ mod tests {
         fail: bool,
     }
     impl Worker for Concurrent {
-        fn run(&self, i: usize, t: &Ticket, id: Id, _: &str) -> Result<Answer, String> {
+        fn run(&self, i: usize, t: &Ticket, id: Id, _: &str) -> Result<Answer, Failure> {
             self.started.wait();
             if i == 1 && self.fail {
                 return Err("simulated failure".into());

@@ -2,7 +2,7 @@
 use crate::{
     Id,
     agents::Reply,
-    router::{Answer, Host, Policy, Ticket, Usage},
+    router::{Answer, Failure, Host, Policy, Ticket, Usage},
     weave::Worker,
 };
 use Host::*;
@@ -98,22 +98,38 @@ fn one(v: &mut Option<String>, value: &V) -> Result<(), String> {
     *v = Some(string(value)?.to_owned());
     Ok(())
 }
-fn parse(t: &Ticket, id: Id, bytes: &[u8]) -> Result<Answer, String> {
-    let (session, text, usage) = match t.host {
+/// The reply text. It may be empty, because its usage still counts.
+fn content(v: &mut Option<String>, value: &V) -> Result<(), String> {
+    check(v.is_none(), "duplicate stream item")?;
+    *v = Some(value.as_str().ok_or("missing text")?.to_owned());
+    Ok(())
+}
+/// How the host says a reply ended.
+#[derive(Clone, Copy, PartialEq)]
+enum End {
+    Complete,
+    /// The model stopped too early. The usage is final.
+    Cut,
+    /// The host reports an error. The usage may miss a part.
+    Error,
+}
+/// `clean` means that the CLI took the whole prompt and exited without an error.
+fn parse(t: &Ticket, id: Id, bytes: &[u8], clean: bool) -> Result<Answer, Failure> {
+    let (session, text, usage, end) = match t.host {
         Claude | Agy => {
             let v: V = serde_json::from_slice(bytes).map_err(|_| "invalid CLI JSON")?;
             let u = &v["usage"];
             let input = number(&u["input_tokens"])?;
             let output = number(&u["output_tokens"])?;
             if t.host == Claude {
-                check(
-                    v["is_error"] == false
-                        && v["subtype"] == "success"
-                        && v["num_turns"] == 1
-                        && v.get("stop_reason")
-                            .is_none_or(|reason| reason == "end_turn"),
-                    "Claude did not finish cleanly",
-                )?;
+                check(v["num_turns"] == 1, "Claude took more than one turn")?;
+                let end = match v.get("stop_reason") {
+                    _ if v["is_error"] != false || v["subtype"] != "success" => End::Error,
+                    None => End::Complete,
+                    Some(V::String(reason)) if reason == "end_turn" => End::Complete,
+                    Some(V::String(_)) => End::Cut,
+                    Some(_) => End::Error,
+                };
                 let models = v["modelUsage"].as_object().ok_or("missing model")?;
                 check(
                     models.len() == 1 && models.contains_key(&t.model),
@@ -121,19 +137,22 @@ fn parse(t: &Ticket, id: Id, bytes: &[u8]) -> Result<Answer, String> {
                 )?;
                 (
                     string(&v["session_id"])?.to_owned(),
-                    string(&v["result"])?.to_owned(),
+                    v["result"].as_str().unwrap_or_default().to_owned(),
                     Usage {
                         input,
                         output,
                         cache_read: number(&u["cache_read_input_tokens"])?,
                         cache_write: number(&u["cache_creation_input_tokens"])?,
                     },
+                    end,
                 )
             } else {
-                check(
-                    v["status"] == "SUCCESS" && v["num_turns"] == 1,
-                    "AGY did not finish cleanly",
-                )?;
+                check(v["num_turns"] == 1, "AGY took more than one turn")?;
+                let end = if v["status"] == "SUCCESS" {
+                    End::Complete
+                } else {
+                    End::Error
+                };
                 let total = number(&u["total_tokens"])?;
                 let cached = number(&u["cache_read_tokens"])?;
                 let inc = total.checked_sub(output).ok_or("invalid AGY total")?;
@@ -143,13 +162,14 @@ fn parse(t: &Ticket, id: Id, bytes: &[u8]) -> Result<Answer, String> {
                 )?;
                 (
                     string(&v["conversation_id"])?.to_owned(),
-                    string(&v["response"])?.to_owned(),
+                    v["response"].as_str().unwrap_or_default().to_owned(),
                     Usage {
                         input: inc.checked_sub(cached).ok_or("AGY cache overflow")?,
                         cache_read: cached,
                         output,
                         cache_write: 0,
                     },
+                    end,
                 )
             }
         }
@@ -166,10 +186,10 @@ fn parse(t: &Ticket, id: Id, bytes: &[u8]) -> Result<Answer, String> {
                             && v["item"]["type"] == "agent_message"
                             && v["item"]["phase"] == "final_answer" =>
                     {
-                        one(&mut body, &v["item"]["text"])?
+                        content(&mut body, &v["item"]["text"])?
                     }
                     "item.completed" if started && v["item"]["type"] == "reasoning" => (),
-                    "turn.completed" if body.is_some() => {
+                    "turn.completed" if started => {
                         let u = &v["usage"];
                         let read = number(&u["cached_input_tokens"])?;
                         let write = number(&u["cache_write_input_tokens"])?;
@@ -189,8 +209,9 @@ fn parse(t: &Ticket, id: Id, bytes: &[u8]) -> Result<Answer, String> {
             }
             (
                 sid.ok_or("missing thread")?,
-                body.ok_or("missing answer")?,
+                body.unwrap_or_default(),
                 used.ok_or("missing turn completion")?,
+                End::Complete,
             )
         }
         OpenCode => open_events(bytes)?,
@@ -202,12 +223,14 @@ fn parse(t: &Ticket, id: Id, bytes: &[u8]) -> Result<Answer, String> {
         .and_then(|v| v.strip_suffix("```"))
         .unwrap_or(raw)
         .trim();
-    check(
-        body.len() <= 16384 && !body.is_empty() && usage.total().is_some_and(|n| n > 0),
-        "invalid response",
-    )?;
+    let total = usage.total().filter(|n| *n > 0).ok_or("missing usage")?;
+    // The usage of an error is a lower bound. It may raise the charge above the
+    // reservation, but never lower it.
+    if end == End::Error && total <= t.tokens {
+        return Err("host error without final usage".into());
+    }
     let session = crate::commit(&(t.host, session)).map_err(|_| "session encoding")?;
-    Ok(Answer {
+    let answer = Answer {
         host: t.host,
         model: t.model.clone(),
         usage: Some(usage),
@@ -222,10 +245,17 @@ fn parse(t: &Ticket, id: Id, bytes: &[u8]) -> Result<Answer, String> {
             }
             .into(),
         },
-    })
+    };
+    match end {
+        End::Complete if clean => Ok(answer.usable()?),
+        End::Complete => Err(answer.unusable("CLI failed after the reply").into()),
+        End::Cut => Err(answer.unusable("reply cut off").into()),
+        End::Error => Err(answer.unusable("host reported an error").into()),
+    }
 }
-fn open_events(bytes: &[u8]) -> Result<(String, String, Usage), String> {
+fn open_events(bytes: &[u8]) -> Result<(String, String, Usage, End), String> {
     let (mut sid, mut body, mut used) = (None, None, None);
+    let mut end = End::Complete;
     for v in lines(bytes)? {
         check(used.is_none(), "event after terminal")?;
         let part = &v["part"];
@@ -236,9 +266,14 @@ fn open_events(bytes: &[u8]) -> Result<(String, String, Usage), String> {
         )?;
         match string(&v["type"])? {
             "step_start" => one(&mut sid, &v["sessionID"])?,
-            "text" if sid.is_some() => one(&mut body, &part["text"])?,
+            "text" if sid.is_some() => content(&mut body, &part["text"])?,
             "reasoning" if sid.is_some() => (),
-            "step_finish" if body.is_some() && part["reason"] == "stop" => {
+            "step_finish"
+                if sid.is_some() && (part["reason"] == "stop" || part["reason"] == "length") =>
+            {
+                if part["reason"] == "length" {
+                    end = End::Cut;
+                }
                 let u = &part["tokens"];
                 used = Some(Usage {
                     input: number(&u["input"])?,
@@ -254,8 +289,9 @@ fn open_events(bytes: &[u8]) -> Result<(String, String, Usage), String> {
     }
     Ok((
         sid.ok_or("missing session")?,
-        body.ok_or("missing answer")?,
+        body.unwrap_or_default(),
         used.ok_or("missing finish")?,
+        end,
     ))
 }
 fn configure(cmd: &mut Command, r: &Registration, t: &Ticket, prompt: &str) -> Result<(), String> {
@@ -390,7 +426,7 @@ impl Worker for Local {
     fn allocate(&self, mib: u64) {
         self.1.store(mib, Ordering::Release);
     }
-    fn run(&self, index: usize, t: &Ticket, id: Id, prompt: &str) -> Result<Answer, String> {
+    fn run(&self, index: usize, t: &Ticket, id: Id, prompt: &str) -> Result<Answer, Failure> {
         check(
             prompt.len() <= 32768 && !prompt.contains('\0'),
             "bad prompt",
@@ -491,11 +527,8 @@ impl Worker for Local {
             self.2.store(true, Ordering::Release);
             eprintln!("Atlas worker directory altered. The next dispatch will stop");
         }
-        check(
-            success && ok && bytes.len() <= 524288,
-            "CLI failed or exceeded output limit",
-        )?;
-        parse(t, id, &bytes)
+        check(bytes.len() <= 524288, "CLI exceeded output limit")?;
+        parse(t, id, &bytes, success && ok)
     }
 }
 
@@ -513,13 +546,16 @@ mod tests {
             tokens: 100,
         }
     }
-    fn read(host: Host, frames: &[V]) -> Result<Answer, String> {
+    fn read(host: Host, frames: &[V]) -> Result<Answer, Failure> {
+        exited(host, frames, true)
+    }
+    fn exited(host: Host, frames: &[V], clean: bool) -> Result<Answer, Failure> {
         let data = frames
             .iter()
             .map(V::to_string)
             .collect::<Vec<_>>()
             .join("\n");
-        parse(&ticket(host), Id::digest(b"x"), data.as_bytes())
+        parse(&ticket(host), Id::digest(b"x"), data.as_bytes(), clean)
     }
     #[test]
     fn claude_rejects_incomplete_turns_and_model_substitution() {
@@ -577,6 +613,97 @@ mod tests {
         f[1]["part"]["sessionID"] = json!("a");
         f[2]["part"]["tokens"]["output"] = json!(u64::MAX);
         assert!(read(OpenCode, &f).is_err());
+    }
+    /// The recorded total of a reply that answers nothing. `None` is a lost reply.
+    fn billed(result: Result<Answer, Failure>) -> Option<u64> {
+        match Failure::receipt(result) {
+            Ok(Err(bill)) => {
+                assert_eq!(bill.receipt.reply.body, "");
+                bill.receipt.usage.unwrap().total()
+            }
+            Ok(Ok(_)) => panic!("unusable content became an answer"),
+            Err(_) => None,
+        }
+    }
+    fn reply(host: Host, text: &str, output: u64) -> Vec<V> {
+        match host {
+            Claude => vec![
+                json!({"is_error":false,"subtype":"success","num_turns":1,"stop_reason":"end_turn","session_id":"a","result":text,"modelUsage":{"m":{}},"usage":{"input_tokens":1,"output_tokens":output,"cache_read_input_tokens":3,"cache_creation_input_tokens":4}}),
+            ],
+            Agy => vec![
+                json!({"conversation_id":"z","status":"SUCCESS","response":text,"num_turns":1,"usage":{"input_tokens":5,"cache_read_tokens":3,"output_tokens":output,"total_tokens":output+8}}),
+            ],
+            Codex => vec![
+                json!({"type":"thread.started","thread_id":"s"}),
+                json!({"type":"turn.started"}),
+                json!({"type":"item.completed","item":{"type":"agent_message","phase":"final_answer","text":text}}),
+                json!({"type":"turn.completed","usage":{"input_tokens":8,"cache_write_input_tokens":0,"cached_input_tokens":4,"output_tokens":output}}),
+            ],
+            OpenCode => vec![
+                json!({"type":"step_start","sessionID":"a","part":{"sessionID":"a"}}),
+                json!({"type":"text","sessionID":"a","part":{"sessionID":"a","text":text}}),
+                json!({"type":"step_finish","sessionID":"a","part":{"sessionID":"a","reason":"stop","tokens":{"input":1,"output":output,"reasoning":0,"cache":{"read":3,"write":4}}}}),
+            ],
+        }
+    }
+    #[test]
+    fn unusable_text_keeps_its_reported_usage_on_every_host() {
+        for host in [Claude, Agy, Codex, OpenCode] {
+            assert!(read(host, &reply(host, "{}", 2)).is_ok());
+            for text in ["", " ", "```json\n```", &"x".repeat(16385)] {
+                assert_eq!(billed(read(host, &reply(host, text, 2))), Some(10));
+                assert_eq!(billed(read(host, &reply(host, text, 200))), Some(208));
+            }
+            // A good text from a process that failed is no answer either.
+            assert_eq!(billed(exited(host, &reply(host, "{}", 2), false)), Some(10));
+            assert_eq!(
+                billed(read(host, &reply(host, "", u64::MAX - 8))),
+                Some(u64::MAX)
+            );
+        }
+        for host in [Codex, OpenCode] {
+            let mut silent = reply(host, "", 2);
+            silent.remove(silent.len() - 2);
+            assert_eq!(billed(read(host, &silent)), Some(10));
+        }
+    }
+    #[test]
+    fn cut_off_reply_is_billed_only_with_its_final_usage() {
+        let mut claude = reply(Claude, "{", 2);
+        claude[0]["stop_reason"] = json!("max_tokens");
+        assert_eq!(billed(read(Claude, &claude)), Some(10));
+        let mut open = reply(OpenCode, "{", 2);
+        open[2]["part"]["reason"] = json!("length");
+        assert_eq!(billed(read(OpenCode, &open)), Some(10));
+        // More steps would follow, so this is not the usage of the whole call.
+        open[2]["part"]["reason"] = json!("tool-calls");
+        assert_eq!(billed(read(OpenCode, &open)), None);
+        // An error may report less than was used. It never lowers the reservation.
+        for (output, bill) in [(2, None), (93, Some(101))] {
+            let mut claude = reply(Claude, "", output);
+            claude[0]["is_error"] = json!(true);
+            claude[0]["stop_reason"] = json!(null);
+            assert_eq!(billed(read(Claude, &claude)), bill);
+            claude[0].as_object_mut().unwrap().remove("result");
+            assert_eq!(billed(read(Claude, &claude)), bill);
+            let mut agy = reply(Agy, "", output);
+            agy[0]["status"] = json!("ERROR");
+            assert_eq!(billed(read(Agy, &agy)), bill);
+        }
+        // Zero usage is not a proof that nothing was used.
+        let mut claude = reply(Claude, "", 0);
+        for key in [
+            "input_tokens",
+            "cache_read_input_tokens",
+            "cache_creation_input_tokens",
+        ] {
+            claude[0]["usage"][key] = json!(0);
+        }
+        assert_eq!(billed(read(Claude, &claude)), None);
+        // Usage of another model does not settle this call.
+        let mut other = reply(Claude, "", 2);
+        other[0]["modelUsage"] = json!({"other":{}});
+        assert_eq!(billed(read(Claude, &other)), None);
     }
     #[test]
     fn altered_worker_directory_is_refused() {
