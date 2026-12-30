@@ -69,6 +69,10 @@ pub(super) fn save(
     name: &str,
     bytes: &[u8],
 ) -> io::Result<Saved> {
+    // Only the names directly in this folder are flushed.
+    if Path::new(name).file_name() != Some(name.as_ref()) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
     let path = dir.join(name);
     let staged = disk.write(dir, bytes)?;
     disk.flush(staged.as_file())?;

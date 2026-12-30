@@ -210,18 +210,23 @@ def single(tmp):
 
 
 def unflushed(job):
-    """The disk fails after the patch got its name. A power cut could still remove it."""
+    """The disk fails while the patch is saved. A power cut could then still take it back."""
     if not shutil.which('strace'):
         return 'NOT RUN: strace is not installed'
-    log = job.folder/'strace'
-    r = subprocess.run(['strace', '-o', log, '-P', job.session, '-e', 'trace=fsync',
-                        '-e', 'inject=fsync:error=EIO', kernel, 'review', job.session],
-                       capture_output=True, env=env, timeout=90)
-    assert '(INJECTED)' in log.read_text(), 'the folder of the patch was not flushed'
-    assert r.returncode == 2 and not r.stdout, (r.returncode, r.stdout[-300:])
-    assert b'the patch was not saved' in r.stderr, r.stderr[-300:]
+    patch = job.session/'candidate.patch'
     job.review()
-    return 'refused'
+    earlier = patch.read_bytes()
+    # Opening the record flushes a file and a folder. The third flush is the new patch, before
+    # it gets its name. The flush of the session folder comes after that.
+    for option in (['-e', 'inject=fsync:error=EIO:when=3'],
+                   ['-P', job.session, '-e', 'inject=fsync:error=EIO']):
+        r = subprocess.run(['strace', '-o', job.folder/'strace', '-e', 'trace=fsync', *option,
+                            kernel, 'review', job.session], capture_output=True, env=env, timeout=90)
+        assert r.returncode == 2 and not r.stdout, (r.returncode, r.stdout[-300:], r.stderr[-300:])
+        assert b'the patch was not saved' in r.stderr, r.stderr[-300:]
+        assert patch.read_bytes() == earlier, 'the earlier patch is gone'
+    job.review()
+    return 'refused, the earlier patch stayed'
 
 
 def refusals(tmp):

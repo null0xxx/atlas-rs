@@ -708,3 +708,14 @@ fn no_flush_of_a_patch_can_be_forgotten() {
         assert!(broken_patch(NEVER, Some(flush)).is_some(), "flush {flush}");
     }
 }
+#[test]
+fn a_file_is_only_saved_directly_in_the_flushed_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("sub")).unwrap();
+    let elsewhere = dir.path().join("sub/x");
+    for name in ["sub/x", elsewhere.to_str().unwrap(), "../x", "..", "x/", ""] {
+        assert!(save_file(dir.path(), name, b"").is_err(), "{name:?}");
+    }
+    assert!(!elsewhere.exists());
+    save_file(dir.path(), "x", b"").unwrap();
+}
