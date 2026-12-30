@@ -4,7 +4,7 @@ Answers X1 and X2 of the [milestone 1 specification](superpowers/specs/2026-12-3
 
 Every "yes" below means: no wrong answer among the cases tried. It is not a proof.
 
-**What the reviews taught.** Fresh independent reviewers refuted nine versions, each with a new hole. A rule trusted a visible sign, such as an error message, a trace or a word, and claimed more than the sign covers. The last version only searched for a word, and an old function inside a text that the program executes still passed. So no rule here calls something new. The owner chose that Atlas names no cause and only says what it saw. Five more reviewers checked that wording. The last one found no false Ready beyond the three ways named below.
+**What the reviews taught.** Fresh independent reviewers refuted nine versions, each with a new hole. A rule trusted a visible sign, such as an error message, a trace or a word, and claimed more than the sign covers. The last version only searched for a word, and an old function inside a text that the program executes still passed. So no rule here calls something new. The owner chose that Atlas names no cause and only says what it saw. The status of that wording stands at the top of the specification.
 
 ## Answers
 
@@ -76,17 +76,17 @@ The best rule compared the whole documentation of the item letter by letter. It 
 
 E5 names no cause. The accepted text runs twice on each side. It did not pass on the original and passes on the candidate, or the criterion is not proved. If the original gives no result for the text, for example because it cannot be built there, this counts only if an existing test passes on the original without the text. On the candidate a pass followed by a crash is a fault.
 
-57 planted cases with pytest, Vitest and Cargo, script `way_three.py`. Whether a hidden test would accept the candidate was fixed by hand for each case.
+70 planted cases with pytest, Vitest, node:test and Cargo, script `way_three.py`. Whether a hidden test would accept the candidate was fixed by hand for each case.
 
 | Measured | Result |
 | --- | --- |
-| Right candidates | 32, of which 22 Ready. The others: build broken on the original, a typing error in the accepted text, a run cut off, a name reported twice, an ignored test |
-| Wrong candidates | 25, of which 15 **falsely Ready**, all through an accepted text that is too weak |
+| Right candidates | 39, of which 26 Ready. The others: build broken on the original, a typing error in the accepted text, a run cut off, a name reported twice, an ignored or skipped test, a shared setup that hides the result |
+| Wrong candidates | 31, of which 15 **falsely Ready**, all through an accepted text that is too weak |
 
 **What this gives up.** Ready can be wrong in three ways:
 
 1. The accepted text compares nothing, or its example does not show the error (12 cases). For the six new functions among them, a perfect rule for the cause would say Ready too.
-2. The text fails on the original for an unrelated reason, such as a new helper, and this hides that it would have passed there otherwise (3 cases). Knowing the cause would prevent this.
+2. The text does not pass on the original for an unrelated reason, such as a new helper, and this hides that it would have passed there otherwise (3 cases). Knowing the cause would prevent this.
 3. Chance or time. A reviewer gave a function an order that changes from run to run. Code whose behavior had not changed passed in 8 of 100 tries, with two runs on each side.
 
 How often each happens in real work was not measured.
@@ -101,6 +101,6 @@ TS_DEPS=<folder with node_modules> experiments/missing-interface/run.sh <folder 
 
 About six minutes on four cores. `cost_word.py` counts between releases. Expected: `RESULT holds` eleven times and exit code 0. It means that the rule held on the cases of the script. The rules for new names, assertions and documentation tests were refuted afterwards by cases that are described above and are mostly not in the scripts. The scripts whose names begin with `x1` also run a naive rule as a planted fault and fail if that rule is never wrong. `run.sh` names the npm packages.
 
-Python 3.13.18, pytest 9.1.1, Node 22.24.0, TypeScript 6.0.3, Vitest 5.1.2, Jest 30.5.2, Rust 1.100.1. Clones: more-itertools `a49d0c5`, click `fb0a8e1`, ms `4ff48ce`, semver `9e60e4c`, anyhow `cc48547`, itertools `9ba45b8`.
+Python 3.13.18, pytest 9.1.1, Node 22.24.0, TypeScript 6.0.3, Vitest 5.1.2, Jest 30.5.2, Rust 1.101.0. Clones: more-itertools `a49d0c5`, click `fb0a8e1`, ms `4ff48ce`, semver `9e60e4c`, anyhow `cc48547`, itertools `9ba45b8`.
 
 **Skills** from github.com/mattpocock/skills at `558baad`: `prototype` was followed, except that scripts replace its page with buttons, because the question is a measurement. `research` was read. Its background agent was skipped, the few documents were read directly.
