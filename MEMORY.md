@@ -131,3 +131,5 @@ For steps 1 and 2, used implement guidance from the upstream checkout, plus tdd 
 ## v0.23 • In progress
 
 `review` and `check` hand over a finished session as a patch and confirm what was applied. The first design was a built-in writer with undo. The owner questioned its complexity, and Git already covers applying and reversing. `src/agents/proof.rs` holds the shared proof. `src/intent/review.rs` holds the two commands. The version is still 0.22.0.
+
+Used domain-modeling, codebase-design, implement and tdd guidance, then code-review against 0657491. The specification review found that a plain `git apply` can change a file outside the project, which was reproduced and fixed: `review` prints complete commands. Its advice to delete an older patch on refusal was rejected, because that patch may be needed for undo. The state of the complete audit is recorded below.

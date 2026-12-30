@@ -19,7 +19,8 @@ fn io(e: std::io::Error) -> String {
 fn hex(b: &[u8]) -> String {
     b.iter().map(|v| format!("{v:02x}")).collect()
 }
-fn quote(p: &Path) -> R<String> {
+/// Quote a path for a POSIX shell.
+pub(super) fn quote(p: &Path) -> R<String> {
     let s = p.to_str().ok_or("UTF-8 path required")?;
     if s.chars().any(|c| c.is_control() || c == '`') {
         return Err("unsupported path".into());

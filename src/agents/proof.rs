@@ -19,17 +19,17 @@ pub struct Finished {
     card: Card,
     candidate: Id,
 }
-/// How the approved files of a project relate to the candidate.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Place {
-    /// Every file still holds the original code.
-    Original,
-    /// Every file holds the verified code. Nothing else changed.
-    Applied,
-    /// Some files hold the original code and some the verified code.
+/// How the project relates to the candidate, without its generated regressions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum Verdict {
+    /// Every edited file still holds the original code.
+    NotApplied,
+    /// Every edited file holds the verified code and nothing else changed.
+    Matches,
+    /// Some edited files hold the original code and the others the verified code.
     Partial,
-    /// At least one byte belongs to neither.
-    Foreign,
+    /// Something belongs to neither state, in an edited file or elsewhere.
+    Differs,
 }
 impl Finished {
     /// `result` is the result card of a finished checkpoint.
@@ -63,45 +63,38 @@ impl Finished {
         files.sort();
         files
     }
-    /// Classify a private project copy. An applied copy is taken back to the original code.
-    pub fn rewind(&self, copy: &Path) -> Result<Place, String> {
-        let (mut old, mut new) = (0, vec![]);
+    /// Judge a private project copy and take verified code back to the original.
+    pub fn rewind(&self, copy: &Path) -> Result<Verdict, String> {
+        let (mut old, mut new) = (0, 0);
         for e in &self.card.edits {
             let Ok(text) = file(copy, &e.file) else {
-                return Ok(Place::Foreign);
+                return Ok(Verdict::Differs);
             };
-            if Id::digest(text.as_bytes()) == e.preimage {
+            let current = Id::digest(text.as_bytes());
+            if current == e.preimage {
                 old += 1;
                 continue;
             }
-            let after = Id::digest(text.as_bytes());
-            match replace(&text, &e.replacement, &e.original, after) {
+            match replace(&text, &e.replacement, &e.original, current) {
                 Ok(before) if Id::digest(before.as_bytes()) == e.preimage => {
-                    new.push((&e.file, before))
+                    fs::write(copy.join("scripts").join(&e.file), before)
+                        .map_err(|_| "copy write failure")?;
+                    new += 1;
                 }
-                _ => return Ok(Place::Foreign),
+                _ => return Ok(Verdict::Differs),
             }
         }
-        if old > 0 && !new.is_empty() {
-            return Ok(Place::Partial);
-        }
-        let place = if old > 0 {
-            Place::Original
-        } else {
-            Place::Applied
-        };
-        for (name, text) in new {
-            fs::write(copy.join("scripts").join(name), text).map_err(|_| "copy write failure")?;
-        }
+        // Only a rewound copy can be compared with the frozen source.
         let source = snapshot::take(copy).map_err(|e| e.to_string())?.tree;
         let frozen = self.card.contract.snapshot;
-        Ok(
-            if environment(source, frozen.policy)? == frozen.environment {
-                place
-            } else {
-                Place::Foreign
-            },
-        )
+        if environment(source, frozen.policy)? != frozen.environment {
+            return Ok(Verdict::Differs);
+        }
+        Ok(match (old, new) {
+            (_, 0) => Verdict::NotApplied,
+            (0, _) => Verdict::Matches,
+            _ => Verdict::Partial,
+        })
     }
     /// Turn an original copy into the candidate and return its number of passing tests.
     pub fn prove(&self, copy: &Path, job: &Job) -> Result<u64, String> {

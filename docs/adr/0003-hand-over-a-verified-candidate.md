@@ -13,9 +13,11 @@ A `Ready` result is only a proposal, and copying it by hand left the last step u
 
 ## Consequences
 
-- `check` takes an applied copy back to the original code and runs the same proof as `review`. Both therefore share one implementation, and a match means the whole project equals the verified state. Any other change is reported as `Differs`, so run `check` before continuing to edit.
-- The patch uses the traditional format. With a `diff --git` header, `git apply` run below a repository root skips every file and reports success. This was reproduced with Git 2.55.0.
+- `check` takes an applied copy back to the original code and runs the same proof as `review`. Both therefore share one implementation, and a match means every file that a snapshot covers equals the verified code. Any other change is reported as `Differs`, so run `check` before continuing to edit. Snapshots skip `.git`, `.atlas`, `.lenrek`, `target`, `__pycache__`, `.venv` and `node_modules` at every depth.
+- The patch uses the traditional format. With a `diff --git` header, `git apply` run below a repository root skips every file and reports success. For a traditional patch without `-p1`, Git guesses how much of the path to strip and can change a file outside a project directory named `scripts`. Settings such as `core.autocrlf` and `apply.whitespace` rewrite bytes. All of this was reproduced with Git 2.55.0. `review` therefore prints complete commands for applying and undoing.
+- A refused `review` keeps an earlier patch, because it may still be needed to undo the change.
+- The proof also needs the same Git, Python, sandbox and Atlas verifier as the run. After an upgrade both commands end with an error instead of a verdict.
 - The regressions stay out of the project and are listed in the review.
 - Only `ask` and `draft` sessions are covered. `local-start` runs keep no frozen request.
-- A checkpoint with a repaired checksum does not pass the proof if its edits, history or test results changed. The text of critic findings is not bound to the history, and a process of the same user could forge a complete record. The proof is about the code, not about who produced it.
+- A checkpoint with a repaired checksum does not pass the proof if its edits, history or test results changed. The request text and the text of critic findings are not bound to the history, and a process of the same user could forge a complete record. The proof is about the code, not about who produced it.
 - Tree identities do not cover file modes. `git apply` keeps the executable bit and takes the other permissions from the umask.

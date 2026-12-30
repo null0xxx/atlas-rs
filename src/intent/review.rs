@@ -1,7 +1,7 @@
 //! Hand a finished candidate to a person as a patch, and check what they applied.
 //! The project is only read. `git apply` is the person's own step.
 use super::*;
-use atlas_kernel::agents::proof::{Finished, Place};
+use atlas_kernel::agents::proof::{Finished, Verdict};
 use std::process::Command;
 
 struct Session {
@@ -14,6 +14,9 @@ struct Session {
 }
 fn open(dir: &str) -> R<Session> {
     let (dir, request) = session(dir)?;
+    if dir.starts_with(&request.root) {
+        return Err("session inside the project, move it outside".into());
+    }
     let store = crate::checkpoint(dir.join("state").to_str().ok_or("state path")?)?;
     let card = store.result().ok_or("no finished candidate")?["result"].clone();
     if canonical(&request.root)? != request.root || !store.belongs_to(Path::new(&request.root))? {
@@ -28,11 +31,23 @@ fn open(dir: &str) -> R<Session> {
         _store: store,
     })
 }
+/// Git guesses how much of a path to strip, and user settings can rewrite line endings or
+/// blanks. State all of it, so that Git changes exactly the reviewed bytes.
+const APPLY: [&str; 6] = [
+    "-c",
+    "core.autocrlf=false",
+    "-c",
+    "apply.whitespace=nowarn",
+    "apply",
+    "-p1",
+];
 pub(super) fn review(dir: &str) -> R<u8> {
     let s = open(dir)?;
     let (copy, _) = execution::frozen_project(Path::new(&s.request.root))?;
-    if s.finished.rewind(copy.path())? != Place::Original {
-        return Err("project changed since the run, or the candidate is already applied".into());
+    match s.finished.rewind(copy.path())? {
+        Verdict::NotApplied => {}
+        Verdict::Matches => return Err("the candidate is already applied".into()),
+        _ => return Err("project changed since the run".into()),
     }
     let files = s.finished.files();
     let read = || -> R<Vec<Vec<u8>>> {
@@ -45,7 +60,8 @@ pub(super) fn review(dir: &str) -> R<u8> {
     let before = read()?;
     let tests = s.finished.prove(copy.path(), &input.job)?;
     let patch = patch(&files, &before, &read()?)?;
-    // Replace the name itself, so an existing link is never followed.
+    // Replace the name itself, so an existing link is never followed. A refused review keeps
+    // an earlier patch, because it may still be needed to reverse the change.
     let target = s.dir.join("candidate.patch");
     let mut staged = tempfile::NamedTempFile::new_in(&s.dir).map_err(io)?;
     staged
@@ -65,14 +81,21 @@ pub(super) fn review(dir: &str) -> R<u8> {
         .iter()
         .map(|r| json!({"file":format!("scripts/{}", r.file),"source":r.regression}))
         .collect();
+    let command = |reverse: &str| -> R<String> {
+        Ok(format!(
+            "git -C {} {}{reverse} {}",
+            crate::native::quote(Path::new(&s.request.root))?,
+            APPLY.join(" "),
+            crate::native::quote(&target)?
+        ))
+    };
     println!(
         "{}",
         serde_json::to_string_pretty(&json!({
             "type":"atlas.review.v1","project":s.request.root,"request":s.request.text,
             "patch":{"path":target,"sha256":hex(&Id::digest(&patch).0)},"files":files,
             "tests":tests,"findings":findings,"regressions":regressions,
-            "next":["Read the patch.","From the project directory run: git apply PATCH","Then run: atlas-kernel check SESSION","To undo run: git apply -R PATCH"],
-            "applied":false
+            "apply":command("")?,"undo":command(" -R")?,"applied":false
         }))
         .map_err(|_| "encoding")?
     );
@@ -81,25 +104,18 @@ pub(super) fn review(dir: &str) -> R<u8> {
 pub(super) fn check(dir: &str) -> R<u8> {
     let s = open(dir)?;
     let (copy, _) = execution::frozen_project(Path::new(&s.request.root))?;
-    let place = s.finished.rewind(copy.path())?;
-    let tests = match place {
-        Place::Original | Place::Applied => {
-            let input = task(&s.request, copy.path())?;
-            Some(s.finished.prove(copy.path(), &input.job)?)
-        }
-        Place::Partial | Place::Foreign => None,
-    };
-    let verdict = match place {
-        Place::Original => "NotApplied",
-        Place::Applied => "Matches",
-        Place::Partial => "Partial",
-        Place::Foreign => "Differs",
+    let verdict = s.finished.rewind(copy.path())?;
+    let tests = if matches!(verdict, Verdict::NotApplied | Verdict::Matches) {
+        let input = task(&s.request, copy.path())?;
+        Some(s.finished.prove(copy.path(), &input.job)?)
+    } else {
+        None
     };
     println!(
         "{}",
         json!({"type":"atlas.check.v1","project":s.request.root,"verdict":verdict,"files":s.finished.files(),"tests":tests})
     );
-    Ok(u8::from(place != Place::Applied))
+    Ok(u8::from(verdict != Verdict::Matches))
 }
 fn git(dir: &Path) -> Command {
     let mut c = Command::new("/usr/bin/git");
@@ -146,7 +162,8 @@ fn patch(files: &[String], before: &[Vec<u8>], after: &[Vec<u8>]) -> R<Vec<u8>> 
     // Prove the patch itself, not only the code it came from.
     fs::write(tmp.path().join("patch"), &out).map_err(io)?;
     let applied = git(&tmp.path().join("a"))
-        .args(["apply", "../patch"])
+        .args(APPLY)
+        .arg("../patch")
         .status()
         .map_err(io)?;
     for (name, new) in files.iter().zip(after) {

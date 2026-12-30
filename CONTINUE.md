@@ -14,7 +14,7 @@ A request to continue authorizes offline work on v0.23 item 1. A request for sta
 
 ## Where things stand
 
-v0.22.0 is complete, with no tag or release. Its push to GitHub `master` was approved on 2026-12-30. Confirm it with Git. Issues #1 to #4 are closed and none are open. The complete offline audit passed on effe35f, which holds the final kernel code. Later commits changed documents and the version. The version commit was to be audited before the push, so a pushed v0.22.0 passed as well. [The study](docs/schedule.md) holds the evidence. The findings that shape the next step are:
+v0.22.0 is complete, with no tag or release. Later commits belong to v0.23. Its push to GitHub `master` was approved on 2026-12-30. Confirm it with Git. Issues #1 to #4 are closed and none are open. The complete offline audit passed on the v0.22.0 commit `0657491`. [The study](docs/schedule.md) holds the evidence. The findings that shape the next step are:
 
 - Coders in one dependency wave overlap, and critics run in waves of at most three. Scout and Planner run alone.
 - Parallel coders were 13% faster in three pairs on two files and 16% faster in three pairs on three independent files. Tokens did not change. The samples are small.
@@ -34,7 +34,7 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 python3 -IB tools/test_live.py
 ```
 
-Expect 112 Rust tests and 26 harness tests. Explain any difference before editing.
+Expect 113 Rust tests and 26 harness tests. Explain any difference before editing.
 
 ## v0.23 work
 

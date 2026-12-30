@@ -26,6 +26,6 @@ Atlas organizes code changes, independent review and verification.
 
 **Call approval** allows a run to send a set number of requests to a provider. It never allows a change to the project.
 
-**Review** proves a finished candidate again and hands it over as a patch. The person applies the patch.
+**Review**, as a command, proves a finished candidate again and hands it over as a patch. The person applies the patch. It is separate from the review by critics.
 
-**Check** proves that the project holds exactly the candidate after the person applied it.
+**Check** proves that the project holds exactly the verified code after the person applied it. The generated regressions stay outside the project.

@@ -48,22 +48,22 @@ These steps work for a finished `ask` or `draft` session that is Ready. They mak
 ```bash
 "$KERNEL" review "$WORK/session"
 less "$WORK/session/candidate.patch"
-cd "$ATLAS_V5" && git apply "$WORK/session/candidate.patch"
+# Run the command that review printed as "apply".
 "$KERNEL" check "$WORK/session"
 ```
 
-`review` rebuilds the candidate from the current project, runs the tests again and writes the patch. It also lists the findings and the regressions, which are not added to the project. It refuses if anything in the project, Python or the sandbox changed since the run. Start a new session in that case.
+`review` rebuilds the candidate from the current project, runs the tests again and writes the patch. It also lists the findings and the regressions, which are not added to the project. It prints complete commands for `apply` and `undo`. Use them as printed: a plain `git apply` can pick another file or rewrite line endings, depending on the directory and your Git settings. It refuses if the project, Python, Git, the sandbox or the Atlas verifier changed since the run. Start a new session in that case. An earlier patch is then left in place, so do not apply it.
 
 `check` prints one verdict. Only `Matches` has exit code 0.
 
 | Verdict | Meaning |
 | --- | --- |
-| Matches | The project is exactly the verified code |
+| Matches | The project holds exactly the verified code |
 | NotApplied | The original code is still there |
 | Partial | Some files were changed and some were not |
-| Differs | Something else changed as well |
+| Differs | Something changed that is not part of the candidate |
 
-Run `check` before you continue to edit. To take the change back, run `git apply -R "$WORK/session/candidate.patch"`. Git does not need a repository for this. `git apply` keeps the executable bit and sets the other permissions from your umask, so check files with restricted permissions. Use the same `ATLAS_RECOVERY_OWNER` as for the run.
+Run `check` before you continue to edit. It does not look into directories that snapshots skip, such as `.git`, `target`, `.venv` and `node_modules`. To take the change back, run the printed `undo` command. Git does not need a repository for this. `git apply` keeps the executable bit and sets the other permissions from your umask, so check files with restricted permissions. Use the same `ATLAS_RECOVERY_OWNER` as for the run.
 
 ## Free text
 
