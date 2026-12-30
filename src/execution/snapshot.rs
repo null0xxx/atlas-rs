@@ -130,7 +130,11 @@ fn abandoned(base: &Path, age: Duration) -> io::Result<Vec<(PathBuf, PathBuf, Fi
         let Some(name) = name.to_str().and_then(|n| n.strip_suffix(RECORD)) else {
             continue;
         };
-        if !name.starts_with(PREFIX) || !item.file_type().is_ok_and(|t| t.is_file()) {
+        // A name ending in RECORD is a record, never a copy.
+        if !name.starts_with(PREFIX)
+            || name.ends_with(RECORD)
+            || !item.file_type().is_ok_and(|t| t.is_file())
+        {
             continue;
         }
         let copy = base.join(name);
@@ -510,6 +514,49 @@ mod tests {
         assert_eq!(sweep(base.path(), Duration::ZERO), 0);
         assert!(kept.join("work").exists());
         assert_eq!(left(base.path()), 2);
+    }
+    #[test]
+    fn a_record_of_a_record_does_not_select_the_record_folder() {
+        let base = private_folder();
+        let folder = base.path().join("atlas-rs-snapshotkept.record");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("work"), "x").unwrap();
+        let record = base.path().join("atlas-rs-snapshotkept.record.record");
+        fs::write(&record, "").unwrap();
+        for path in [&folder, &record] {
+            File::open(path)
+                .unwrap()
+                .set_modified(std::time::SystemTime::UNIX_EPOCH)
+                .unwrap();
+        }
+        assert_eq!(sweep(base.path(), Duration::from_secs(60)), 0);
+        assert_eq!(fs::read(folder.join("work")).unwrap(), b"x");
+        assert!(record.is_file());
+        assert_eq!(left(base.path()), 2);
+    }
+    // The final listing cannot tell which name became visible first.
+    #[test]
+    fn the_record_appears_before_the_copy() {
+        use rustix::fs::inotify;
+        use std::mem::MaybeUninit;
+
+        let base = private_folder();
+        let project = tempfile::tempdir().unwrap();
+        let watch = inotify::init(inotify::CreateFlags::NONBLOCK).unwrap();
+        inotify::add_watch(&watch, base.path(), inotify::WatchFlags::CREATE).unwrap();
+        let snapshot = take_in(base.path(), project.path()).unwrap();
+        let copy = snapshot.dir.path().to_owned();
+        let record = copy.with_extension("record");
+        let mut buffer = [MaybeUninit::uninit(); 1024];
+        let mut events = inotify::Reader::new(watch, &mut buffer);
+        for (expected, is_dir) in [(&record, false), (&copy, true)] {
+            let event = events.next().unwrap();
+            assert_eq!(
+                event.file_name().unwrap().to_bytes(),
+                expected.file_name().unwrap().as_encoded_bytes()
+            );
+            assert_eq!(event.events().contains(inotify::ReadFlags::ISDIR), is_dir);
+        }
     }
     #[test]
     fn snapshot_stays_locked_while_in_use() {
