@@ -489,8 +489,3 @@ fn v5_gate_matches_actual_reducer_on_normalized_observations() {
     }
     assert_eq!(green, 18);
 }
-
-#[test]
-fn planted_test_fault() {
-    assert_eq!("atlas".len(), 6);
-}
