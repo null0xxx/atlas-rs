@@ -84,7 +84,8 @@ Steps(r) ==
   LET first  == {d \in Duties : Needed(r, d) /\ r.cur[d] = 0}
       failed == {d \in Duties : Needed(r, d) /\ r.cur[d] # 0 /\ ~Pending(r, d)}
       left   == IF Replaced(r) < Replacements THEN Replacements - Replaced(r) ELSE 0
-  IN Cardinality(first) + Min(Cardinality(failed), left)
+  IN Cardinality(first)
+     + IF Wrong = "failed_not_covered" THEN 0 ELSE Min(Cardinality(failed), left)
 \* Rule 17: the limit covers the account and every step that is still to be paid.
 StillCovered(r) == Total(r) + Reserve * Steps(r) <= Limit
 \* Open duties without a running attempt and without a further one allowed.
@@ -104,7 +105,9 @@ Waiting(r, d) == /\ Needed(r, d) /\ r.cur[d] # 0
 
 Write(r) == vis' = r /\ lost' = FALSE /\ pc' = "flush"
 
-Begun(d, c) == Close([vis EXCEPT !.of[c] = d, !.cur[d] = c], "sibling_stays_open")
+Begun(d, c) == Close([vis EXCEPT !.of[c] = d, !.cur[d] = c,
+                      !.over = IF Wrong = "end_is_forgotten" THEN {} ELSE @],
+                     "sibling_stays_open")
 Covered(d, c) == \/ StillCovered(Begun(d, c))
                  \/ Wrong = "rest_not_covered" /\ Total(Begun(d, c)) <= Limit
 Begin(d, c) ==
@@ -179,6 +182,7 @@ Settle(c, n) ==
      \/ Wrong = "reply_not_flushed" /\ <<c, n>> \in fvis
      \/ Wrong = "reply_flushed_again" /\ <<c, n>> \in flost
   /\ (Wrong # "late_reply_refused" \/ vis.cur[d] = c)
+  /\ (Wrong # "damaged_reply_waits" \/ Usable(c, n) \/ ~Waiting(vis, d))
   \* Giving up must not pass over a sound answer that was saved too.
   /\ (closes => (~Waiting(vis, d) \/ Wrong = "saved_reply_overlooked"))
   /\ Write(IF may THEN counted
@@ -306,7 +310,8 @@ CanSettle == \A c \in Calls, n \in {1, 2} :
   (pc = "idle" /\ <<c, n>> \in fdur /\ n \notin vis.got[c]) =>
     \/ ENABLED Settle(c, n)
     \* L5: a sound answer to the same call goes first.
-    \/ ClosesSpent /\ ~Usable(c, n) /\ Waiting(vis, vis.of[c])
+    \/ /\ ClosesSpent /\ ~Usable(c, n) /\ Waiting(vis, vis.of[c])
+       /\ vis.cur[vis.of[c]] = c /\ Replaced(vis) >= Replacements
 \* L5: two different receipts for one call keep the full charge.
 ConflictCovers == \A c \in Calls :
   dur.got[c] = {1, 2} =>
@@ -325,12 +330,22 @@ FirstCallsCovered ==
     Total(vis) + Reserve * Cardinality({d \in Duties : Needed(vis, d) /\ vis.cur[d] = 0})
       <= Limit
 
+\* Steps written out a second time, so that a fault in Steps is noticed.
+StepsLeft(r) ==
+  LET open  == {d \in Duties : r.counts[d] = {} /\ d \notin r.given}
+      never == {d \in open : r.cur[d] = 0}
+      retry == {d \in open \ never : r.got[r.cur[d]] # {} \/ r.cur[d] \in r.over}
+      made  == Cardinality({c \in Calls : r.of[c] # NoDuty})
+      left  == Replacements + Cardinality({d \in Duties : r.cur[d] # 0}) - made IN
+  Cardinality(never)
+  + IF Cardinality(retry) < left THEN Cardinality(retry) ELSE left
+
 \* Rule 17: a call starts only while the run is open, for an open duty, and
 \* while the limit covers it and every step that is still to be paid.
 StartsCovered == [][\A c \in Calls : sent'[c] > sent[c] =>
   /\ ~vis.ended /\ Needed(vis, vis.of[c]) /\ vis.cur[vis.of[c]] = c
   /\ c \notin vis.over
-  /\ Total(vis) + Reserve * Steps(vis) <= Limit]_vars
+  /\ Total(vis) + Reserve * StepsLeft(vis) <= Limit]_vars
 \* Rule 22: a decision that survives is never rewritten. The account only grows.
 DecisionsStay == [][
   /\ \A c \in Calls : /\ (dur.of[c] # NoDuty => dur'.of[c] = dur.of[c])
@@ -340,6 +355,7 @@ DecisionsStay == [][
        /\ dur'.cur[d] >= dur.cur[d]  \* a replaced call never becomes current again
        /\ (~Needed(dur, d) => dur'.cur[d] = dur.cur[d])
   /\ dur.given \subseteq dur'.given
+  /\ dur.over \subseteq dur'.over
   /\ (dur.ended => /\ dur'.ended /\ dur'.counts = dur.counts
                    /\ dur'.given = dur.given /\ dur'.cur = dur.cur)]_vars
 \* P7: no duty is replaced, given up or closed over an answer that was saved.
@@ -355,12 +371,16 @@ SettleRecords == [][\A c \in Calls, n \in {1, 2} :
 \* L5: no attempt of it is running and no further one is allowed.
 GivesUpOnlyThat == [][
   /\ \A d \in Duties : GiveUp(d) => vis'.given = vis.given \cup {d}
-  /\ (pc = "idle" /\ ~End /\ ~\E d \in Duties : GiveUp(d)) =>
+  /\ (pc = "idle" /\ ~(vis'.ended /\ ~vis.ended) /\ ~\E d \in Duties : GiveUp(d)) =>
        \A d \in vis'.given \ vis.given :
          /\ ClosesSpent /\ vis'.counts[d] = {} /\ Replaced(vis') = Replacements
          /\ LET c == vis'.cur[d] IN c # 0 /\ (vis'.got[c] # {} \/ c \in vis'.over)]_vars
 \* Rule 20 and L5: no duty stays open with nothing left.
-NoneSpentOpen == ClosesSpent => Spent(vis) = {}
+NoneSpentOpen == ClosesSpent => \A d \in Duties :
+  \/ vis.counts[d] # {} \/ d \in vis.given \/ vis.cur[d] = 0
+  \/ vis.got[vis.cur[d]] = {} /\ vis.cur[d] \notin vis.over
+  \/ Cardinality({c \in Calls : vis.of[c] # NoDuty})
+       < Replacements + Cardinality({e \in Duties : vis.cur[e] # 0})
 
 ----------------------------------------------------------------------------
 (* Must be violated: each shows that an interesting history is reachable. *)
@@ -376,10 +396,11 @@ NeverDamagedThenSound ==
 NeverRefusedReplaced == ~\E c \in Calls : /\ vis.got[c] = {1}
   /\ truth[c][1] = Refused /\ vis.cur[vis.of[c]] # c
   /\ vis.counts[vis.of[c]] # {}
-\* Earlier text of L5: a duty has an unusable answer, another duty takes the last
-\* replacement, and then a sound answer to the first call still counts.
+\* Earlier text of L5: another duty has taken the only replacement and the first
+\* call has an unusable answer, but a sound answer to that call still counts.
 NeverRevived == [][~(\E d \in Duties : Fulfilled(d)
-  /\ Replaced(vis) = Replacements /\ vis.got[vis.cur[d]] # {})]_vars
+  /\ Replaced(vis) = Replacements /\ vis.got[vis.cur[d]] # {}
+  /\ \A c \in Calls : vis.of[c] = d => c = vis.cur[d])]_vars
 NeverComplete == ~(vis.ended /\ faults = MaxFaults
                      /\ \A d \in Duties : vis.counts[d] # {})
 =============================================================================
