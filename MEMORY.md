@@ -2,7 +2,7 @@
 
 ## Resume from here
 
-Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.21.0**, completed on 2026-12-30 and pushed to the private GitHub `master`. It has no tag or release. See [schedules](docs/schedule.md). All approved live calls have been used. No live calls are pending or authorized. The v0.22 milestone is in progress. CONTINUE.md lists its steps.
+Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.22.0**, completed on 2026-12-30. The owner approved pushing it to the private GitHub `master` once its audit passed. Confirm with `git status -sb` after a fetch. It has no tag or release. See [schedules](docs/schedule.md). All approved live calls have been used. No live calls are pending or authorized. No next milestone has been chosen. CONTINUE.md lists proposals.
 
 GitHub `master` and the local checkout matched after the 2026-12-30 push of v0.19 through v0.21. Recheck Git before acting. The [transfer archives](HANDOFF.md) still describe v0.18. No newer archive, publication or deployment is implied.
 
@@ -45,7 +45,7 @@ This documentation update used Matt Pocock’s ask-matt, handoff and writing-for
 ## Current State
 
 - [null0xxx/atlas-rs](https://github.com/null0xxx/atlas-rs) is an independent Rust project. The main branch is `master`. The Git author name is `null3xxx`.
-- The latest version is **v0.21.0**. The previous milestones were v0.20.0 (`df90745`) and v0.19.0 (`3d52763`). The initial history begins with v0.13.0 (`e99f626`). Resource management was added in v0.14.0 (`bd95e5a`) and extended in v0.14.1 (`dfeca44`).
+- The latest version is **v0.22.0**. The previous milestones were v0.21.0 (`c53ca6b`), v0.20.0 (`df90745`) and v0.19.0 (`3d52763`). The initial history begins with v0.13.0 (`e99f626`). Resource management was added in v0.14.0 (`bd95e5a`) and extended in v0.14.1 (`dfeca44`).
 - The [old Atlas](https://github.com/null0xxx/atlas-orchestrator/tree/d66321e6041818658060c9a20f03aeaf040b6032) is used to check compatibility and real-world tasks. The architectural sources are [LENREK](https://github.com/null0xxx/lenrek), [WOW](https://github.com/GGNatroshvili/WOW) and [AIWorkHub](https://github.com/shrec/AIWorkHub).
 
 ## Decisions Made
@@ -117,9 +117,9 @@ The [live comparison](docs/schedule-live.json) ran three alternating pairs of th
 
 Two independent reviews of 6e15497..2d5cb84 found no serious defect. Both noted that a directory removed during a call went unnoticed. The kernel now records such a change and stops the run. It also removes project copies left in `/tmp` by a killed coordinator. The complete offline audit passed on v0.21.0. It needs tiktoken, so run it with `PYTHON="$ATLAS_WORK/venv/bin/python"`.
 
-## v0.22 • In progress
+## v0.22 • Clean exits, an independent job and review waves
 
-Steps 1 to 5 of [CONTINUE.md](CONTINUE.md) are done. Steps 1 and 2 were reviewed against 8cc3ae2 and steps 3 to 5 against a36e713. The version is still 0.21.0.
+The milestone had five steps. Steps 1 and 2 were reviewed against 8cc3ae2 and steps 3 to 5 against a36e713. Whether the constant worker directory affects elapsed time stays open.
 
 - `run` in `src/main.rs` returns its exit code to `main`, so a paused or blocked intent run removes its project copy. The new check failed on the old kernel first.
 - `tools/audit.sh` takes the pinned Graphify and WOW checkouts as optional arguments 4 and 5. Everything except timings must equal `docs/persistent-results.json`. An altered record was rejected in a trial.

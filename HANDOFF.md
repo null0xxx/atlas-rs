@@ -1,6 +1,6 @@
 # Atlas RS engineering handoff
 
-The local v0.21.0 source includes the [schedule and cache study](docs/schedule.md), the [live pilot](docs/live.md) and [paired validation and evidence hardening](docs/validation.md). The archive names, checksums and acceptance record below apply to the v0.18.0 transfer only.
+The local v0.22.0 source includes the [schedule and cache study](docs/schedule.md), the [live pilot](docs/live.md) and [paired validation and evidence hardening](docs/validation.md). The archive names, checksums and acceptance record below apply to the v0.18.0 transfer only.
 
 ## Archived v0.18.0 transfer
 

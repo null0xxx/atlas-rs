@@ -1,6 +1,6 @@
 [package]
 name = "atlas-kernel"
-version = "0.21.0"
+version = "0.22.0"
 edition = "2024"
 publish = false
 description = "Atlas decision kernel and offline replay verifier"
