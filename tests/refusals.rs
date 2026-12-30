@@ -10,18 +10,8 @@ use atlas_kernel::{
 use serde_json::{Value, json};
 use std::{
     process::Command,
-    sync::{
-        RwLock, RwLockReadGuard,
-        atomic::{AtomicUsize, Ordering},
-    },
+    sync::atomic::{AtomicUsize, Ordering},
 };
-
-/// A child process holds every open file of this one for a moment, also the lock of a store.
-/// So the test that starts processes runs while no other test of this file has a store open.
-static STORES: RwLock<()> = RwLock::new(());
-fn shared() -> RwLockReadGuard<'static, ()> {
-    STORES.read().unwrap_or_else(|e| e.into_inner())
-}
 
 /// Answers the first calls of a physical batch and never hears back about the others.
 struct Silent<'a> {
@@ -126,7 +116,6 @@ impl Run {
 }
 #[test]
 fn the_fourth_refusal_is_accepted_and_no_fifth_attempt_starts() {
-    let _shared = shared();
     let run = Run::new();
     for n in 1..=4 {
         run.attempt(1, 0).unwrap();
@@ -151,7 +140,6 @@ fn the_fourth_refusal_is_accepted_and_no_fifth_attempt_starts() {
 }
 #[test]
 fn an_answer_to_the_last_attempt_still_continues_the_run() {
-    let _shared = shared();
     let run = Run::new();
     for n in 1..=3 {
         run.attempt(1, 0).unwrap();
@@ -171,7 +159,6 @@ fn an_answer_to_the_last_attempt_still_continues_the_run() {
 }
 #[test]
 fn a_run_without_attempts_still_settles_its_other_open_call() {
-    let _shared = shared();
     let run = Run::new();
     run.attempt(2, 0).unwrap();
     // The second call is refused. The first one is settled only at the end.
@@ -204,7 +191,6 @@ fn a_run_without_attempts_still_settles_its_other_open_call() {
 }
 #[test]
 fn a_false_or_repeated_proof_is_still_not_accepted() {
-    let _shared = shared();
     let run = Run::new();
     for n in 1..=3 {
         run.attempt(1, 0).unwrap();
@@ -234,7 +220,6 @@ fn a_false_or_repeated_proof_is_still_not_accepted() {
 }
 #[test]
 fn the_command_line_accepts_the_last_proof_and_resume_states_the_reason() {
-    let _alone = STORES.write().unwrap_or_else(|e| e.into_inner());
     let run = Run::new();
     let root = run.root.path();
     let atlas = |args: &[&str]| {

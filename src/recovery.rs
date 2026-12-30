@@ -1,16 +1,20 @@
 //! Local, owner-scoped recovery. Only a durable reservation may leave the process.
 //! The bridge is trusted. A checksum detects damage, not a malicious local writer.
+mod disk;
+#[cfg(test)]
+mod power;
 use crate::{
     Id, commit,
     router::{Answer, Backend, Bill, Failure, Invocation, Receipt, Ticket},
     weave::Permit,
 };
+use disk::{Disk, Linux};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
-    fs::{self, File},
-    io::{Read, Write},
-    os::unix::fs::{DirBuilderExt, MetadataExt},
+    fs::File,
+    io::Read,
+    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
 };
 const MAX: u64 = 2 * 1024 * 1024;
@@ -78,8 +82,9 @@ impl Entry {
     }
 }
 pub struct Store {
+    disk: Box<dyn Disk>,
     dir: PathBuf,
-    lock: File,
+    lock: Lock,
     frame: Frame,
     poisoned: bool,
 }
@@ -104,7 +109,16 @@ fn project_id(project: &Path) -> Result<Id, String> {
     let m = path.metadata().map_err(io)?;
     hash(&(path, m.dev(), m.ino()))
 }
-fn lock(dir: &Path) -> Result<File, String> {
+/// The open folder of the store. Only one writer has it.
+struct Lock(File);
+impl Drop for Lock {
+    /// Closing alone frees it only after every child that is just being started has closed
+    /// its copy.
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+fn lock(dir: &Path) -> Result<Lock, String> {
     let m = dir.symlink_metadata().map_err(io)?;
     check(
         m.is_dir() && m.uid() == rustix::process::getuid().as_raw() && m.mode() & 0o077 == 0,
@@ -112,7 +126,12 @@ fn lock(dir: &Path) -> Result<File, String> {
     )?;
     let f = File::open(dir).map_err(io)?;
     f.try_lock().map_err(|_| "recovery busy")?;
-    Ok(f)
+    Ok(Lock(f))
+}
+/// Makes the private folder that will hold a store, with the file that the run depends on.
+/// Both survive a power cut, otherwise the record could disappear together with them.
+pub fn create_session(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
+    disk::session(&Linux, dir, name, bytes).map_err(io)
 }
 impl State {
     fn overrun(&self) -> bool {
@@ -126,15 +145,18 @@ impl State {
 }
 impl Store {
     pub fn create(dir: &Path, project: &Path, owner: &str, run: Id) -> Result<Self, String> {
+        Self::create_on(Box::new(Linux), dir, project, owner, run)
+    }
+    fn create_on(
+        disk: Box<dyn Disk>,
+        dir: &Path,
+        project: &Path,
+        owner: &str,
+        run: Id,
+    ) -> Result<Self, String> {
         let owner = owner_id(owner)?;
         check(run.valid(), "missing run identity")?;
-        let parent = dir.parent().ok_or("missing parent")?;
-        let parent = if parent.as_os_str().is_empty() {
-            Path::new(".")
-        } else {
-            parent
-        };
-        let parent = parent.canonicalize().map_err(io)?;
+        let parent = disk::parent(dir).and_then(Path::canonicalize).map_err(io)?;
         check(
             !parent.starts_with(project.canonicalize().map_err(io)?),
             "store must be outside project",
@@ -144,9 +166,8 @@ impl Store {
         File::open("/dev/urandom")
             .and_then(|mut f| f.read_exact(&mut nonce))
             .map_err(io)?;
-        fs::DirBuilder::new().mode(0o700).create(dir).map_err(io)?;
+        disk::private_dir(&*disk, dir).map_err(io)?;
         let lock = lock(dir)?;
-        File::open(parent).and_then(|f| f.sync_all()).map_err(io)?;
         let state = State {
             version: 1,
             run,
@@ -161,6 +182,7 @@ impl Store {
             terminal: None,
         };
         let mut result = Self {
+            disk,
             poisoned: false,
             dir: dir.to_owned(),
             lock,
@@ -173,6 +195,9 @@ impl Store {
         Ok(result)
     }
     pub fn open(dir: &Path, owner: &str) -> Result<Self, String> {
+        Self::open_on(Box::new(Linux), dir, owner)
+    }
+    fn open_on(disk: Box<dyn Disk>, dir: &Path, owner: &str) -> Result<Self, String> {
         let lock = lock(dir)?;
         let file = dir.join("checkpoint.json");
         let m = file.symlink_metadata().map_err(io)?;
@@ -205,7 +230,11 @@ impl Store {
             "contradictory checkpoint",
         )?;
         check(frame.state.owner == owner_id(owner)?, "owner mismatch")?;
+        // A writer that was killed or could not flush may have left a record that a power cut
+        // still takes back. Only saving it anew is certain to help, see ADR 0005.
+        disk::save(&*disk, dir, &lock.0, "checkpoint.json", &bytes).map_err(io)?;
         Ok(Self {
+            disk,
             poisoned: false,
             dir: dir.to_owned(),
             lock,
@@ -226,15 +255,14 @@ impl Store {
         self.frame.head = hash(s)?;
         let bytes = serde_json::to_vec(&self.frame).map_err(|_| "encoding failed")?;
         check(bytes.len() <= MAX as usize, "checkpoint too large")?;
-        let mut staged = tempfile::NamedTempFile::new_in(&self.dir).map_err(io)?;
-        staged
-            .write_all(&bytes)
-            .and_then(|_| staged.as_file().sync_all())
-            .map_err(io)?;
-        staged
-            .persist(self.dir.join("checkpoint.json"))
-            .map_err(|e| io(e.error))?;
-        self.lock.sync_all().map_err(io)?;
+        disk::save(
+            &*self.disk,
+            &self.dir,
+            &self.lock.0,
+            "checkpoint.json",
+            &bytes,
+        )
+        .map_err(io)?;
         self.poisoned = false;
         Ok(())
     }
@@ -637,7 +665,10 @@ impl<B: Backend> Backend for Durable<'_, B> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::{
+        fs,
+        os::unix::fs::{PermissionsExt, symlink},
+    };
     #[test]
     fn private_single_writer() {
         let root = tempfile::tempdir().unwrap();
@@ -655,6 +686,20 @@ mod tests {
         let file = dir.join("checkpoint.json");
         fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
         assert!(Store::open(&dir, "a").is_err());
+    }
+
+    #[test]
+    fn a_closed_store_is_free_although_a_child_still_holds_a_copy() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("state");
+        let project = root.path().join("src");
+        fs::create_dir(&project).unwrap();
+        let s = Store::create(&dir, &project, "a", Id::digest(b"run")).unwrap();
+        // A child process holds such a copy between its fork and its exec.
+        let _copy = s.lock.0.try_clone().unwrap();
+        assert!(Store::open(&dir, "a").is_err());
+        drop(s);
+        Store::open(&dir, "a").unwrap();
     }
 
     #[test]
