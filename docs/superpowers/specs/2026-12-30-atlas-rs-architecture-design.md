@@ -15,7 +15,7 @@ A person gives a rough coding request in their own project and gets back verifie
 | R3 Lower usage | Total tokens and estimated cost per correct task are lower than v5, failures included |
 | R4 All top languages | Each language in the list has a real project that passes the language check |
 | R5 No memory failures | No run ends through host memory exhaustion. Low memory waits or stops with a resumable state |
-| R6 Founded on laws | Every transition is decided by the Rust kernel. LENREK guards protected projects |
+| R6 Founded on laws | Every rule traces to a foundation below and has an executable check. LENREK guards protected projects |
 
 **Not goals:** guaranteeing correct software, replacing human approval, a graphical interface, supporting macOS or Windows as the machine that runs Atlas.
 
@@ -96,9 +96,35 @@ This was tried in a throwaway repository with Git 2.55.0. Creating the branch ch
 
 **Why this and not a direct write.** A direct write mixes the machine's change with the person's work and leaves no history. A branch keeps one complete, attributable and reversible unit, and it is how reviewed work normally enters a main branch. Git already guarantees each step, so Atlas needs no writer of its own. ADR 0003 rejected a branch because it assumed that the index and working files would be touched and that uncommitted work would be lost. The first is now disproved, and the patch covers the second.
 
-## Laws
+## Foundations
 
-The six founding laws in [LAW.md](../../../LAW.md) stay. These additions need the owner's approval with this document:
+A law here is a result that holds whatever we decide: a theorem or a physical limit. Rules that we chose are listed separately and must follow from these. Each foundation states what it forces on the design. If a design contradicts one, the design is wrong.
+
+| | Result | What it forces |
+| --- | --- | --- |
+| F1 | **Undecidability** (Turing, Rice). No algorithm decides every nontrivial property of what programs do | `Ready` can only mean that named evidence passed. It never means correct |
+| F2 | **Refutation is asymmetric** (logic). One counterexample disproves a general claim. No finite number of passes proves it | A real failure cannot be outvoted by passes, scores or critics |
+| F3 | **Induction.** If the start satisfies an invariant and every step preserves it, every reachable state satisfies it | One small reducer owns all transitions, and each is checked against the invariants. No other path changes state |
+| F4 | **Well-founded descent** (Floyd). A natural number cannot decrease forever | Every loop has a measure that strictly falls. A run ends because of arithmetic, not good behavior |
+| F5 | **Correctness does not compose by itself.** Two changes can each satisfy a property and break it together | The combined tree is always verified. A moved base needs a new verification |
+| F6 | **Two generals.** Over a channel that can lose messages, no protocol gives both sides certainty | A lost reply is unknown, not failed. Its cost stays reserved and it is never repeated blindly |
+| F7 | **Data processing inequality** (Shannon). Processing a message cannot add information about its source | A summary is weaker evidence than its artifact. Verdicts use the measured artifact, never a model's report |
+| F8 | **Only injective maps have an inverse.** Overwriting forgets | What must be undone is preserved before it is changed |
+| F9 | **Matter is finite.** Memory in use cannot exceed memory present | Capacity is reserved before work starts, and the sum of reservations stays within it |
+| F10 | **Joint probability.** The chance that all reviewers miss a fault is the product of their chances only if they are independent | Critics that share a model are correlated. Agreement is never turned into a confidence number |
+| F11 | **Amdahl.** The serial part limits any speedup | Speed work starts from the measured serial part |
+
+**What they already correct in this design.** By F2 and the binomial distribution, 18 runs without a false green only show, at 95% confidence, that the true rate is below about 15%. With 30 runs the limit is about 10%. A claim of below 1% needs 299 clean runs. Milestone 1 can therefore refute the design but cannot prove it safe, and reports must state this limit with every result.
+
+By F4 the conductor needs one explicit measure. It is the ordered triple of remaining refinements, remaining stages and remaining calls. Every transition must lower it in dictionary order.
+
+**Limits of this list.** SHA-256 identity rests on a well-tested assumption, not on a theorem, because a finite hash cannot be unique. No chemical law constrains this software, so none is claimed. Metaphysical or occult principles may inspire a question. They cannot decide anything here, because no experiment could show them wrong, and the owner requires that only confirmed facts are put into practice.
+
+**How each is enforced.** Milestone 0 adds one executable check per foundation that applies to the kernel: exhaustive exploration of small states where possible, otherwise generated histories. A foundation without a check is marked as unproven in Atlas, even though the theorem itself holds.
+
+## Kernel rules
+
+The six founding rules in [LAW.md](../../../LAW.md) stay. These additions need the owner's approval with this document:
 
 1. Coordination belongs to the kernel. A model supplies a proposal, a finding or a fact.
 2. Only a coder may write, and only in its private copy. Every other role has read-only tools enforced by the sandbox, not by instructions.
@@ -236,9 +262,9 @@ Existing measurements and tests stay as regression evidence.
 
 File layout, type names, the exact format of role packets, parser choice for each report format, and sandbox flags. They must respect the laws and the module table.
 
-## Engineering law
+## Working rules
 
-The owner requires that every decision is made at the level of experienced kernel and systems engineers. That is made testable here. These rules bind every specification, ticket and review.
+These are our own rules, not laws. They describe how decisions are made so that the foundations are respected. They bind every specification, ticket and review.
 
 1. **Cause before repair.** Reproduce the fault, name the law or boundary that allowed it, and repair it there. A workaround may only stop harm, and it needs a ticket for the cause.
 2. **Facts before design.** Mark each premise as measured, projected or unknown. An experiment answers an unknown before anything depends on it.
