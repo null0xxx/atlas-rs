@@ -9,6 +9,7 @@ Atlas RS coordinates seven software engineering roles on a single host or across
 - [Live benchmark](docs/live.md) compares two real coding tasks and explains readiness limits.
 - [Schedules](docs/schedule.md) compares serial and parallel schedules offline and in nine live pairs, including concurrent critics.
 - [Paired validation](docs/validation.md) compares legacy and Rust verification on the same tasks and documents the limits of the evidence.
+- [A missing function or a broken build](docs/missing-interface.md) holds the answers to X1 and X2 of the milestone 1 specification and their limits.
 - [Engineering handoff](HANDOFF.md) covers the transfer contents, acceptance checks and open work.
 - [Persistent graph and role context](docs/persistent.md) explains the new commands, cache boundaries and measured costs.
 - [Decision rules](LAW.md) define what can authorize a transition.
