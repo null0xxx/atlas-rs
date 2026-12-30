@@ -78,7 +78,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert int(paused['charged_tokens']) == sum(sum(r['usage'].values()) for r in records[:3])
     assert run(state, 0, 0, [], 3) == []
     assert status()['charged_tokens'] == paused['charged_tokens']
-    assert run(state, 5, 3072, range(3, 8), 0) == [1]*5
+    # This budget admits two workers: one coder is left, then the four critics.
+    assert run(state, 5, 3072, range(3, 8), 0) == [1, 2, 2]
     serial = run(Path(tmp) / 'serial', 8, 1536, range(8), 0)
     assert serial == [1]*8
     # Force the live run's parallel pair to execute in distinct batches.
@@ -87,5 +88,5 @@ with tempfile.TemporaryDirectory() as tmp:
     recent = json.loads((folder / 'live.replay.json').read_bytes())
     assert run(Path(tmp) / 'live', 8, 1536, range(8), 0,
                task=folder / 'live.task.json', replies=recent, reference=live) == [1]*8
-    print(json.dumps(dict(live_serial_tree=live['tree'], denied_tokens=0, split=[3, 0, 5], serial=serial,
+    print(json.dumps(dict(live_serial_tree=live['tree'], denied_tokens=0, split=[3, 0, 5], review_batches=[2, 2], serial=serial,
                           active=101, tree=expected['tree'], tokens=expected['tokens'])))

@@ -28,6 +28,13 @@ impl Permit {
             _lock: None,
         }
     }
+    #[cfg(test)]
+    pub(crate) fn of(width: usize) -> Self {
+        Self {
+            width,
+            ..Self::serial()
+        }
+    }
     pub fn width(&self) -> usize {
         self.width
     }

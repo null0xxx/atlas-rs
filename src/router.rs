@@ -441,14 +441,9 @@ impl<B: Backend> Transport for Router<B> {
         self.backend.parallel()
     }
     fn ask(&mut self, role: Role, request: Id, prompt: &str) -> Result<Reply, String> {
-        Ok(self.send(role, &[(request, prompt)])?.remove(0))
+        Ok(self.batch(&[(role, request, prompt)])?.remove(0))
     }
-    fn coders(&mut self, work: &[(Id, &str)]) -> Result<Vec<Reply>, String> {
-        self.send(EliteCoder, work)
-    }
-}
-impl<B: Backend> Router<B> {
-    fn send(&mut self, role: Role, work: &[(Id, &str)]) -> Result<Vec<Reply>, String> {
+    fn batch(&mut self, work: &[(Role, Id, &str)]) -> Result<Vec<Reply>, String> {
         if self.closed {
             return Err("route closed".into());
         }
@@ -459,8 +454,8 @@ impl<B: Backend> Router<B> {
             return Err("no ticket".into());
         }
         let mut pending = BTreeSet::new();
-        for ((id, p), t) in work.iter().zip(tickets) {
-            if t.role != role
+        for ((role, id, p), t) in work.iter().zip(tickets) {
+            if t.role != *role
                 || id.0 == [0; 32]
                 || !pending.insert(*id)
                 || self.ledger.attempts.iter().any(|a| a.request == *id)
@@ -480,13 +475,13 @@ impl<B: Backend> Router<B> {
                 return Err("bad admission".into());
             }
             let planned: Vec<_> = (begin..begin + n)
-                .map(|i| (&tickets[i], work[i].0, work[i].1))
+                .map(|i| (&tickets[i], work[i].1, work[i].2))
                 .collect();
             self.backend.reserve(start + begin, &planned)?;
             let mut batch = Vec::new();
             for i in begin..begin + n {
                 let t = &tickets[i];
-                let (request, prompt) = work[i];
+                let (_, request, prompt) = work[i];
                 self.ledger.attempts.push(Attempt {
                     request,
                     prompt_hash: Id::digest(prompt.as_bytes()),
@@ -523,6 +518,8 @@ impl<B: Backend> Router<B> {
         self.closed = false;
         Ok(replies)
     }
+}
+impl<B: Backend> Router<B> {
     fn settle(
         seen: &mut BTreeSet<Id>,
         t: &Ticket,

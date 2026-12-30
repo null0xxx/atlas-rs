@@ -15,7 +15,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from live_common import MODEL, PIN
-from live_trial import BASE, SLICE, rust
+from live_trial import BASE, SLICE, rust, spans
 from score_live import account, evaluate, load, read_trial
 
 FIXTURES = BASE/'fixtures/hosts'
@@ -39,6 +39,11 @@ def install(folder, script):
 def calls(folder):
     path = folder/'calls'
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+def peak(log, kind):
+    """Most calls of one kind that ran at once, by the stand-in's own clock."""
+    return spans([(c['start'], c['end']) for c in log if kind in c['name']])[0]
 
 
 def synthetic(folder, after, values, limit=None):
@@ -115,12 +120,14 @@ def compare(kernel, tmp):
             assert all(finished[f'EliteCoder{j}'] <= started[f'EliteCoder{i}']
                        for i, needs in enumerate(after) for j in needs)
             tree = bytes(result['result']['checks'][1+len(after)]['tree']).hex()
-            rows[schedule] = dict(row, tree=tree)
-        assert rows['serial']['concurrency'] == 1
-        assert rows['parallel']['concurrency'] == widths[name], (name, rows)
+            rows[schedule] = dict(row, tree=tree, coders=peak(log, 'Coder'), critics=peak(log, 'Critic'),
+                                  findings=result['result']['findings'])
+        assert rows['serial']['concurrency'] == rows['serial']['coders'] == rows['serial']['critics'] == 1
+        assert rows['parallel']['coders'] == widths[name] and rows['parallel']['critics'] == 3, (name, rows)
+        assert rows['serial']['findings'] == rows['parallel']['findings']
         assert rows['serial']['tree'] == rows['parallel']['tree']
         assert rows['serial']['tokens'] == rows['parallel']['tokens']
-        report[name] = {k: {f: r[f] for f in ('calls', 'trial_seconds', 'concurrency',
+        report[name] = {k: {f: r[f] for f in ('calls', 'trial_seconds', 'coders', 'critics', 'concurrency',
                         'overlap_seconds', 'worker_ceilings_mib', 'pool_sampled_bytes',
                         'worker_peak_bytes', 'verifier_peak_bytes')} for k, r in rows.items()}
         print(name, {k: r['trial_seconds'] for k, r in rows.items()}, file=sys.stderr)
@@ -179,9 +186,15 @@ def wait(condition, seconds, message):
 
 
 def interrupt(kernel, tmp):
-    """Kill the coordinator with one reply confirmed and its sibling still running."""
-    folder, source, task, job, out = graph(kernel, tmp, 'interrupt', [[], []],
-        dict(default=.1, EliteCoder0=.3, EliteCoder1=4), 'parallel')
+    """Kill the coordinator with one reply of a wave confirmed and its siblings still running."""
+    coder = dict(default=.1, EliteCoder0=.3, EliteCoder1=4)
+    critic = dict(default=.1, CorrectnessCritic=.3, CodeQualityCritic=4, SecurityCritic=4)
+    return dict(coders=killed(kernel, tmp, 'coders', coder, 3, ['EliteCoder1']),
+                critics=killed(kernel, tmp, 'critics', critic, 5, ['CodeQualityCritic', 'SecurityCritic']))
+
+
+def killed(kernel, tmp, name, delay, answered, slow):
+    folder, source, task, job, out = graph(kernel, tmp, name, [[], []], delay, 'parallel')
     state, cli = out/'state', folder/'cli'
     args = [source, FIXTURES/'claude.multi.policy.json', task, state, '8', cli/'hosts.json']
 
@@ -192,9 +205,9 @@ def interrupt(kernel, tmp):
     with (out/'first').open('wb') as sink:
         child = subprocess.Popen([kernel, 'local-start', *args], stdout=sink, stderr=sink)
         try:
-            wait(lambda: len(calls(cli)) == 3, 30, 'first coder did not answer')
-            # The other worker keeps the pool busy, so its unit is the only one left.
-            wait(lambda: len(workers()) == 1, 3, 'sibling not isolated')
+            wait(lambda: len(calls(cli)) == answered, 30, 'first reply of the wave missing')
+            # The other workers keep the pool busy, so their units are the only ones left.
+            wait(lambda: len(workers()) == len(slow), 3, 'siblings not isolated')
             time.sleep(.2)
         finally:
             child.kill()
@@ -204,29 +217,34 @@ def interrupt(kernel, tmp):
     for path in left:
         os.utime(path, (0, 0))
     stopped = status()
-    assert (stopped['phase'], stopped['answered'], stopped['uncertain']) == ('uncertain', 3, 1)
-    assert stopped['confirmed_tokens'] == 9 and stopped['reserved_tokens'] == 32000
+    assert (stopped['phase'], stopped['answered'], stopped['uncertain']) == ('uncertain', answered, len(slow))
+    assert stopped['confirmed_tokens'] == 3*answered and stopped['reserved_tokens'] == 32000*len(slow)
 
     def resume():
         return subprocess.run([kernel, 'local-resume', *args], capture_output=True, timeout=90)
 
+    def refuse():
+        refused = resume()
+        assert refused.returncode == 2 and not refused.stdout, refused.stderr[-300:]
+
     survived = bool(workers())
-    refused = resume()
-    assert refused.returncode == 2 and not refused.stdout, refused.stderr[-300:]
+    refuse()
     wait(lambda: not workers(), 10, 'orphaned worker')
-    refused = resume()
-    assert refused.returncode == 2 and not refused.stdout, refused.stderr[-300:]
+    refuse()
     assert status() == stopped
     log = calls(cli)
-    assert [c['name'] for c in log].count('EliteCoder1') == 1 and len(log) == 4, 'lost reply not recorded'
-    lost = log[3]
-    pending = json.loads(subprocess.check_output([kernel, 'status', state]))['pending'][0]
-    assert bytes(pending['prompt_hash']).hex() == lost['prompt']
-    receipt = dict(host='claude', model=MODEL, request=pending['request'], usage=lost['usage'],
-                   session=list(hashlib.sha256(lost['session'].encode()).digest()), body=lost['body'])
-    subprocess.run([kernel, 'receipt', state], input=(json.dumps(receipt)+'\n').encode(),
-                   stdout=subprocess.DEVNULL, check=True)
-    assert status()['uncertain'] == 0 and status()['confirmed_tokens'] == 12
+    lost = {c['prompt']: c for c in log[answered:]}
+    assert sorted(c['name'] for c in lost.values()) == slow, 'lost reply not recorded'
+    for entry in json.loads(subprocess.check_output([kernel, 'status', state]))['pending']:
+        # Every single receipt is needed before the run may continue.
+        refuse()
+        reply = lost.pop(bytes(entry['prompt_hash']).hex())
+        receipt = dict(host='claude', model=MODEL, request=entry['request'], usage=reply['usage'],
+                       session=list(hashlib.sha256(reply['session'].encode()).digest()), body=reply['body'])
+        subprocess.run([kernel, 'receipt', state], input=(json.dumps(receipt)+'\n').encode(),
+                       stdout=subprocess.DEVNULL, check=True)
+    assert not lost and status()['uncertain'] == 0
+    assert status()['confirmed_tokens'] == 3*(answered+len(slow))
     final = resume()
     assert final.returncode == 0, final.stderr[-400:]
     assert not [p for p in left if p.exists()], 'abandoned snapshots kept'
@@ -383,7 +401,8 @@ def independent(kernel, atlas, tmp):
     for schedule in ('serial', 'parallel'):
         tool('live_trial.py', 'rust-'+schedule, kernel, atlas, task, folder/schedule)
         report[schedule] = json.loads(tool('score_live.py', kernel, atlas, task, folder/schedule))
-    assert report['parallel']['concurrency'] == 3 and report['serial']['concurrency'] == 1
+        coders = peak(calls(folder)[-len(regions)-6:], 'Coder')
+        assert coders == (3 if schedule == 'parallel' else 1), (schedule, coders)
     for key in ('registry', 'policy', 'tokens', 'active', 'calls'):
         assert report['serial'][key] == report['parallel'][key], key
     return report

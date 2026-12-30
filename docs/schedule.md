@@ -8,7 +8,7 @@ The first part is offline. It prepares the harness for multi-file comparisons an
 
 ## What runs in parallel
 
-Only coders in the same dependency wave overlap. Scout, Planner and every critic run one after another. A job with `n` regions needs `n + 6` calls, or 6 calls when `n` is 1. A parallel wave can therefore save at most the coder time that overlaps.
+Coders in the same dependency wave overlap. Since v0.22 critics also run in [review waves](#review-waves) of at most three. Scout and Planner run alone. The offline table and every live comparison below were made with serial critics. A job with `n` regions needs `n + 6` calls, or 6 calls when `n` is 1. With serial critics a parallel schedule can save at most the coder time that overlaps.
 
 The stand-in waits 1 second per coder and 0.1 seconds for every other role. One run per cell.
 
@@ -162,9 +162,28 @@ Parallel was faster in all three pairs, by 13.9 seconds or 16% on average. Seria
 
 **Critics.** They produced 67% of all output tokens. If time follows output tokens, running the four at once would save about 38 seconds. The pool admits three workers, and waves of three would save about 26 of the 71 seconds. These are projections. [ADR 0002](adr/0002-concurrent-critics.md) compares the options.
 
+## Review waves
+
+Critics run as three and then one, or as one wave of three for a single region. [ADR 0002](adr/0002-concurrent-critics.md) records the choice and the [law](../LAW.md) the rules. The numbers here are from one run of the offline check on the changed kernel. A critic in the stand-in waits 0.1 seconds, so they show the schedule and not a saving.
+
+| Graph | Serial seconds | Parallel seconds | Peak coders | Peak critics |
+| --- | ---: | ---: | ---: | ---: |
+| Two independent files | 3.648 | 2.307 | 2 | 3 |
+| Three independent files | 4.891 | 2.485 | 3 | 3 |
+| Six independent files | 8.573 | 4.207 | 3 | 3 |
+| Chain of two | 3.676 | 3.266 | 1 | 3 |
+| Diamond of four | 6.134 | 4.816 | 2 | 3 |
+
+- Both schedules gave the same candidate tree and findings.
+- Batch width and arrival order leave no trace in the history when the memory samples are equal.
+- The coordinator was killed with one critic confirmed and two running. Both workers finished. Resume refused until each reply was supplied, then the run ended Ready after eight calls with no duplicates.
+- With a 3,072 MiB budget the pool admits two workers and the critics run as two and two.
+
+No live run has used review waves.
+
 ## Next steps
 
-1. Choose an option for concurrent critics in [ADR 0002](adr/0002-concurrent-critics.md).
+1. Measure review waves live after approval, against the kernel with serial critics.
 
 ## Reproduction
 

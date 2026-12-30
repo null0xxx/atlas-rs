@@ -165,12 +165,7 @@ impl Round<'_> {
                 inputs.push(b.prepare(Role::EliteCoder,digest(&(binding,i))?,
                     "Recheck only this function under the revised dependencies. Red means its regression failed. Correct every requirement, retain valid behavior and signature. Return {\"replacement\":\"complete Python function source with newlines\"}. No markdown.",data,inputs.len())?);
             }
-            let packets = inputs
-                .iter()
-                .map(|p| (p.request, p.packet.prompt.as_str()))
-                .collect::<Vec<_>>();
-            let replies = b.host.coders(&packets)?;
-            require(replies.len() == wave.len(), "incomplete revised wave")?;
+            let replies = b.dispatch(&inputs)?;
             let mut pending = vec![];
             for ((&i, input), reply) in wave.iter().zip(inputs).zip(replies) {
                 let proposal: Proposal = b.accept(input, reply)?;

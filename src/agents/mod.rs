@@ -1,4 +1,4 @@
-//! A bounded, sequential broker. The host supplies identities and frozen tests.
+//! A bounded broker. The host supplies identities and frozen tests.
 //! Model output never selects a path, a command, a grant, or the approving actor.
 use crate::{
     execution::{Plan, Reason, snapshot},
@@ -41,6 +41,7 @@ pub struct Reply {
 }
 pub mod remediation;
 pub mod replanning;
+mod review;
 pub trait Transport {
     fn replan_capacity(&self) -> usize {
         0
@@ -63,9 +64,10 @@ pub trait Transport {
     fn parallel(&self) -> bool {
         false
     }
-    fn coders(&mut self, work: &[(Id, &str)]) -> Result<Vec<Reply>, String> {
+    /// Calls that do not depend on each other. Replies keep the order of the work.
+    fn batch(&mut self, work: &[(Role, Id, &str)]) -> Result<Vec<Reply>, String> {
         work.iter()
-            .map(|(request, prompt)| self.ask(Role::EliteCoder, *request, prompt))
+            .map(|&(role, request, prompt)| self.ask(role, request, prompt))
             .collect()
     }
     fn check_slots(&self, _n: usize) -> Result<(), String> {
@@ -309,6 +311,15 @@ impl<T: Transport> Broker<'_, T> {
             },
             selection,
         })
+    }
+    fn dispatch(&mut self, inputs: &[Prepared]) -> Result<Vec<Reply>, String> {
+        let work = inputs
+            .iter()
+            .map(|p| (p.role, p.request, p.packet.prompt.as_str()))
+            .collect::<Vec<_>>();
+        let replies = self.host.batch(&work)?;
+        require(replies.len() == work.len(), "incomplete wave")?;
+        Ok(replies)
     }
     fn accept<R: serde::de::DeserializeOwned>(
         &mut self,
@@ -669,12 +680,7 @@ fn dispatch<T: Transport>(
             json!({"goal":job.goal,"slot":catalogue[i],"old":r.original,"context":r.context,"prerequisites":deps}),inputs.len())?;
             inputs.push(input);
         }
-        let packets = inputs
-            .iter()
-            .map(|p| (p.request, p.packet.prompt.as_str()))
-            .collect::<Vec<_>>();
-        let replies = b.host.coders(&packets)?;
-        require(replies.len() == wave.len(), "incomplete wave")?;
+        let replies = b.dispatch(&inputs)?;
         let mut pending = vec![];
         for ((i, input), reply) in wave.into_iter().zip(inputs).zip(replies) {
             let proposal: Proposal = b.accept(input, reply)?;
@@ -871,67 +877,13 @@ fn dispatch<T: Transport>(
         }
     }
     if k.phase() == Phase::Checking {
-        let mut reviewers = vec![
-            (
-                CorrectnessCritic,
-                "Find specification violations and counterexamples.",
-            ),
-            (
-                CodeQualityCritic,
-                "Check maintainability and avoid style-only blocking.",
-            ),
-            (
-                SecurityCritic,
-                "Review input handling, resource exhaustion and fail-open behavior.",
-            ),
-        ];
-        if combined {
-            reviewers.push((
-                IntegrationCritic,
-                "Check only the seams across slots. Trace how a result moves between functions.",
-            ))
+        findings = review::Candidate {
+            catalogue: &catalogue,
+            edits: &edits,
+            nodes: &schedule.nodes,
+            active_tests: green_pass,
         }
-        for (role, axis) in reviewers {
-            let check = role.check().unwrap();
-            let lease = start(&mut k, &mut history, check)?;
-            let mut data = json!({"goal":job.goal,"slots":catalogue,"changes":edits,"context":job.regions.iter().map(|r|&r.context).collect::<Vec<_>>()});
-            if matches!(role, CorrectnessCritic | IntegrationCritic) {
-                data["active_tests"] = json!(green_pass)
-            }
-            if role == IntegrationCritic {
-                data["dependencies"] = json!(schedule.nodes)
-            }
-            let reply:Review=b.ask(role,lease,&format!("{axis} Review every slot. Report only concrete defects with evidence and slot number. Critical/High require a material violation. Return {{\"examined\":[0,...],\"issues\":[{{\"slot\":0,\"severity\":\"High\",\"evidence\":\"concrete example\"}}]}}. Severity Critical, High, Medium or Low. Empty issues if none."),data)?;
-            require(
-                all(&reply.examined, n)
-                    && reply.issues.len() <= 16
-                    && reply.issues.iter().all(|f| {
-                        f.slot < n && !f.evidence.trim().is_empty() && f.evidence.len() <= 1024
-                    }),
-                "incomplete review",
-            )?;
-            let (mut critical, mut high, mut advisory) = (0, 0, 0);
-            for issue in &reply.issues {
-                match issue.severity {
-                    Severity::Critical => critical += 1,
-                    Severity::High => high += 1,
-                    _ => advisory += 1,
-                }
-            }
-            finish(
-                &mut k,
-                &mut history,
-                check,
-                lease,
-                Finding::Review {
-                    critical,
-                    high,
-                    advisory,
-                },
-                digest(&b.calls.last())?,
-            )?;
-            findings.push((role, reply.issues));
-        }
+        .run(&mut b, &mut k, &mut history)?;
         let lease = start(&mut k, &mut history, Check::Schema)?;
         finish(
             &mut k,

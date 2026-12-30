@@ -183,3 +183,7 @@ Claude workers share one constant working directory in the user's runtime direct
 ## Abandoned snapshots 0.21
 
 Every private project copy holds a lock for the life of its process, because a killed process cannot clean up. Since 0.22 a run that ends on its own removes its copies, whatever its exit code. Before a batch or verification, under the admission lock and with no Atlas unit left, remove copies that are unlocked, owned by the user and unchanged for at least 60 seconds. Match only the current name scheme. Copies from earlier versions stay. Cleanup never blocks a run and never touches a checkpoint.
+
+## Review waves 0.22
+
+Critics of one candidate run in physical batches of at most three. Open every required review lease in role order before preparing a prompt, and count each open lease in the next memory check. Requests then do not depend on batch width or arrival order. Accept replies and record reports in role order. No critic sees another critic's reply. Every critic stays mandatory, and a High or Critical finding from any of them blocks. A lost or invalid review stops the run without a verdict and keeps the confirmed replies. Every uncertain sibling needs its own receipt or proof of non-execution before the run may continue.

@@ -94,7 +94,10 @@ def scenario(folder,src,mode):
                 else:body={'examined':[0,1,2,3],'issues':[]}
                 answers.append(dict(host='claude',model='local-test',request=item['request'],session=digest(f'session{len(seen)}'),usage=dict(input=4,output=1,cache_read=0,cache_write=0),body=json.dumps(body)))
             if slots:batches.append(slots)
-            if len(items)>1:
+            if len(items)>1 and not slots:
+                assert seen[-3:]==['correctness-critic','code-quality-critic','security-critic']
+                if mode=='reverse':answers.reverse()
+            elif len(items)>1:
                 assert slots==[1,2]
                 if mode=='duplicate':answers[0]=answers[1]
                 if mode=='disconnect':
