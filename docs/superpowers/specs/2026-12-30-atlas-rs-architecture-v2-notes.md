@@ -116,7 +116,7 @@ A row above is not complete while its detail is missing.
 | 1 | 24 | Size of the pool as a setting, so that a test of 8,192 MiB fits where the computer has it. Requests from 256 to 8,192 MiB and 60 to 3,600 seconds |
 | 1 | 13, 24 | Up to 1 GiB and 100,000 files without dependencies, can be raised for a project (X4) |
 | 1 | 25 | Known secret values in test output. Templates such as `.env.example` are ordinary files |
-| 2 | 18 | The number of runs of a network command: the checks that use it, times the original and the candidates, and one more for each planted fault |
+| 2 | 18 | The number of runs of a network command: the runs of the checks that use it, times the original and the candidates, and one more for each planted fault |
 | 2 | 18 | A new dependency: source, version, full resolved list with checksums, own install scripts. A package manager that must run scripts to resolve. A second dependency that the coder adds without asking |
 | 2 | 17 | A change with several parts: the limit covers all parts still open, and one full check and review |
 | 2 | 9 | Refinement that returns the unchanged original (a state that was already judged ends the refinement and keeps its result) |

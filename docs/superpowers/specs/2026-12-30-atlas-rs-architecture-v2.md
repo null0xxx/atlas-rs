@@ -94,6 +94,8 @@ START ─▶ CLARIFY ─▶ GROUND ─▶ PLAN? ─▶ APPROVE ─▶ CODE ─�
 
 **Rule 4. One acceptance rule judges both sides.** For a changed behavior the approved rule must refuse the original and accept the candidate. For an unchanged behavior it must accept both. Existing tests may serve as the example for unchanged behavior, if at least one really ran.
 
+An example test is judged by two separate runs of this test alone. It accepts a state if both report exactly this test once as passed and the test program ends without an error. It refuses the candidate if a run reports it as failed, or as passed before the test program ends with an error. It refuses the original if both runs report exactly this test once as failed. It also refuses the original if both runs end by themselves without a result for this test, although the same command without the text reports at least one existing test as passed there. Anything else, such as a run that is cut off, a skip or an expected failure, leaves the criterion unverified. The report shows the output and claims no cause.
+
 **Rule 5. The kind of evidence follows the measured change, not only the request.**
 - New behavior and repairs need an example.
 - A structural goal needs a structural fact that Rust can observe, and also evidence for unchanged behavior **[C 20]**.
@@ -137,7 +139,7 @@ Whenever a run gives a verdict, waits or ends, and whenever new information arri
 
 At the limit Atlas skips no check. It waits, and only the person raises the limit. The number of calls is always a hard maximum. Tokens and money are one only where the host enforces it, and the approval says which applies **[C 19]**.
 
-**Rule 18. An effect outside the computer happens only as often as allowed.** Every command runs without network unless the person allowed it by name for this project. A command with network counts as not harmless to repeat, unless the person says otherwise. Before the first use Atlas says how many runs it may need, and each attempt uses up one, also a cut-off one. If none is left, the check is missing **[C 9] [C 22]**. This holds for tests, probes, installation, the coder's test runs and the checks that LENREK starts.
+**Rule 18. An effect outside the computer happens only as often as allowed.** Every command runs without network unless the person allowed it by name for this project. A command with network counts as not harmless to repeat, unless the person says otherwise. Before the first use Atlas says how many runs it may need, and each run uses up one, also a cut-off one. If too few are left for an attempt, the check is missing **[C 9] [C 22]**. This holds for tests, probes, installation, the coder's test runs and the checks that LENREK starts.
 
 **Rule 19. A lost or unusable reply can be replaced.** The replacement is a new call within the largest number of rule 21, and the old one stays charged in full until its real usage is known **[C 5]**. From then on only the replacement can fulfil the duty. If no replacement is left, the duty is given up and all other work goes on. If the contract requires the duty, it counts as missing, and rule 12 decides at the end. Before the approval the person sees what is missing, or the run ends if nothing can be approved without it. A late reply settles the account. If it contains a High or Critical finding, that is new information under rule 12.
 
