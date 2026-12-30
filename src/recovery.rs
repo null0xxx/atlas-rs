@@ -222,6 +222,9 @@ impl Store {
     pub fn head(&self) -> Id {
         self.frame.head
     }
+    pub fn belongs_to(&self, project: &Path) -> Result<bool, String> {
+        Ok(self.frame.state.project == project_id(project)?)
+    }
     pub fn result(&self) -> Option<&Value> {
         if self.poisoned {
             return None;

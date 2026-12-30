@@ -187,3 +187,7 @@ Every private project copy holds a lock for the life of its process, because a k
 ## Review waves 0.22
 
 Critics of one candidate run in physical batches of at most three. Open every required review lease in role order before preparing a prompt. In the memory check for each lease, count the critics that may already be running beside it: up to two on a parallel host, none on a sequential one. Requests then do not depend on batch width or arrival order. Accept replies and record reports in role order. No critic sees another critic's reply. Every critic stays mandatory, and a High or Critical finding from any of them blocks. A lost or invalid review stops the run without a verdict and keeps the confirmed replies. Every uncertain sibling needs its own receipt or proof of non-execution before the run may continue.
+
+## Handing over a candidate 0.23
+
+A finished Ready result is historical. Before handing it to a person, replay its history, rebuild the baseline and the candidate from the current project in a private copy, require the recorded trees and policy, and pass the suite again with the same test identities. Any difference refuses the patch. Prove that the patch itself rebuilds the candidate. Atlas never applies it. A later check may confirm that the project holds exactly the verified code. It reports partial, missing or additional changes and repairs nothing. Neither command calls a provider, records an approval or grants authority.

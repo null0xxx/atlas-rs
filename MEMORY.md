@@ -2,7 +2,7 @@
 
 ## Resume from here
 
-Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.22.0**, completed on 2026-12-30. The owner approved pushing it to the private GitHub `master` once its audit passed. Confirm with `git status -sb` after a fetch. It has no tag or release. See [schedules](docs/schedule.md). All approved live calls have been used. No live calls are pending or authorized. The design of v0.23 has started with [ADR 0003](docs/adr/0003-apply-a-verified-candidate.md), a proposal to apply verified candidates.
+Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.22.0**, completed on 2026-12-30. The owner approved pushing it to the private GitHub `master` once its audit passed. Confirm with `git status -sb` after a fetch. It has no tag or release. See [schedules](docs/schedule.md). All approved live calls have been used. No live calls are pending or authorized. v0.23 has started with [ADR 0003](docs/adr/0003-hand-over-a-verified-candidate.md).
 
 GitHub `master` and the local checkout matched after the 2026-12-30 push of v0.19 through v0.21. Recheck Git before acting. The [transfer archives](HANDOFF.md) still describe v0.18. No newer archive, publication or deployment is implied.
 
@@ -127,3 +127,7 @@ The milestone had five steps. Steps 1 and 2 were reviewed against 8cc3ae2 and st
 - Critics run in review waves of at most three. The owner chose this in [ADR 0002](docs/adr/0002-concurrent-critics.md), which used domain-modeling and codebase-design. `src/agents/review.rs` holds the stage. Tests were written first and failed on serial critics. Review then found that a sequential host needed more free memory than before, which was fixed. On effe35f the complete audit passed, with 112 Rust tests, 26 harness tests, formatting and Clippy. No tracker issue was published. Three [live pairs](docs/waves-live.json) of old against new kernel, 54 calls and about 1.05 USD estimated, saved 24.5 seconds or 35% on average with equal tokens. Private traces are in `$ATLAS_WORK/v22/waves`.
 
 For steps 1 and 2, used implement guidance from the upstream checkout, plus tdd and code-review from the installed plugin. The standards and specification reviews found nothing serious. Their small findings were fixed after the audit: a proof that the running copy is visible, the cause of the blocked case, fixed project labels and earlier argument checks. The complete audit passed in six minutes before those fixes. Afterwards the intent and persistent checks, the audit argument checks, the harness tests and Clippy were rerun and passed. The complete audit was not repeated. Private traces of the live runs are in `$ATLAS_WORK/v22/live`.
+
+## v0.23 • In progress
+
+`review` and `check` hand over a finished session as a patch and confirm what was applied. The first design was a built-in writer with undo. The owner questioned its complexity, and Git already covers applying and reversing. `src/agents/proof.rs` holds the shared proof. `src/intent/review.rs` holds the two commands. The version is still 0.22.0.

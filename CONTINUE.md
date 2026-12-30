@@ -6,7 +6,7 @@ Prepared 2026-12-30. Every claim here was true then. Check Git, issues and the w
 
 You maintain Atlas RS across versions. Read this file, then [AGENTS.md](AGENTS.md), [MEMORY.md](MEMORY.md) and [LAW.md](LAW.md). Reply to the owner in their language. Keep everything in the repository in English.
 
-A request to continue authorizes offline design work on v0.23 item 1. Code needs an accepted ADR first. A request for status or a handoff authorizes reading only. Three things always need the owner's explicit yes, each time:
+A request to continue authorizes offline work on v0.23 item 1. A request for status or a handoff authorizes reading only. Three things always need the owner's explicit yes, each time:
 
 - **Live calls.** Name the model, the number of calls and the spending ceiling first. Every earlier approval is used up.
 - **Anything on GitHub.** Pushes, issues, tags and releases.
@@ -36,11 +36,12 @@ python3 -IB tools/test_live.py
 
 Expect 112 Rust tests and 26 harness tests. Explain any difference before editing.
 
-## Proposed v0.23 work
+## v0.23 work
 
-The owner chose item 1 for design on 2026-12-30. Its open choices come first. The other items were not chosen.
+1. **Implemented, in review.** `review` and `check` hand a finished session over as a patch and confirm what was applied. See [ADR 0003](docs/adr/0003-hand-over-a-verified-candidate.md) and `tools/check_review.py`. Check MEMORY.md for the state of the audit and the two-axis review. Next, use it for a few real changes before considering a built-in writer.
 
-1. **Apply a verified candidate safely.** [ADR 0003](docs/adr/0003-apply-a-verified-candidate.md) has its four choices settled. The owner still has to approve its proposed law text. Until then, do not implement it and do not change LAW.md.
+The owner has not chosen these:
+
 2. **Propose the three Atlas v5 repairs.** First bound the hunk count in `_changed_paths`. More than 4,300 digits makes `int()` raise, and the reference repair has the same gap. Add a withheld test for it. Changing the Atlas v5 repository needs its own approval.
 3. **Refill critic slots.** Option C in ADR 0002 projects 8 more seconds on the independent job. It needs a new state for calls that are reserved and not yet launched.
 

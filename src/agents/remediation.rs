@@ -72,7 +72,7 @@ impl Report {
             .find(|e| e.file == region.file)
             .ok_or("missing isolated edit")?;
         let text = replace(
-            &file(path, region)?,
+            &file(path, &region.file)?,
             &region.original,
             &edit.replacement,
             edit.preimage,

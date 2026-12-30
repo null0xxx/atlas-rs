@@ -190,7 +190,12 @@ fn run() -> Result<u8, String> {
     }
     #[cfg(target_os = "linux")]
     match &args[1..] {
-        [cmd, rest @ ..] if matches!(cmd.as_str(), "ask" | "draft" | "approve" | "continue") => {
+        [cmd, rest @ ..]
+            if matches!(
+                cmd.as_str(),
+                "ask" | "draft" | "approve" | "continue" | "review" | "check"
+            ) =>
+        {
             return intent::run(cmd, rest);
         }
         [cmd, rest @ ..] if cmd == "native" => return native::run(rest).map(|()| 0),

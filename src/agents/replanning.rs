@@ -172,7 +172,7 @@ impl Round<'_> {
                 let r = &job.regions[i];
                 let old = self.edit(job, i)?;
                 let text = replace(
-                    &file(self.base, r)?,
+                    &file(self.base, &r.file)?,
                     &r.original,
                     &proposal.replacement,
                     old.preimage,

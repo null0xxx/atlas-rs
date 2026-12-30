@@ -39,6 +39,7 @@ pub struct Reply {
     pub provider: String,
     pub body: String,
 }
+pub mod proof;
 pub mod remediation;
 pub mod replanning;
 mod review;
@@ -113,7 +114,8 @@ pub struct Dispatch {
     pub response_bytes: usize,
     pub response: Id,
 }
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
 pub struct Edit {
     pub file: String,
     pub preimage: Id,
@@ -363,13 +365,13 @@ impl<T: Transport> Broker<'_, T> {
         Ok(parsed)
     }
 }
-fn file(root: &Path, r: &Region) -> Result<String, String> {
+fn file(root: &Path, name: &str) -> Result<String, String> {
     let dir = root.join("scripts");
-    let p = dir.join(&r.file);
+    let p = dir.join(name);
     require(
-        r.file.ends_with(".py")
-            && r.file.len() <= 120
-            && r.file
+        name.ends_with(".py")
+            && name.len() <= 120
+            && name
                 .bytes()
                 .all(|x| x.is_ascii_alphanumeric() || b"_.".contains(&x))
             && dir.symlink_metadata().is_ok_and(|m| m.is_dir())
@@ -455,6 +457,18 @@ fn finish(
             artifact,
         },
     )?;
+    Ok(())
+}
+fn environment(source: Id, policy: Id) -> Result<Id, String> {
+    digest(&("atlas-agent/v1", source, policy))
+}
+fn add_regressions(root: &Path, job: &Job) -> Result<(), String> {
+    use std::io::Write;
+    for (i, r) in job.regions.iter().enumerate() {
+        fs::File::create_new(root.join("tests").join(regression(i)))
+            .and_then(|mut f| f.write_all(r.regression.as_bytes()))
+            .map_err(|_| "regression collision")?;
+    }
     Ok(())
 }
 fn regression(i: usize) -> String {
@@ -566,7 +580,7 @@ fn dispatch<T: Transport>(
                 && r.regression.len() <= 16384,
             "invalid or overlapping region",
         )?;
-        let text = file(root, r)?;
+        let text = file(root, &r.file)?;
         let hash = Id::digest(text.as_bytes());
         require(
             !r.original.is_empty()
@@ -586,12 +600,7 @@ fn dispatch<T: Transport>(
     )?;
     let base_pass = base.observation.active.unwrap();
     receipts.push(base);
-    for (i, r) in job.regions.iter().enumerate() {
-        use std::io::Write;
-        fs::File::create_new(tests.join(regression(i)))
-            .and_then(|mut f| f.write_all(r.regression.as_bytes()))
-            .map_err(|_| "regression collision")?;
-    }
+    add_regressions(root, job)?;
     let baseline = unit(root, &job.suite)?;
     let tree = baseline.tree();
     let policy = baseline.policy();
@@ -620,7 +629,7 @@ fn dispatch<T: Transport>(
         snapshot: Snapshot {
             baseline: tree,
             policy,
-            environment: digest(&("atlas-agent/v1", shadow.tree, policy))?,
+            environment: environment(shadow.tree, policy)?,
         },
         combined,
         protected: false,
@@ -693,7 +702,7 @@ fn dispatch<T: Transport>(
         for ((i, input), reply) in wave.into_iter().zip(inputs).zip(replies) {
             let proposal: Proposal = b.accept(input, reply)?;
             let r = &job.regions[i];
-            let old = file(root, r)?;
+            let old = file(root, &r.file)?;
             let updated = replace(&old, &r.original, &proposal.replacement, frozen_files[i])?;
             pending.push((r.file.clone(), updated));
             edits.push(Edit {
@@ -732,7 +741,7 @@ fn dispatch<T: Transport>(
                 .iter()
                 .find(|e| e.file == r.file)
                 .ok_or("missing edit")?;
-            let before = file(audit.dir.path(), r)?;
+            let before = file(audit.dir.path(), &r.file)?;
             let (prefix, suffix) = before.split_once(&r.original).ok_or("anchor drift")?;
             let expected = format!("{prefix}{}{suffix}", edit.replacement);
             fs::write(audit.dir.path().join("scripts").join(&r.file), expected)
@@ -817,7 +826,7 @@ fn dispatch<T: Transport>(
         let Some(proposal) = log.request(&mut b, ticket, candidate, i, &catalogue[i], edit)? else {
             break (candidate, expected_tree, ticket, green);
         };
-        let before = file(original.dir.path(), r)?;
+        let before = file(original.dir.path(), &r.file)?;
         let text = replace(&before, &r.original, &proposal.replacement, frozen_files[i])?;
         draft = push(
             &mut k,

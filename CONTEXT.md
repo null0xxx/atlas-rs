@@ -24,6 +24,8 @@ Atlas organizes code changes, independent review and verification.
 
 **Candidate** is the exact project state that was verified, including the generated regressions.
 
-**Call approval** allows a run to send a set number of requests to a provider. It never allows a write.
+**Call approval** allows a run to send a set number of requests to a provider. It never allows a change to the project.
 
-**Apply approval** is a person's decision to write one candidate to the project. It is bound to a digest of that change.
+**Review** proves a finished candidate again and hands it over as a patch. The person applies the patch.
+
+**Check** proves that the project holds exactly the candidate after the person applied it.

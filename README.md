@@ -159,4 +159,4 @@ Three candidates that differ from the initial tree are allowed, as are two addit
 - `available_mib` is a figure supplied by a trusted supervisor that accounts for resources already reserved. The kernel neither measures RAM nor launches processes. `Actor` is a statement by a trusted adapter. Sending JSON does not prove a person's identity.
 - `ProtectedTree` accepts attested aggregates from an unchanged set of checks. `still_passing` must be the size of the **intersection** of the initial and new passing tests. Comparing two total counts is not sufficient for this.
 
-A trial Claude adapter is available in the example. A local journal is used for recovery. Signature verification and applying changes to the working tree are not yet implemented. The existing Atlas remains the working version.
+A trial Claude adapter is available in the example. A local journal is used for recovery. `review` hands over a finished session as a patch and `check` confirms what you applied. See [Apply the result](docs/intent.md#apply-the-result). Atlas does not write to the working tree. Signature verification is not yet implemented. The existing Atlas remains the working version.

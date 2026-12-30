@@ -47,7 +47,7 @@ fn deny_escape_and_symlink() {
             regression: String::new(),
             context: String::new(),
         };
-        assert!(file(root, &r).is_err());
+        assert!(file(root, &r.file).is_err());
     }
 }
 struct Mock(usize);

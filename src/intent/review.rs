@@ -1,0 +1,180 @@
+//! Hand a finished candidate to a person as a patch, and check what they applied.
+//! The project is only read. `git apply` is the person's own step.
+use super::*;
+use atlas_kernel::agents::proof::{Finished, Place};
+use std::process::Command;
+
+struct Session {
+    dir: std::path::PathBuf,
+    request: Request,
+    finished: Finished,
+    card: Value,
+    // Keeps the checkpoint locked while it is being judged.
+    _store: atlas_kernel::recovery::Store,
+}
+fn open(dir: &str) -> R<Session> {
+    let (dir, request) = session(dir)?;
+    let store = crate::checkpoint(dir.join("state").to_str().ok_or("state path")?)?;
+    let card = store.result().ok_or("no finished candidate")?["result"].clone();
+    if canonical(&request.root)? != request.root || !store.belongs_to(Path::new(&request.root))? {
+        return Err("the session belongs to another project".into());
+    }
+    let finished = Finished::open(request.run, &card)?;
+    Ok(Session {
+        dir,
+        request,
+        finished,
+        card,
+        _store: store,
+    })
+}
+pub(super) fn review(dir: &str) -> R<u8> {
+    let s = open(dir)?;
+    let (copy, _) = execution::frozen_project(Path::new(&s.request.root))?;
+    if s.finished.rewind(copy.path())? != Place::Original {
+        return Err("project changed since the run, or the candidate is already applied".into());
+    }
+    let files = s.finished.files();
+    let read = || -> R<Vec<Vec<u8>>> {
+        files
+            .iter()
+            .map(|f| fs::read(copy.path().join(f)).map_err(io))
+            .collect()
+    };
+    let input = task(&s.request, copy.path())?;
+    let before = read()?;
+    let tests = s.finished.prove(copy.path(), &input.job)?;
+    let patch = patch(&files, &before, &read()?)?;
+    // Replace the name itself, so an existing link is never followed.
+    let target = s.dir.join("candidate.patch");
+    let mut staged = tempfile::NamedTempFile::new_in(&s.dir).map_err(io)?;
+    staged
+        .write_all(&patch)
+        .and_then(|_| staged.as_file().sync_all())
+        .map_err(io)?;
+    staged.persist(&target).map_err(|e| io(e.error))?;
+    let findings: Vec<_> = s.card["findings"]
+        .as_array()
+        .ok_or("missing findings")?
+        .iter()
+        .map(|f| json!({"role":f[0],"issues":f[1]}))
+        .collect();
+    let regressions: Vec<_> = input
+        .job
+        .regions
+        .iter()
+        .map(|r| json!({"file":format!("scripts/{}", r.file),"source":r.regression}))
+        .collect();
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&json!({
+            "type":"atlas.review.v1","project":s.request.root,"request":s.request.text,
+            "patch":{"path":target,"sha256":hex(&Id::digest(&patch).0)},"files":files,
+            "tests":tests,"findings":findings,"regressions":regressions,
+            "next":["Read the patch.","From the project directory run: git apply PATCH","Then run: atlas-kernel check SESSION","To undo run: git apply -R PATCH"],
+            "applied":false
+        }))
+        .map_err(|_| "encoding")?
+    );
+    Ok(0)
+}
+pub(super) fn check(dir: &str) -> R<u8> {
+    let s = open(dir)?;
+    let (copy, _) = execution::frozen_project(Path::new(&s.request.root))?;
+    let place = s.finished.rewind(copy.path())?;
+    let tests = match place {
+        Place::Original | Place::Applied => {
+            let input = task(&s.request, copy.path())?;
+            Some(s.finished.prove(copy.path(), &input.job)?)
+        }
+        Place::Partial | Place::Foreign => None,
+    };
+    let verdict = match place {
+        Place::Original => "NotApplied",
+        Place::Applied => "Matches",
+        Place::Partial => "Partial",
+        Place::Foreign => "Differs",
+    };
+    println!(
+        "{}",
+        json!({"type":"atlas.check.v1","project":s.request.root,"verdict":verdict,"files":s.finished.files(),"tests":tests})
+    );
+    Ok(u8::from(place != Place::Applied))
+}
+fn git(dir: &Path) -> Command {
+    let mut c = Command::new("/usr/bin/git");
+    c.env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .env("LANG", "C.UTF-8")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_ATTR_NOSYSTEM", "1")
+        .env("GIT_CEILING_DIRECTORIES", "/tmp")
+        .current_dir(dir);
+    c
+}
+/// A patch in the traditional format. With the `diff --git` header, `git apply` run below a
+/// repository root skips every file and still reports success.
+fn patch(files: &[String], before: &[Vec<u8>], after: &[Vec<u8>]) -> R<Vec<u8>> {
+    let tmp = tempfile::tempdir_in("/tmp").map_err(io)?;
+    let mut out = vec![];
+    for ((name, old), new) in files.iter().zip(before).zip(after) {
+        for (side, bytes) in [("a", old), ("b", new)] {
+            let path = tmp.path().join(side).join(name);
+            fs::create_dir_all(path.parent().ok_or("patch path")?).map_err(io)?;
+            fs::write(path, bytes).map_err(io)?;
+        }
+        let diff = git(tmp.path())
+            .args([
+                "diff",
+                "--no-index",
+                "--no-prefix",
+                "--no-color",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--",
+            ])
+            .args([format!("a/{name}"), format!("b/{name}")])
+            .output()
+            .map_err(io)?;
+        let start = diff.stdout.windows(5).position(|w| w == b"\n--- ");
+        match (diff.status.code(), start) {
+            (Some(1), Some(i)) => out.extend_from_slice(&diff.stdout[i + 1..]),
+            _ => return Err("patch generation failed".into()),
+        }
+    }
+    // Prove the patch itself, not only the code it came from.
+    fs::write(tmp.path().join("patch"), &out).map_err(io)?;
+    let applied = git(&tmp.path().join("a"))
+        .args(["apply", "../patch"])
+        .status()
+        .map_err(io)?;
+    for (name, new) in files.iter().zip(after) {
+        if !applied.success() || fs::read(tmp.path().join("a").join(name)).map_err(io)? != *new {
+            return Err("patch does not rebuild the candidate".into());
+        }
+    }
+    Ok(out)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn patch_survives_awkward_content() {
+        let names = ["scripts/a.py".to_string(), "scripts/b.py".to_string()];
+        let old = [
+            b"x = 1\n--- y\n+++ z\ndiff --git a b".to_vec(),
+            "ა\r\nb\x0cc\n".into(),
+        ];
+        let new = [
+            b"x = 2\n--- y\n+++ zz\ndiff --git a b\n".to_vec(),
+            "ა\r\nბ\x0cc\n".into(),
+        ];
+        let text = String::from_utf8(patch(&names, &old, &new).unwrap()).unwrap();
+        assert!(text.starts_with("--- a/scripts/a.py\n+++ b/scripts/a.py\n@@ "));
+        assert!(!text.lines().any(|l| l.starts_with("diff --git ")));
+        // An unchanged or binary file has no patch that rebuilds it.
+        assert!(patch(&names[..1], &old[..1], &old[..1]).is_err());
+        assert!(patch(&names[..1], &old[..1], &[b"\0".to_vec()]).is_err());
+    }
+}

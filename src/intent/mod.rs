@@ -11,6 +11,7 @@ use std::{
     path::Path,
 };
 mod compile;
+mod review;
 type R<T> = Result<T, String>;
 fn io(e: io::Error) -> String {
     e.to_string()
@@ -53,13 +54,9 @@ fn canonical(s: &str) -> R<String> {
         .into_string()
         .map_err(|_| "invalid path".into())
 }
-fn build(q: &Request, dir: &Path) -> R<Proposal> {
-    let root = Path::new(&q.root);
-    if dir.starts_with(root) || canonical(&q.root)? != q.root || canonical(&q.cli)? != q.cli {
-        return Err("Use a stable project and separate session directory.".into());
-    }
-    let (copy, tree) = execution::frozen_project(root)?;
-    let mut input = compile::compile(copy.path(), &q.text, q.run, q.suggested.as_deref())?;
+/// Compile the frozen request against a project copy that holds the original code.
+fn task(q: &Request, copy: &Path) -> R<Input> {
+    let mut input = compile::compile(copy, &q.text, q.run, q.suggested.as_deref())?;
     if let Some(pattern) = &q.suite {
         if (q.suggested.is_none() && !q.text.contains(" -> "))
             || !matches!(pattern.as_str(), "test*.py" | "test_runsignal*.py")
@@ -68,6 +65,15 @@ fn build(q: &Request, dir: &Path) -> R<Proposal> {
         }
         input.job.suite = pattern.clone();
     }
+    Ok(input)
+}
+fn build(q: &Request, dir: &Path) -> R<Proposal> {
+    let root = Path::new(&q.root);
+    if dir.starts_with(root) || canonical(&q.root)? != q.root || canonical(&q.cli)? != q.cli {
+        return Err("Use a stable project and separate session directory.".into());
+    }
+    let (copy, tree) = execution::frozen_project(root)?;
+    let input = task(q, copy.path())?;
     let n = input.job.regions.len();
     let policy = super::native::only(&q.host, &q.root, n)?;
     let plan = policy.plan(n)?;
@@ -157,6 +163,21 @@ fn ask(
     );
     Ok(())
 }
+/// Open a private session directory and its frozen request.
+fn session(dir: &str) -> R<(std::path::PathBuf, Request)> {
+    let dir = Path::new(dir);
+    let m = dir.symlink_metadata().map_err(io)?;
+    if !m.is_dir() || m.mode() & 0o077 != 0 || m.uid() != rustix::process::getuid().as_raw() {
+        return Err("private session required".into());
+    }
+    let dir = dir.canonicalize().map_err(io)?;
+    let request = dir.join("request.json");
+    if !request.symlink_metadata().map_err(io)?.is_file() {
+        return Err("invalid request file".into());
+    }
+    let q = super::config(request.to_str().ok_or("session path")?, 32768)?;
+    Ok((dir, q))
+}
 pub fn run(action: &str, args: &[String]) -> R<u8> {
     match (action, args) {
         ("ask", [host, root, dir, cli, optional @ ..]) if optional.len() <= 1 => {
@@ -173,18 +194,7 @@ pub fn run(action: &str, args: &[String]) -> R<u8> {
         .map(|()| 0),
         ("approve" | "continue", [dir, expected, grant]) => {
             let grant = grant.parse::<usize>().map_err(|_| "invalid grant")?;
-            let dir = Path::new(dir);
-            let m = dir.symlink_metadata().map_err(io)?;
-            if !m.is_dir() || m.mode() & 0o077 != 0 || m.uid() != rustix::process::getuid().as_raw()
-            {
-                return Err("private session required".into());
-            }
-            let dir = dir.canonicalize().map_err(io)?;
-            let request = dir.join("request.json");
-            if !request.symlink_metadata().map_err(io)?.is_file() {
-                return Err("invalid request file".into());
-            }
-            let q: Request = super::config(request.to_str().ok_or("session path")?, 32768)?;
+            let (dir, q) = session(dir)?;
             let p = build(&q, &dir)?;
             if p.approval != *expected || grant > p.input.job.max_calls {
                 return Err("approval mismatch or excessive grant".into());
@@ -204,8 +214,10 @@ pub fn run(action: &str, args: &[String]) -> R<u8> {
                 Some(p.copy.path()),
             )
         }
+        ("review", [dir]) => review::review(dir),
+        ("check", [dir]) => review::check(dir),
         _ => Err(USAGE.into()),
     }
 }
 
-const USAGE: &str = "ask HOST PROJECT NEW_SESSION CLI [SUITE] < request.txt | draft HOST PROJECT NEW_SESSION CLI EXAMPLES.json [SUITE] < request.txt | approve|continue SESSION APPROVAL GRANT";
+const USAGE: &str = "ask HOST PROJECT NEW_SESSION CLI [SUITE] < request.txt | draft HOST PROJECT NEW_SESSION CLI EXAMPLES.json [SUITE] < request.txt | approve|continue SESSION APPROVAL GRANT | review|check SESSION";
