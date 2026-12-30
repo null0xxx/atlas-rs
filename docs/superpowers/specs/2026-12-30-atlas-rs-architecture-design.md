@@ -1,6 +1,6 @@
 # Atlas RS architecture
 
-Status: draft for the owner. Nothing here is implemented until the owner approves it.
+Status: approved by the owner on 2026-12-30, together with four decisions: only proved laws are foundations, Atlas may merge after an explicit yes if other changes can be excluded, the coder is treated as fallible and not as malicious, and Atlas v5 is replaced only after 59 different tasks without a false green.
 
 ## Goal
 
@@ -28,6 +28,7 @@ A person gives a rough coding request in their own project and gets back verifie
 | v5 used 1.88 million tokens and 0.88 USD per small task on average | v5 `references/b11-controlled-evaluation.md`, new profile | 4 tasks, one run each, on a commit before 5.1.1 |
 | 93% of those tokens were cache reads | Same | Same |
 | The root model caused 85% of raw and 68% of weighted usage | v5 runtime token design, 2026-07-24 | Measured on Kimi, not Claude |
+| On Claude, root and scout used 95.5% of tokens and 79% of cost. Coder and critics used 4.5% of tokens | Usage per model in the v5 evaluation record | Four tasks. The scout is not separated from the root |
 | The v5 `atlas` instruction is 126,925 bytes | File size | The root carries it through the run |
 | v5 recognizes nine test formats: pytest, unittest, Go, Cargo, Jest, Vitest, Mocha, RSpec, PHPUnit | v5 `scripts/runsignal.py` | Any other command must write JUnit XML, which v5 accepts only in its weave suite runner |
 | Review waves saved 35% of the time with equal tokens | [Study](../../schedule.md) | One job, three pairs |
@@ -260,7 +261,7 @@ A milestone starts only when the gate before it has passed. Live calls need the 
 | 2. Whole workflow | Refine, parts, the rest of the floor, skills, resume | Recorded v5 scenarios and crash tests pass. Milestone 1 results hold |
 | 3. Languages | The full list | The language check passes for every entry |
 | 4. LENREK | Receipt, protected delivery | Stale base, protected file, killed process and undo are tested |
-| 5. Replacement | Four hosts, install, old command names | 30 real tasks in five groups, against v5 and one plain agent. R1 to R6 hold |
+| 5. Replacement | Four hosts, install, old command names | 59 different real tasks in five groups without a false green, 30 of them also run with v5 and one plain agent. R1 to R6 hold |
 
 **Comparison for milestone 1.** Twelve different tasks, fixed in advance: the four from the v5 evaluation and eight new ones in Python, TypeScript and Rust. One run each for v5.1.1 and Atlas RS, in random order, with the same model for each role and the same hidden tests. Nothing is repeated or dropped after seeing a result. A result is correct when it is Ready, delivered, and passes the hidden tests. Refusals, crashes and timeouts are not correct. A false green is a Ready result that fails the hidden tests. Atlas RS passes when it has no false green, at least nine correct results with at least two in each language, no fewer than v5, at least 50% fewer total tokens including cache reads, and a lower estimated cost. All usage counts, also from failed runs and before approval.
 
