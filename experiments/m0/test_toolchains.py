@@ -61,23 +61,34 @@ class Controls(unittest.TestCase):
         with scratch() as tmp:
             wrapper = Path(tmp) / 'node'
             wrapper.write_text("""#!/bin/sh
-testing=no
-legacy=no
-for arg do
-    if [ "$arg" = --test ]; then testing=yes; fi
-    if [ "$arg" = --experimental-test-isolation=none ]; then legacy=yes; fi
-    if [ "$arg" = --test-isolation=none ]; then
-        echo "node: bad option: $arg" >&2
-        exit 9
-    fi
-done
-if [ "$testing" = yes ] && [ "$legacy" != yes ]; then exit 10; fi
+case "$1" in --test|--*test-isolation=none) ;; *) exec "$REAL_NODE" "$@" ;; esac
+echo "$1 $2" >> "$TRACE"
+if [ "$MODE" = stable ]; then
+    if [ "$2" = --version ]; then exit 0; fi
+    exit 9
+fi
+if [ "$1" = --test-isolation=none ]; then exit 9; fi
+if [ "$1" = --test ] && [ "$2" != --experimental-test-isolation=none ]; then exit 10; fi
 exec "$REAL_NODE" "$@"
 """)
             wrapper.chmod(0o700)
-            env = dict(os.environ, REAL_NODE=shutil.which('node'), PATH=str(tmp) + ':' + os.environ['PATH'])
+            trace = Path(tmp) / 'trace'
+            env = dict(REAL_NODE=shutil.which('node'), PATH=str(tmp) + ':' + os.environ['PATH'],
+                       TRACE=str(trace), MODE='stable')
+            stable = '--test-isolation=none'
+            legacy = '--experimental-test-isolation=none'
+            from toolchains import typescript
+            from xml.etree.ElementTree import ParseError
+            with patch.dict(os.environ, env), scratch() as root:
+                with self.assertRaises(ParseError):
+                    typescript(root, 'correct')
+            self.assertEqual(trace.read_text().splitlines(), [stable+' --version', '--test '+stable])
+            trace.write_text('')
+            env['MODE'] = 'legacy'
             with patch.dict(os.environ, env):
                 self.assertEqual(control('typescript'), ('test_double', 'test_double', None, 'test_double'))
+            self.assertEqual(trace.read_text().splitlines(),
+                             [stable+' --version', legacy+' --version', '--test '+legacy] * 4)
 
     def test_typescript(self):
         self.assertEqual(control("typescript"), ("test_double", "test_double", None, "test_double"))
