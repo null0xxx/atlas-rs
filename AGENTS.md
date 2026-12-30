@@ -12,6 +12,17 @@ Every decision respects the [foundations](docs/superpowers/specs/2026-12-30-atla
 
 For a request to resume the project, read [CONTINUE.md](CONTINUE.md) before implementation. It records the proposed next milestone, first checks, evidence requirements and limits of the previous benchmark.
 
+## Improving the instructions
+
+Instructions are part of the product and are repaired like code. Do this when the owner corrects the way of working, when a mistake happens twice, when a rule turned out to be ambiguous, and at the end of every milestone.
+
+1. Name what happened and which instruction caused, allowed or missed it.
+2. Change the one place that owns the rule. Prefer sharpening or deleting a line to adding one.
+3. Test the new wording against the case that failed: would it have prevented it?
+4. Commit it separately with the reason, and tell the owner in one sentence.
+
+An agent may make such corrections itself. Three kinds need the owner's yes first: anything that weakens an approval, a check or a safety rule, changes to [LAW.md](LAW.md), and changes to the approved design. The text for the Claude Project is [kept here](docs/agents/project-instructions.md) and changes together with this file.
+
 ## Agent skills
 
 For every Atlas engineering task, use the installed Matt Pocock plugin. Start with `ask-matt`, read the relevant SKILL.md files and apply their workflows. Record the chosen skills and verification in the issue or handoff. If a required skill is unavailable, identify the gap explicitly.
