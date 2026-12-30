@@ -191,3 +191,89 @@ fn host_examples_preserve_free_form_text_and_cannot_set_authority() {
         }
     }
 }
+/// Compile one approved example, replace the function with `body` and run the
+/// generated check. Returns whether the check accepted the function.
+fn generated_check_accepts(want: &str, body: &str) -> bool {
+    let d = workspace();
+    let v = ask(
+        d.path(),
+        &format!("Fix the fee\nfee.amount(1) -> {want}"),
+        "claude",
+        true,
+    );
+    let source = v["preview"]["task"]["job"]["regions"][0]["regression"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let root = d.path().join("project");
+    fs::write(
+        root.join("scripts/fee.py"),
+        format!("def amount(n):\n    return {body}\n"),
+    )
+    .unwrap();
+    fs::write(root.join("approved_example.py"), source).unwrap();
+    let out = Command::new("python3")
+        .args(["-B", "-m", "unittest", "approved_example"])
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    let log = String::from_utf8_lossy(&out.stderr);
+    assert!(log.len() < 4096, "{want} against {body}: long report");
+    // A pass shows that one test ran and held. Anything else must be a failed
+    // assertion, so that a broken check cannot pass for a refusal.
+    assert!(
+        log.contains("Ran 1 test") && (out.status.success() || log.contains("AssertionError")),
+        "{want} against {body}: {log}"
+    );
+    out.status.success()
+}
+#[test]
+fn approved_value_is_compared_by_type_at_every_depth() {
+    for (want, body) in [
+        ("[true]", "[1]"),
+        ("[1]", "[True]"),
+        ("1", "1.0"),
+        ("[1]", "[1.0]"),
+        ("[1.0]", "[1]"),
+        (r#"{"a": true}"#, r#"{"a": 1}"#),
+        (r#"{"a": 1}"#, r#"{"a": 1.0}"#),
+        (r#"{"a": [{"b": [1]}]}"#, r#"{"a": [{"b": [True]}]}"#),
+        ("[[1]]", "[(1,)]"),
+        (r#"{"1": 2}"#, "{1: 2}"),
+        ("[1, 2]", "[1]"),
+        (r#"{"a": 1}"#, r#"{"a": 1, "b": 2}"#),
+        ("[1]", "[2]"),
+        ("1", "2"),
+        (r#"{"a": 1}"#, r#"{"a": 2}"#),
+        (r#"{"a": 1}"#, "{}"),
+        (r#"{"a": 1}"#, r#"{"b": 1}"#),
+        ("[-0.0]", "[0.0]"),
+        ("[18446744073709551616]", "[1.8446744073709552e+19]"),
+        // Values whose text cannot be printed or is very long still fail by assertion.
+        ("0", "10**5000"),
+        ("0", "type('R', (), {'__repr__': lambda self: 1 / 0})()"),
+        (r#""""#, "'x' * 70000"),
+    ] {
+        assert!(
+            !generated_check_accepts(want, body),
+            "{body} passed for {want}"
+        );
+    }
+    for (want, body) in [
+        ("[true]", "[True]"),
+        ("1.0", "1.0"),
+        ("[]", "[]"),
+        ("[-0.0]", "[-0.0]"),
+        ("[-0]", "[0]"),
+        ("[18446744073709551616]", "[18446744073709551616]"),
+        (
+            r#"{"a": [1, {"b": null, "c": "x", "d": 1.5, "e": false}], "f": {}}"#,
+            r#"{"f": {}, "a": [1, {"e": False, "d": 1.5, "c": "x", "b": None}]}"#,
+        ),
+    ] {
+        assert!(
+            generated_check_accepts(want, body),
+            "{body} refused for {want}"
+        );
+    }
+}

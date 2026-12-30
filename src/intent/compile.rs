@@ -3,6 +3,22 @@ use super::*;
 use atlas_kernel::agents::{Job, Region};
 use std::collections::BTreeSet;
 const HELP: &str = "Which function and expected result? Start with Fix and a description. Put each example on a new line, such as prices.total(3, 4) -> 7.";
+// Python calls `1 == True` and `1 == 1.0` equal, also inside lists and maps. An approved
+// value is met only by the same type at every depth, so the check compares them itself.
+// Floats are compared as written, which keeps -0.0 apart from 0.0.
+const SAME: &str = "def same(actual, expected):
+    if type(actual) is not type(expected):
+        return False
+    if type(expected) is list:
+        return len(actual) == len(expected) and all(map(same, actual, expected))
+    if type(expected) is dict:
+        return len(actual) == len(expected) and all(
+            type(k) is str and k in expected and same(v, expected[k]) for k, v in actual.items()
+        )
+    if type(expected) is float:
+        return repr(actual) == repr(expected)
+    return actual == expected
+";
 fn identifier(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 80
@@ -110,9 +126,12 @@ fn examples(
         {
             return Err(HELP.into());
         }
+        let written = args;
         let args: Vec<Value> = serde_json::from_str(&format!("[{args}]")).map_err(|_| HELP)?;
-        let expected: Value = serde_json::from_str(want).map_err(|_| HELP)?;
-        let payload = json!([args, expected]).to_string();
+        let _: Value = serde_json::from_str(want).map_err(|_| HELP)?;
+        // Hand over the text as approved. Written out again, an integer beyond 64 bits or
+        // `-0` would reach Python as a float.
+        let payload = format!("[[{written}],{want}]");
         if !seen.insert((target.to_owned(), json!(args).to_string())) {
             return Err("Duplicate or conflicting examples. Give one result per input.".into());
         }
@@ -127,7 +146,7 @@ fn examples(
                     original,
                     criterion:format!("{goal}\nPreserve the signature and existing behavior outside the requested correction."),
                     context:"Python 3. Preserve the public contract.".into(),
-                    regression:format!("import json, unittest\nfrom scripts.{module} import {name} as subject\n\nclass Regression(unittest.TestCase):\n"),
+                    regression:format!("import json, unittest\nfrom unittest.util import safe_repr\nfrom scripts.{module} import {name} as subject\n\n{SAME}\nclass Regression(unittest.TestCase):\n"),
                 });
                 regions.len() - 1
             }
@@ -136,7 +155,7 @@ fn examples(
         r.criterion.push_str(&format!("\n{line}"));
         // Transport example values exclusively as data. No Python expression interpolation.
         let data = hex(payload.as_bytes());
-        r.regression.push_str(&format!("    def test_case_{i}(self):\n        args, expected = json.loads(bytes.fromhex('{data}'))\n        actual = subject(*args)\n        self.assertIs(type(actual), type(expected))\n        self.assertEqual(actual, expected)\n"));
+        r.regression.push_str(&format!("    def test_case_{i}(self):\n        args, expected = json.loads(bytes.fromhex('{data}'))\n        actual = subject(*args)\n        self.assertTrue(same(actual, expected), safe_repr(actual, True) + ' is not ' + safe_repr(expected, True))\n"));
         if r.regression.len() > 16384 || r.criterion.len() > 2048 {
             return Err("Shorten examples.".into());
         }
