@@ -10,10 +10,10 @@ GitHub `master` and the local checkout matched after the 2026-12-30 push of v0.1
 
 The standalone Git checkout is at `~/Documents/Projects/atlas-rs`. Open this directory directly. Cargo uses its ignored `target/` directory. A fresh build and the core tests use the repository and installed toolchain with cached dependencies.
 
-Private supporting material lives under `~/.local/share/atlas-rs`. These external files are excluded from Git. Define the following paths in a shell when running the extended checks.
+Private supporting material lives next to it, under `~/Documents/Projects/atlas-rs-work`. It was copied there on 2026-12-30 from `~/.local/share/atlas-rs`, which stays unchanged until the owner approves deleting it. It is kept outside the repository, because `git clean` could delete it there. These external files are excluded from Git. Define the following paths in a shell when running the extended checks.
 
 ```bash
-export ATLAS_WORK="$HOME/.local/share/atlas-rs/work"
+export ATLAS_WORK="$HOME/Documents/Projects/atlas-rs-work/work"
 export ATLAS_V5="$ATLAS_WORK/atlas-orchestrator"
 export AIWORKHUB="$ATLAS_WORK/AIWorkHub"
 export GRAPHIFY="$ATLAS_WORK/semantic17/graphify"
@@ -30,7 +30,7 @@ export CARGO_TARGET_DIR="$PWD/target"
 | `$ATLAS_WORK/venv` and `$ATLAS_WORK/semantic18/measure` | Python environments for experiments |
 | `$ATLAS_WORK/v19`, `$ATLAS_WORK/v20`, `$ATLAS_WORK/v21` and `$ATLAS_WORK/v22` | Private experiment artifacts. Use sanitized reports in docs for handoff |
 | `$ATLAS_WORK/atlas-build` | Historical Cargo output. Use a fresh build for current work |
-| `~/.local/share/atlas-rs/outputs` | Historical archives, binaries and checksums |
+| `~/Documents/Projects/atlas-rs-work/outputs` | Historical archives, binaries and checksums |
 
 Archived logs and path-bound checkpoints describe the original runs. Preserve them as recorded. Verify path and digest bindings before any reuse.
 

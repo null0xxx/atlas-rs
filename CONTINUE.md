@@ -29,7 +29,7 @@ Lines that use `$ATLAS_WORK` apply to the owner's computer only. The Rust and ha
 ```bash
 git fetch && git status -sb && git log -3 --oneline
 gh issue list --state open
-export ATLAS_WORK="$HOME/.local/share/atlas-rs/work" CARGO_TARGET_DIR="$PWD/target"
+export ATLAS_WORK="$HOME/Documents/Projects/atlas-rs-work/work" CARGO_TARGET_DIR="$PWD/target"
 cargo fmt --check
 cargo test --locked --offline
 cargo clippy --locked --offline --all-targets -- -D warnings

@@ -6,7 +6,7 @@ Start with [MEMORY.md](MEMORY.md) for the current handoff and [LAW.md](LAW.md) f
 
 **The owner.** Reply in Georgian, in plain words, and say first what matters. Ask before each of these, every time: paid model calls with model, number and spending limit, pushes, issues, tags and releases, changes to LAW.md or the approved design, and changes to other projects or installed programs.
 
-**Where you are.** Run `test -d ~/.local/share/atlas-rs/work && echo owner || echo cloud` before planning work.
+**Where you are.** Run `test -d ~/Documents/Projects/atlas-rs-work/work && echo owner || echo cloud` before planning work.
 
 | | Owner's computer | Cloud |
 | --- | --- | --- |
