@@ -16,7 +16,7 @@ fn main() {
         let p: Vec<&str> = first.split(' ').nth(1).unwrap().split('/').collect();
         let (status, kind, body, extra) = if first.starts_with("POST") { (200, kind, body, 0) } else { match p[1] {
             "json" => (200, "application/json".into(), json(p[2]).into_bytes(), 0), "plain" => (200, "text/plain; charset=utf-8".into(), shop::text(p[2]).into(), 0), "bytes" => (200, "application/octet-stream".into(), shop::blob(p[2]), 0),
-            "status" => (p[2].parse().unwrap(), "application/json".into(), b"5".to_vec(), 0), "die" => (200, "application/json".into(), b"5".to_vec(), 0), _ => (200, "application/json".into(), b"5".to_vec(), 8) } };
+            "status" => (p[2].parse().unwrap(), "application/json".into(), if p[2] == "204" { vec![] } else { b"5".to_vec() }, 0), "die" => (200, "application/json".into(), b"5".to_vec(), 0), _ => (200, "application/json".into(), b"5".to_vec(), 8) } };
         write!(s, "HTTP/1.1 {status} X\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len() + extra).unwrap(); s.write_all(&body).unwrap(); if p[1] == "die" { drop(r); drop(s); std::process::abort() }
     }
 }

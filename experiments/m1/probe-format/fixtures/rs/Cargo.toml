@@ -2,4 +2,12 @@
 name = "shop"
 version = "0.0.0"
 edition = "2021"
+[features]
+test-util = []
+[dependencies]
+helper = { path = "helper" }
+rate = "1"
+[dev-dependencies]
+helper = { path = "helper", features = ["fast"] }
+shop = { path = ".", features = ["test-util"] }
 [workspace]

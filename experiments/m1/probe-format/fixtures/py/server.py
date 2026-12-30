@@ -10,7 +10,7 @@ class H(BaseHTTPRequestHandler):
         if kind == "json": self.answer(200, "application/json", json.dumps(V[name]).encode())
         elif kind == "plain": self.answer(200, "text/plain; charset=utf-8", V[name].encode())
         elif kind == "bytes": self.answer(200, "application/octet-stream", V[name])
-        elif kind == "status": self.answer(int(name), "application/json", b"5")
+        elif kind == "status": self.answer(int(name), "application/json", b"" if name == "204" else b"5")
         elif kind == "unframed":     # neither a length nor chunks, and it breaks in the middle
             self.send_response(200); self.send_header("Content-Type", "text/plain; charset=utf-8"); self.end_headers(); self.wfile.write(b"balance: 10"); self.wfile.flush(); raise SystemError("broken")
         elif kind == "die": self.answer(200, "application/json", b"5"); self.wfile.flush(); os.abort()

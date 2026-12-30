@@ -1,8 +1,8 @@
-// PROTOTYPE, throwaway. Copied into examples/ of a disposable copy, followed by a generated main.
+// PROTOTYPE, throwaway. Main file of a separate crate that depends on the project by path, as any user of it does. A generated main follows.
 #![allow(dead_code, unused_imports)]
 use std::{any::type_name, collections::{BTreeMap, HashMap}, fmt::Debug, io::Write};
 #[derive(Clone)]
-pub enum V { Nothing, Bool(bool), Int(String), F64(f64), F32(f32), Text(String), Bytes(Vec<u8>), List(Vec<V>), Map(Vec<(V, V)>), Error(String, String), Other(String) }
+pub enum V { Nothing, Bool(bool), Int(String), F64(f64), F32(f32), Text(String), Bytes(Vec<u8>), List(Vec<V>), Map(Vec<(V, V)>), Error(Vec<(&'static str, bool)>, String, String), Other(String) }
 fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
 fn unhex(s: &str) -> Vec<u8> { (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap()).collect() }
 impl V {
@@ -17,7 +17,7 @@ impl V {
             V::Bytes(b) => format!("[\"bytes\",\"{}\"]", hex(b)),
             V::List(l) => format!("[\"list\",[{}]]", l.iter().map(V::dump).collect::<Vec<_>>().join(",")),
             V::Map(m) => format!("[\"map\",[{}]]", m.iter().map(|(k, v)| format!("[{},{}]", k.dump(), v.dump())).collect::<Vec<_>>().join(",")),
-            V::Error(n, m) => format!("[\"error\",\"{}\",\"{}\"]", hex(n.as_bytes()), hex(m.as_bytes())),
+            V::Error(f, n, m) => format!("[\"error\",[{}],\"{}\",\"{}\"]", f.iter().map(|(l, y)| format!("[\"{l}\",\"{}\"]", if *y { "yes" } else { "no" })).collect::<Vec<_>>().join(","), hex(n.as_bytes()), hex(m.as_bytes())),
             V::Other(s) => format!("[\"other\",\"{}\"]", s.replace(['"', '\\'], "?")),
         }
     }
@@ -42,28 +42,21 @@ impl<T: To> To for Option<T> { fn to(&self) -> V { match self { None => V::Nothi
 impl<K: To, T: To, S> To for HashMap<K, T, S> { fn to(&self) -> V { V::Map(self.iter().map(|(k, v)| (k.to(), v.to())).collect()) } }
 impl<K: To, T: To> To for BTreeMap<K, T> { fn to(&self) -> V { V::Map(self.iter().map(|(k, v)| (k.to(), v.to())).collect()) } }
 
-// Autoref specialization on concrete types: the most specific encoder that exists is taken, and no type breaks the build.
-pub struct W<'a, T>(pub &'a T);
-pub trait Plain { fn enc(&self) -> V; }
-impl<T: To> Plain for &&W<'_, T> { fn enc(&self) -> V { self.0.to() } }
-pub trait Named { fn enc(&self) -> V; }
-impl<T: std::error::Error> Named for &W<'_, T> { fn enc(&self) -> V {
-    let (t, d) = (type_name::<T>(), format!("{:?}", self.0));
-    let head: String = d.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
-    if t.contains("dyn ") { return V::Other(t.into()) } // the real type is hidden
-    let variant = VARIANTS.iter().any(|v| v.0 == t && v.1.contains(&head.as_str()));
-    let m = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.0.to_string())).unwrap_or("(no message)".into());
-    V::Error(if variant { format!("{t}::{head}") } else { t.into() }, m)
-} }
-pub trait Any { fn enc(&self) -> V; }
-impl<T> Any for W<'_, T> { fn enc(&self) -> V { V::Other(type_name::<T>().into()) } }
-// A value: never through Debug, which would guess. An error: only a type that implements Error. Debug gives the variant,
-// and only if the generated VARIANTS (read from the source of the enum) knows it. Otherwise the type alone is the name.
+// Autoref specialization on concrete types: an encoder is taken if there is one, and no type breaks the build.
 #[macro_export] macro_rules! enc { ($e:expr) => { (&&X(&$e)).enc() } }
-#[macro_export] macro_rules! enc_error { ($e:expr) => { (&&&W(&$e)).enc() } }
 pub struct X<'a, T>(pub &'a T);
+pub trait Plain { fn enc(&self) -> V; }
 impl<T: To> Plain for &X<'_, T> { fn enc(&self) -> V { self.0.to() } }
+pub trait Any { fn enc(&self) -> V; }
 impl<T> Any for X<'_, T> { fn enc(&self) -> V { V::Other(type_name::<T>().into()) } }
+pub trait Shown { fn show(&self) -> String; }
+impl<T: std::fmt::Display> Shown for &X<'_, T> { fn show(&self) -> String { self.0.to_string() } }
+pub trait NotShown { fn show(&self) -> String; }
+impl<T> NotShown for X<'_, T> { fn show(&self) -> String { "(no text)".into() } }
+// An error that the example names. The question is a pattern that the compiler resolves. Type and text are only shown.
+#[macro_export] macro_rules! named { ($e:expr, $($p:path),+) => { V::Error(vec![$((stringify!($p), matches!(&$e, $p { .. }))),+], type_of(&$e).into(), std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (&&X(&$e)).show())).unwrap_or("(no message)".into())) } }
+pub fn type_of<T>(_: &T) -> &'static str { type_name::<T>() }
+
 // Splits a Result into value and error. Anything else is a value.
 pub struct R<T>(pub std::cell::RefCell<Option<T>>);
 pub trait IsResult { type T; type E; fn split(&self) -> Result<Self::T, Self::E>; }
@@ -104,12 +97,13 @@ fn parse(s: &[u8], i: &mut usize) -> V {
     };
     *i += 1; v
 }
-pub fn args(path: &str) -> Vec<V> { let t = std::fs::read(path).unwrap(); let (mut i, mut l) = (1, vec![]); while t[i] != b']' { l.push(parse(&t, &mut i)); if t[i] == b',' { i += 1 } } l }
-pub fn write(path: &str, line: &str) { let mut f = std::fs::OpenOptions::new().append(true).create(true).open(path).unwrap(); f.write_all(line.as_bytes()).unwrap(); f.write_all(b"\n").unwrap() }
+pub fn args(path: &str) -> Vec<V> { let t = std::fs::read(path).unwrap(); let (mut i, mut l) = (2, vec![]); while t[i] != b']' { l.push(parse(&t, &mut i)); if t[i] == b',' { i += 1 } } l }
+pub fn begin(path: &str) { std::fs::OpenOptions::new().write(true).create_new(true).open(path).unwrap(); }
+pub fn write(path: &str, line: &str) { let mut f = std::fs::OpenOptions::new().append(true).open(path).unwrap(); f.write_all(line.as_bytes()).unwrap(); f.write_all(b"\n").unwrap() }
 pub fn finish(path: &str, r: Result<Option<(&str, V)>, Box<dyn std::any::Any + Send>>) {
     match r {
         Ok(Some((k, v))) => write(path, &format!("[\"{k}\",{}]", v.dump())),
         Ok(None) => write(path, "[\"unfit\"]"),
-        Err(p) => { let v = match p.downcast_ref::<String>().cloned().or(p.downcast_ref::<&str>().map(|s| s.to_string())) { Some(m) => V::Error("panic".into(), m), None => V::Other("panic without text".into()) }; write(path, &format!("[\"raised\",{}]", v.dump())) }
+        Err(p) => { let v = match p.downcast_ref::<String>().cloned().or(p.downcast_ref::<&str>().map(|s| s.to_string())) { Some(m) => V::Error(vec![("panic", true)], "panic".into(), m), None => V::Other("panic without text".into()) }; write(path, &format!("[\"raised\",{}]", v.dump())) }
     }
 }

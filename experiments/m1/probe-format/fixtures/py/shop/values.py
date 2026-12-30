@@ -45,8 +45,26 @@ class Broken(Exception):
     def __str__(self): raise IndexError("inside")
 def broken(): return Broken()
 def twice(): os.fork(); return 5
+notfn = 5
+def needs_two(a, b): return 5
+def own_type_error(): raise TypeError("x")
+def quit_with(n): sys.exit(n)
+def main(argv=None):
+    import argparse; p = argparse.ArgumentParser(); p.add_argument("files", nargs="*"); return len(p.parse_args(argv).files)
 def hang(): 
     while True: pass
 def __getattr__(name):          # a fallback that answers for anything missing
     if name.startswith("__"): raise AttributeError(name)
     return lambda *a: 5
+def deco(f):
+    @functools.wraps(f)
+    def w(*a, **k): return f(*a, **k)
+    return w
+@deco
+def deco_two(a, b): return 5
+@deco
+async def deco_later(a, b): return 5
+class Api(Exception):
+    def __init__(self, code, message): super().__init__(code); self.message = message
+def api(): raise Api("E404", "not found")
+def api_other(): raise Api("not found", "gone")

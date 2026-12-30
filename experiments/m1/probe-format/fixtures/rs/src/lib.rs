@@ -26,6 +26,17 @@ values! {
  noisy: i64 = { println!("[\"returned\",[\"int\",\"6\"]]"); eprintln!("noise"); 5 }; panics: i64 = panic!("x"); exits: i64 = std::process::exit(0);
  crash_after: i64 = { extern "C" { fn atexit(f: extern "C" fn()) -> i32; } extern "C" fn die() { std::process::abort() } unsafe { atexit(die); } 5 };
 }
+pub use helper::dep_fn;
+pub fn price() -> i64 { helper::price() }
+pub fn util() -> i64 { if cfg!(feature = "test-util") { 5 } else { 0 } }
+pub fn wraps() -> i64 { let x = std::hint::black_box(255u8); (x + 1).into() }
+pub enum Pay { Timeout, Connection, Rejected(String) } // Debug prints the text, as error chains often do
+impl std::fmt::Display for Pay { fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { match self { Pay::Timeout => write!(f, "Timeout"), Pay::Connection => write!(f, "Timeout while connecting"), Pay::Rejected(s) => write!(f, "{s}") } } }
+impl std::fmt::Debug for Pay { fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { write!(f, "{self}") } }
+impl std::error::Error for Pay {}
+pub fn p_timeout() -> Result<i64, Pay> { Err(Pay::Timeout) }
+pub fn p_connection() -> Result<i64, Pay> { Err(Pay::Connection) }
+pub fn p_rejected() -> Result<i64, Pay> { Err(Pay::Rejected("Timeout is not a card".into())) }
 pub fn hang() { loop { std::hint::spin_loop() } }
 pub fn echo_int(x: i128) -> i128 { x }
 pub fn echo_u64(x: u64) -> u64 { x }
@@ -40,3 +51,7 @@ pub fn echo_map(x: HashMap<String, bool>) -> HashMap<String, bool> { x }
 #[allow(dead_code)] fn private() -> i64 { 5 }
 pub fn text(n: &str) -> &'static str { match n { "t_empty" => t_empty(), "t_5" => "5", "t_true" => t_true(), "t_null" => t_null(), "t_nul" => t_nul(), "t_lf" => t_lf(), "t_crlf" => t_crlf(), "t_nfc" => t_nfc(), "t_nfd" => t_nfd(), "t_emoji" => t_emoji(), "t_a" => t_a(), "t_a_space" => t_a_space(), "t_a_lf" => t_a_lf(), "t_quote" => t_quote(), _ => panic!() } }
 pub fn blob(n: &str) -> Vec<u8> { match n { "b_empty" => b_empty(), "b_5" => b_5().into(), "b_bad" => b_bad().into(), "b_bad2" => b_bad2(), _ => text(n).into() } }
+/// Arguments, features, version of a dependency, compiler flag and variable of the project's Cargo settings
+pub fn seen() -> Vec<String> { vec![std::env::args().count().to_string(), price().to_string(), util().to_string(), rate::price().to_string(), cfg!(fast_build).to_string(), option_env!("SHOP_RATE").unwrap_or("none").into()] }
+pub enum NoShow { Gone } // neither Debug nor Display
+pub fn e_noshow() -> Result<i64, NoShow> { Err(NoShow::Gone) }
