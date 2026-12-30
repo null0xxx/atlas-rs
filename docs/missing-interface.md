@@ -1,6 +1,6 @@
 # A missing function or a broken build
 
-Answers X1 and X2 of the [milestone 1 specification](superpowers/specs/2026-12-30-milestone-1-one-real-change.md), ticket #15. Measured in the cloud on 2026-12-30. The scripts are throwaway code and no part of Atlas. They lie in the project files under `experiments/missing-interface`, with the full output in `RESULTS.md`.
+Answers X1 and X2 of the [milestone 1 specification](superpowers/specs/2026-12-30-milestone-1-one-real-change.md), ticket #15. Measured in the cloud on 2026-12-30. The scripts are throwaway code and no part of Atlas. They lie in the project files under `experiments/missing-interface`, with the full output in `RESULTS.md`. They are not in this repository, so the numbers cannot be repeated from a clone alone. The owner of the project has the files.
 
 Every "yes" below means: no wrong answer among the cases tried. It is not a proof.
 
@@ -38,7 +38,7 @@ The answer has three values: absent, broken, or unclear. Unclear covers a swallo
 
 ## X1, is it new
 
-Absent does not mean new. The old code can be hidden, broken, switched off or renamed, and the change only makes it reachable. Nine rules tried to exclude this. They read the changed lines, the old definitions, and at last only asked whether any file of the original spells the name. That last rule never wrongly said "new" in our 73 cases, and refused 11 truly new ones. It was wrong in 8 of 10 further cases that the script lists as known limits, such as a renamed function. "It failed before and works now" was wrong in 47 of them. Then a reviewer passed old behavior through it: `exec("mean = ...\nmedian = ...")` holds the letters `nmedian`, so a search for the word finds nothing. A method that a hidden class inherits from a built-in type passed too.
+Absent does not mean new. The old code can be hidden, broken, switched off or renamed, and the change only makes it reachable. Nine rules tried to exclude this. They read the changed lines, the old definitions, and at last only asked whether any file of the original spells the name. That last rule never wrongly said "new" in our 73 cases, and refused 11 truly new ones. It was wrong in 8 of 10 further cases that the script lists as known limits, such as a renamed function. The naive rule "it failed before and works now" was wrong in 47 of the 73 cases. Then a reviewer passed old behavior through it: `exec("mean = ...\nmedian = ...")` holds the letters `nmedian`, so a search for the word finds nothing. A method that a hidden class inherits from a built-in type passed too.
 
 The word search also refuses much correct work. Counted between source releases of more-itertools, click, Flask and httpx, public names only, in Python files only:
 
