@@ -32,9 +32,9 @@ def pytest_runtest_logreport(report):
     if quiet: return
     if report.when == "setup" and type(report).__name__ == "TestReport":       # the package flaky repeats a test and reports only the last time
         begun[report.nodeid] = begun.get(report.nodeid, 0) + 1
-        if begun[report.nodeid] > 1: put(kind="test", id=report.nodeid, file=where(report), name=plain(report), state="begun again", part="setup")
+        if begun[report.nodeid] > 1: put(kind="test", runner="pytest", id=report.nodeid, file=where(report), name=plain(report), state="begun again", part="setup")
     state = report.outcome                        # passed, failed, skipped, or rerun from pytest-rerunfailures
     if hasattr(report, "wasxfail"): state = "expected failure" if report.skipped else "unexpected pass"
-    put(kind="test", id=report.nodeid, file=where(report), name=plain(report), state=state, part="subtest" if type(report).__name__ == "SubtestReport" else report.when)
+    put(kind="test", runner="pytest", id=report.nodeid, file=where(report), name=plain(report), state=state, part="subtest" if type(report).__name__ == "SubtestReport" else report.when)
 def pytest_sessionfinish(session):
     if not quiet: put(kind="end")

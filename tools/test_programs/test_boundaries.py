@@ -19,6 +19,17 @@ class Boundaries(unittest.TestCase):
                                              PYTHON=str(fake)))
             self.assertNotEqual(result.returncode, 0)
 
+    def test_broken_compiler_is_not_a_type_refusal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / 'rustc'
+            fake.write_text('#!/bin/sh\necho "link failed" >&2\nexit 1\n')
+            fake.chmod(0o700)
+            result = subprocess.run([os.sys.executable, HERE / 'compare_rust.py'],
+                                    capture_output=True, text=True,
+                                    env=dict(os.environ, PATH=tmp + ':' + os.environ['PATH']))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('link failed', result.stderr)
+
     def test_missing_result_is_not_comparison_evidence(self):
         from programs import refusal_observed
         self.assertTrue(refusal_observed('failed', '', 1, False))
@@ -33,6 +44,9 @@ class Boundaries(unittest.TestCase):
             return dict(kind='test', id=name, name=name, state='passed', part='call')
         target = [event('test_new'), dict(kind='end')]
         self.assertEqual(judge(target, 'test_new', 0, False), PASSED)
+        for phase in ('setup', 'call', 'teardown'):
+            other = dict(event('test_other'), state='skipped', part=phase, runner='pytest')
+            self.assertEqual(judge([other, *target], 'test_new', 0, False), UNCLEAR)
         for state in ('passed', 'expected failure', 'unexpected pass'):
             other = dict(event('test_other'), state=state)
             self.assertEqual(judge([other, *target], 'test_new', 0, False), UNCLEAR)
@@ -46,6 +60,8 @@ assert.equal(same(new C(), {}), false);
 const other = new (class Array extends globalThis.Array { #hidden = 1 })();
 assert.ok(same([], require('node:vm').runInNewContext('[]')));
 for (const wrap of [x => x, x => [x], x => ({a:[x]})]) {
+  const proxy = new Proxy({a: 1}, {get: () => 2});
+  assert.equal(same(wrap(proxy), wrap({a: 1})), false);
   assert.equal(same(wrap(other), wrap([])), false);
 }
 """

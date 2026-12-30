@@ -1,4 +1,5 @@
 """PROTOTYPE for ticket M1-53 (X10): which comparisons of Rust keep nearly equal values apart. A pair that does not compile is kept apart by the compiler. usage: python3 compare_rust.py"""
+import json
 import concurrent.futures as cf, pathlib, subprocess, sys, tempfile
 HEAD = """#![allow(unused, invalid_nan_comparisons)] use std::collections::*; use std::borrow::Cow; use std::rc::Rc;
 #[derive(Debug, Clone)] struct Loose(i32); impl PartialEq for Loose { fn eq(&self, _: &Self) -> bool { true } }
@@ -16,9 +17,30 @@ WAYS = {"assert_eq!(a, b)": "assert_eq!({a}, {b});", "assert!(a == b)": "assert!
 def go(d, i, way, a, b, t):
     f = pathlib.Path(d, f"c{i}.rs"); body = WAYS[way].format(a=a, b=b, t=t)
     f.write_text(HEAD + "fn main() { " + body + " }\n")
-    p = subprocess.run(["rustc", "--edition=2024", "-Cdebuginfo=0", "-o", f.with_suffix(""), f], capture_output=True, text=True)
-    if p.returncode: return "refused by the compiler"
-    return "accepted" if subprocess.run([f.with_suffix("")], capture_output=True).returncode == 0 else "refused"
+    p = subprocess.run(["rustc", "--error-format=json", "--edition=2024", "-Cdebuginfo=0", "-o", f.with_suffix(""), f], capture_output=True, text=True)
+    if p.returncode:
+        try:
+            reports = [json.loads(line) for line in p.stderr.splitlines()]
+        except ValueError:
+            raise RuntimeError(p.stderr)
+        errors = [r for r in reports if r["level"] == "error"
+                  and not r["message"].startswith("aborting due to")]
+        def generated(span):
+            while span.get("expansion"):
+                span = span["expansion"]["span"]
+            return span["file_name"] == str(f) and any(body in t["text"] for t in span["text"])
+        def type_error(r):
+            return ((r.get("code") or {}).get("code") in {"E0308", "E0277", "E0282"}
+                    and any(span["is_primary"] and generated(span)
+                            for span in r["spans"]))
+        if p.returncode != 1 or not errors or not all(map(type_error, errors)):
+            raise RuntimeError(p.stderr)
+        return "refused by the compiler"
+    run = subprocess.run([f.with_suffix("")], capture_output=True, text=True)
+    if run.returncode == 0: return "accepted"
+    if run.returncode == 101 and "panicked at" in run.stderr and "assertion" in run.stderr:
+        return "refused"
+    raise RuntimeError(f"unexpected exit {run.returncode}: {run.stderr}")
 jobs = []
 for w in WAYS:
     for p, (a, b, t) in PAIRS.items():
@@ -32,4 +54,6 @@ for w in WAYS:
     mine = [(j, g) for j, g in zip(jobs, got) if j[0] == w]; wrong = [j for j, g in mine if j[2] != "EQUAL" and g == "accepted"]; res[w] = {j[1] for j in wrong}
     print(f"| `{w}` | {len(wrong)} | {', '.join(dict.fromkeys(j[1] for j in wrong))} | {sum(g.endswith('compiler') and j[2] != 'EQUAL' for j, g in mine)} | {', '.join(j[1] + (' (does not compile)' if g.endswith('compiler') else '') for j, g in mine if j[2] == 'EQUAL' and g != 'accepted')} |")
 fixed = list(WAYS)[-1]; good = res[fixed] == {"own Debug that hides the value"} and "0.0 and -0.0" in res["assert_eq!(a, b)"]
+good = good and all(g == "accepted" for j, g in zip(jobs, got)
+                    if j[0] == fixed and j[2] == "EQUAL" and j[1] != "map of 9")
 print("\nRESULT", "holds" if good else "FAILS", "(the fixed shape accepts nothing but a type with its own Debug, which the shape does not allow)"); sys.exit(not good)

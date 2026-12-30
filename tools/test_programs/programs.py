@@ -24,6 +24,8 @@ def judge(events, name, code, cut, file=None):
     whole = [e for e in mine if e["name"] == name and e["part"] not in ("setup", "teardown", "subtest")]
     if len({e["id"] for e in whole}) > 1 or len(whole) > 1: return UNCLEAR
     if not whole and any(e["part"] == "teardown" for e in mine): return UNCLEAR   # it ran to its end, and its result was lost
+    # pytest reports phases only for selected tests, including a skip after side effects.
+    if any(e.get("runner") == "pytest" and e not in mine for e in events): return UNCLEAR
     # A second executed call also defeats isolation when the target itself passed.
     if any(e["kind"] == "test" and e not in mine and e["part"] not in
            ("suite", "file", "setup", "teardown") and e["state"] not in ("skipped", "pending", "failed") for e in events):

@@ -165,13 +165,15 @@ So the module names `std::assert_eq!`, `std::format!` and also `std::vec!` in th
 
 ## Additional counterexamples after the original measurement
 
-The counts above describe the original scripts. Run `python3 -B tools/test_programs/test_boundaries.py` separately. Its five checks cover the following cases.
+The counts above describe the original scripts. Run `python3 -B tools/test_programs/test_boundaries.py` separately. Its six checks cover the following cases.
 
 - A second executed test, including a non-strict xfail, in the same file invalidates isolation. With pytest 9.2.0, adding `addopts = test_x.py::test_other` selected both tests despite the explicit target. The exit status was zero and the revised listener decision was unclear.
 - A subclass named Array can have private fields. Its prototype fails the array test even though its constructor name matches. Ordinary arrays from another realm still compare equal. A class named Object with a null parent no longer qualifies by constructor name alone.
 - A JavaScript import called undefined, NaN or Infinity can shadow a literal. The recognizer declines that form.
 - A missing result or unrelated build error does not demonstrate rejection of a nearby value. The four incompatible Rust type pairs require a diagnostic at the generated assignment.
 - A failed report command must fail the run even with eight positive markers in an unrelated older file.
+
+A further review found three gaps. A pytest call can mutate state and then skip. With that extra call, the target passed and pytest exited zero, but the revised listener returned unclear. Any additional pytest test phase invalidates isolation. The JS comparison now rejects proxies before reading descriptors, using Node's built-in util.types.isProxy via process.getBuiltinModule. This needs a Node runtime providing that API. The Rust comparison script now checks JSON diagnostics at the generated expression, including macro expansions, and distinguishes assertion panics from unexpected exits. Supported equal values must pass. The unordered map remains outside the fixed shape. A planted linker failure stops the script.
 
 The original scripts failed to reject the extra test, disguised objects, shadowed literals and stale totals. The additional outcome check separates missing results from failures. These focused checks do not establish that the complete matrix passes after the changes.
 

@@ -1,4 +1,6 @@
 const same = (a, b) => {
+  const { isProxy } = globalThis.process.getBuiltinModule('node:util').types;
+  if (isProxy(a) || isProxy(b)) return false;
   const plain = x => typeof x !== 'object' || x === null;
   if (plain(a) || plain(b)) return Object.is(a, b);
   const kind = x => {
