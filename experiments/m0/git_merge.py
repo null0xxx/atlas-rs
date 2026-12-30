@@ -8,7 +8,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import run, scratch, verdict
 
 
+# Do not inherit a parent repository, hooks, index, filters or worktree.
+GIT_ENV = dict(PATH=os.defpath, LC_ALL='C', GIT_CONFIG_NOSYSTEM='1',
+               GIT_CONFIG_GLOBAL=os.devnull, GIT_ATTR_NOSYSTEM='1')
+
+
 def git(repo, *args, **kw):
+    kw.setdefault('env', GIT_ENV)
     return run(['git', '-C', str(repo), *args], **kw)
 
 
@@ -25,6 +31,7 @@ def fixture(repo):
     must(repo, 'config', 'user.name', 'null0xxx')
     must(repo, 'config', 'user.email', '13431572+null0xxx@users.noreply.github.com')
     must(repo, 'config', 'commit.gpgsign', 'false')
+    must(repo, 'commit', '--allow-empty', '-qm', 'ancestor')
     (repo / 'data').write_text('base\n')
     (repo / '.gitignore').write_text('ignored\n')
     must(repo, 'add', '.')
@@ -57,12 +64,16 @@ def experiments(root):
         (r / path).write_text('mine')
         assert deliver(r, base, tip, 'main').startswith('refused')
         assert (r / path).read_text() == 'mine'
-    for label, args in [('forward', ('reset','--hard',tip)), ('switch', ('switch','other'))]:
+    def snapshot(r):
+        files = {p.name: p.read_bytes() for p in r.iterdir() if p.is_file()}
+        return (must(r,'rev-parse','HEAD'), must(r,'symbolic-ref','HEAD'),
+                must(r,'ls-files','--stage'), files)
+    for label, args in [('back', ('reset','--hard','HEAD^')), ('forward', ('reset','--hard',tip)), ('switch', ('switch','other'))]:
         r = fresh(label)
         must(r, *args)
-        before = must(r,'rev-parse','HEAD'), must(r,'symbolic-ref','HEAD')
+        before = snapshot(r)
         assert deliver(r, base, tip, 'main').startswith('refused')
-        assert before == (must(r,'rev-parse','HEAD'), must(r,'symbolic-ref','HEAD'))
+        assert before == snapshot(r)
     results = {}
     commands = {'add':['add','data'], 'commit':['commit','--allow-empty','-m','race'],
                 'switch':['switch','other'], 'reset':['reset','--hard',base],
@@ -91,6 +102,7 @@ def deliver(repo: Path, base: str, commit: str, branch: str, pause=lambda step: 
         fp = lock.open('xb')
     except FileExistsError:
         return 'refused: busy'
+    owns_lock = True
     try:
         with fp:
             pause('locked')
@@ -103,7 +115,7 @@ def deliver(repo: Path, base: str, commit: str, branch: str, pause=lambda step: 
             shutil.copyfile(index, temporary)
             def update(old, new):
                 return git(repo,'read-tree','-m','-u',old,new,
-                           env=dict(os.environ, GIT_INDEX_FILE=str(temporary))).returncode
+                           env=dict(GIT_ENV, GIT_INDEX_FILE=str(temporary))).returncode
             if update(base, commit):
                 return 'refused: files'
             pause('files')
@@ -114,12 +126,14 @@ def deliver(repo: Path, base: str, commit: str, branch: str, pause=lambda step: 
                 return 'refused: rollback failed' if update(commit, base) else 'refused: ref'
             pause('ref')
         os.replace(lock,index)
+        owns_lock = False
         if must(repo,'symbolic-ref','HEAD') != ref or must(repo,'rev-parse',ref) != commit:
             return 'refused: ref changed after writing'
         return 'merged'
     finally:
         temporary.unlink(missing_ok=True)
-        lock.unlink(missing_ok=True)
+        if owns_lock:
+            lock.unlink(missing_ok=True)
 
 
 def real_merge(root):
@@ -133,7 +147,7 @@ def real_merge(root):
         must(r, 'config', 'filter.hold.smudge',
              'touch .git/entered; while ! test -f .git/go; do sleep 0.02; done; cat')
         merge = ['git','merge','--ff-only','--no-overwrite-ignore',tip]
-        with subprocess.Popen(merge, cwd=r, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+        with subprocess.Popen(merge, cwd=r, env=GIT_ENV, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
             try:
                 for _ in range(500):
                     if (r/'.git/entered').exists():
