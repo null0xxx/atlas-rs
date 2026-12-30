@@ -6,17 +6,18 @@ Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed 
 
 GitHub `master` and the local checkout matched after the 2026-12-30 push of v0.19 through v0.21. Recheck Git before acting. The [transfer archives](HANDOFF.md) still describe v0.18. No newer archive, publication or deployment is implied.
 
-### Local evidence awaiting integration (2026-12-31)
+### Published work awaiting integration (2026-12-31)
 
 The common base was a5e84c2. Check GitHub before relying on any branch name. None of the following results alone closes an issue.
 
 - #13 at fbbbed7 exited 3 twice. Loopback bind was denied in plain processes. Bubblewrap could not create a namespace. Keep #14 blocked until both runs pass and the owner selects the projects.
-- #12 overlaps PR #84 at a3ac872. Its directory test does not put data inside the record-shaped directory. The local branch codex/s6 passed 171 Rust tests and 26 harness tests, formatting and Clippy. The interrupt check stopped at “first reply of the wave missing”. Execution and intent checks on this branch remain outstanding.
-- #85 (S8) builds on #12. The codex/s8 branch passed 174 Rust and 26 harness tests, formatting and Clippy. The old-reader experiment used a counting worker only.
-- #81, codex/m1-53, includes the report and experimental tools. The specification diff is held separately for explicit owner approval. A private Rust test sees the test build only. A function correct only in that build can pass.
-- #18, codex/m1-06, reproduced an unseen lost write in three filter-free fast forwards. See experiments/m0/accept_window.py on that branch. Section 5.4 remains unresolved. TLC has not run.
-- #56, codex/m1-44, checks recorded usage of the B11 subtract task. It is not a sealed gate task.
-- The codex/m0-facts branch records Git races, model usage and the bounded kernel experiment. Q3 rules out relying on Git for exclusion. A measured answer may inform a model before the owner approves the corresponding specification edit.
+- #12 spans PR #84 at a3ac872 (166 Rust tests) and PR #91 at a3cca91 (172). #84 alone deletes a populated NAME.record directory next to NAME.record.record. #91 protects the contents and checks creation order. The interrupt check on the earlier local S6 branch stopped at “first reply of the wave missing”. Its cause is unknown. Repeat it on the combined version before the execution and intent checks.
+- #85 is PR #92 at 9e90e29, based on #91. It passed 175 Rust tests. PRs #84, #91 and #92 each passed formatting, Clippy and 26 harness tests. The old-reader experiment used a counting worker only.
+- #81 is PR #86. At 830b946 Node 22.24.0 rejected the stable isolation option. The cloud reviewer reported 203 matching cases only after correcting the Node invocation. Verify the revised option selector on Node 22 before claiming the repeat. Sandbox runs and specification approval remain open. A private Rust test sees only the test build.
+- PR #87 at 1ceeb1e recorded the usage split, Git races and bounded kernel comparison. Its 163 Rust and 26 harness tests passed. Q3 ruled out relying on Git for exclusion. Q1, Q2 and LENREK remain open. Check the comments on #87 for generated suite controls before repeating them.
+- #18 is PR #88 on #87. Three filter-free trials lost a saved edit on Git 2.55.0. The independent review repeated the loss on Git 2.43.0 and reported TLC v1.7.4 counterexamples for unseen loss and a planted lost intention. Section 5.4 remains unresolved.
+- #56 is PR #89 at 2de9f53. It measures one recorded B11 subtract task from a development build. The owner still needs to decide whether that evidence suffices. Keep it outside the sealed tasks.
+- PR #90 updates this handoff. Check the other PRs again before merging it. The independent review reported 181 Rust tests on the combined tree of the original eight PR heads including #84. This was a trial, not a master result.
 - Skills used across this work include ask-matt, implement, tdd, code-review, prototype and research. Independent reviewers read the local changes. Always review the repaired version afresh.
 
 ### Local workspace map
