@@ -12,12 +12,12 @@ The last column says in which milestone the row is completed. `docs/parity.md` s
 | Run without a person: allowed assumptions, stop with questions, continue after answers | Rules 2, 6, 15 | 1 |
 | Plan preview with approve, adjust or cancel | Step 5 | 1 |
 | Question at the end: apply or discard | Rules 13 to 15 | 1 |
-| Reproducing a bug before coding | Probe on the original | 1 |
-| Evidence that new tests failed first | Probe, stricter than v5, where it is advisory | 1 |
+| Reproducing a bug before coding | Probe or example test on the original | 1 |
+| Evidence that new tests failed first | Probe or example test, stricter than v5, where it is advisory | 1 |
 | Memory and time limits per run, up to 8,192 MiB where the computer has it | Rule 24 | 1 |
 | Scout with reading tools | Ground | 1 |
 | Scout, planner and coder look things up on the web | Only the scout, before approval, so that the person sees what the plan rests on | 2 |
-| Usable run when the scout fails | One repetition. Then the approval says that nothing was grounded, and which criteria have no probe because of it | 2 |
+| Usable run when the scout fails | One repetition. Then the approval says that nothing was grounded, and which criteria have no probe or example test because of it | 2 |
 | Coder with tools, new files, own tests | Step 6 | 1 |
 | `verify_cmd` and command discovery | Section 4 | 1, all languages in 3 |
 | Three independent critics and a strict gate | Exists for today's driver. Replacements, late findings and critics with tools are new | 1 |
@@ -141,7 +141,7 @@ A row above is not complete while its detail is missing.
 | 1 | 9, 10 | A test that fails only sometimes: whether the suite runs more than once on the original |
 | 1 | 9, 11 | A red test that nobody asked to repair and that turns green |
 | 1 | 4, 9 | An original whose suite cannot be built, and exactly this is to be repaired |
-| 1 | 3 | A custom probe that is cut off on the original and has no attempt left |
+| 1 | 3 | A custom probe or example test that is cut off on the original and has no attempt left |
 | 1 | 19 | An unusable reply that still visibly contains a High finding |
 | 1 | 7 | What ends a run early when an existing test must change, other than the coder's word |
 | 1 | 13, 14 | What counts as a difference from the original: new ignored files, a checked-out `atlas/<run>`. What happens to the branch or patch after a no |
@@ -164,7 +164,7 @@ A row above is not complete while its detail is missing.
 | 4 | 26 | Protection that is removed or changed between the trial and the acceptance |
 | 5 | Section 9 | A result finished before the deadline and handed over after it. A reserve task with wrong hidden tests. Usage per correct result when there is none |
 | 1 | 7, 26 | Who writes the text of a changed test before the approval, or the text for `lenrek amend` |
-| 1 | 3, 6 | The approval says that a custom probe has not yet run on the original |
+| 1 | 3, 6 | The approval says that a custom probe or an example test has not yet run on the original |
 | 2 | 17, 19 | A refinement only for a smaller finding: its reply is lost, or the limit does not cover it. The candidate before it keeps its result |
 | 4 | 14, 26 | LENREK refuses in the real step after it admitted the trial |
 | 1 | 2 | The report shows an approved example beside the criterion that a model worded, because the criterion can say more than the example |
@@ -189,9 +189,9 @@ A row above is not complete while its detail is missing.
 | X2 | Can Rust documentation tests be identified when lines move? | Projects that have them |
 | X3 | How long does a coder with tools work on a real task? | Deadlines |
 | X4 | What do copies of a 1 GiB project cost in time and space? | Size limit |
-| X5 | Can one probe format report values in Python, TypeScript and Rust, also for command-line programs and web interfaces? | All examples |
+| X5 | Can one probe format report values in Python, TypeScript and Rust, also for command-line programs and web interfaces? | Commands and addresses |
 | X6 | Which hosts can hand over the person's own message without the model writing it? | Approval inside the host |
-| X7 | For how many real examples is a direct probe possible, and how often does it, or a custom one, run and ask the right question? | Whether Ready is reached often enough |
+| X7 | For how many real examples is a direct probe or an example test possible, and how often does it, or a custom probe, run and ask the right question? | Whether Ready is reached often enough |
 | X8 | In which hosts can a ceiling for tokens or money be enforced for one call with tools? | Which kind of limit applies, and whether requests inside a call can be limited |
 | X9 | For which languages can imports be found completely enough to say that one is absent? | Goals of refactorings |
 
