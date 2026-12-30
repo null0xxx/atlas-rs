@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 use std::{
     fs,
     io::{self, Write},
-    os::unix::fs::{DirBuilderExt, MetadataExt},
+    os::unix::fs::MetadataExt,
     path::Path,
 };
 mod compile;
@@ -149,11 +149,8 @@ fn ask(
             return Err("request not compiled".into());
         }
     };
-    fs::DirBuilder::new().mode(0o700).create(&dir).map_err(io)?;
-    let mut file = fs::File::create_new(dir.join("request.json")).map_err(io)?;
-    file.write_all(&serde_json::to_vec(&q).map_err(|_| "encoding")?)
-        .map_err(io)?;
-    file.sync_all().map_err(io)?;
+    let request = serde_json::to_vec(&q).map_err(|_| "encoding")?;
+    atlas_kernel::recovery::create_session(&dir, "request.json", &request)?;
     println!(
         "{}",
         serde_json::to_string_pretty(
