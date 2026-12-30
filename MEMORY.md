@@ -2,7 +2,7 @@
 
 ## Resume from here
 
-Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.22.0**, completed on 2026-12-30. The owner approved pushing it to the private GitHub `master` once its audit passed. Confirm with `git status -sb` after a fetch. It has no tag or release. See [schedules](docs/schedule.md). All approved live calls have been used. No live calls are pending or authorized. v0.23 has started with [ADR 0003](docs/adr/0003-hand-over-a-verified-candidate.md).
+Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.23.0**, completed on 2026-12-30. The owner approved pushing it to the private GitHub `master` once its audit passed. Confirm with `git status -sb` after a fetch. It has no tag or release. See [schedules](docs/schedule.md). All approved live calls have been used. No live calls are pending or authorized. No next milestone has been chosen. CONTINUE.md lists proposals.
 
 GitHub `master` and the local checkout matched after the 2026-12-30 push of v0.19 through v0.21. Recheck Git before acting. The [transfer archives](HANDOFF.md) still describe v0.18. No newer archive, publication or deployment is implied.
 
@@ -45,7 +45,7 @@ This documentation update used Matt Pocock’s ask-matt, handoff and writing-for
 ## Current State
 
 - [null0xxx/atlas-rs](https://github.com/null0xxx/atlas-rs) is an independent Rust project. The main branch is `master`. The Git author name is `null3xxx`.
-- The latest version is **v0.22.0**. The previous milestones were v0.21.0 (`c53ca6b`), v0.20.0 (`df90745`) and v0.19.0 (`3d52763`). The initial history begins with v0.13.0 (`e99f626`). Resource management was added in v0.14.0 (`bd95e5a`) and extended in v0.14.1 (`dfeca44`).
+- The latest version is **v0.23.0**. The previous milestones were v0.22.0 (`0657491`), v0.21.0 (`c53ca6b`), v0.20.0 (`df90745`) and v0.19.0 (`3d52763`). The initial history begins with v0.13.0 (`e99f626`). Resource management was added in v0.14.0 (`bd95e5a`) and extended in v0.14.1 (`dfeca44`).
 - The [old Atlas](https://github.com/null0xxx/atlas-orchestrator/tree/d66321e6041818658060c9a20f03aeaf040b6032) is used to check compatibility and real-world tasks. The architectural sources are [LENREK](https://github.com/null0xxx/lenrek), [WOW](https://github.com/GGNatroshvili/WOW) and [AIWorkHub](https://github.com/shrec/AIWorkHub).
 
 ## Decisions Made
@@ -128,8 +128,8 @@ The milestone had five steps. Steps 1 and 2 were reviewed against 8cc3ae2 and st
 
 For steps 1 and 2, used implement guidance from the upstream checkout, plus tdd and code-review from the installed plugin. The standards and specification reviews found nothing serious. Their small findings were fixed after the audit: a proof that the running copy is visible, the cause of the blocked case, fixed project labels and earlier argument checks. The complete audit passed in six minutes before those fixes. Afterwards the intent and persistent checks, the audit argument checks, the harness tests and Clippy were rerun and passed. The complete audit was not repeated. Private traces of the live runs are in `$ATLAS_WORK/v22/live`.
 
-## v0.23 • In progress
+## v0.23 • Hand over a verified candidate
 
-`review` and `check` hand over a finished session as a patch and confirm what was applied. The first design was a built-in writer with undo. The owner questioned its complexity, and Git already covers applying and reversing. `src/agents/proof.rs` holds the shared proof. `src/intent/review.rs` holds the two commands. The version is still 0.22.0.
+`review` and `check` hand over a finished session as a patch and confirm what was applied. The first design was a built-in writer with undo. The owner questioned its complexity, and Git already covers applying and reversing. `src/agents/proof.rs` holds the shared proof. `src/intent/review.rs` holds the two commands.
 
 Used domain-modeling, codebase-design, implement and tdd guidance, then code-review against 0657491. The specification review found that a plain `git apply` can change a file outside the project, which was reproduced and fixed: `review` prints complete commands. Its advice to delete an older patch on refusal was rejected, because that patch may be needed for undo. The complete audit passed on 73560b1 with 22 stages, 113 Rust tests and 26 harness tests. The first [real use](docs/handover-live.json) repaired `leaseclock.expired` in a clone of Atlas v5 with six approved live calls, about 0.06 USD estimated. The clone is in `$ATLAS_WORK/v23/real/atlas` with the change applied. The original checkout is unchanged.

@@ -1,4 +1,4 @@
-# Continue Atlas RS from v0.22.0
+# Continue Atlas RS from v0.23.0
 
 Prepared 2026-12-30. Every claim here was true then. Check Git, issues and the working tree before acting on it.
 
@@ -6,7 +6,7 @@ Prepared 2026-12-30. Every claim here was true then. Check Git, issues and the w
 
 You maintain Atlas RS across versions. Read this file, then [AGENTS.md](AGENTS.md), [MEMORY.md](MEMORY.md) and [LAW.md](LAW.md). Reply to the owner in their language. Keep everything in the repository in English.
 
-A request to continue authorizes offline work on v0.23 item 1. A request for status or a handoff authorizes reading only. Three things always need the owner's explicit yes, each time:
+A request to continue authorizes offline work on the milestone the owner has chosen. None is chosen yet, so ask first. A request for status or a handoff authorizes reading only. Three things always need the owner's explicit yes, each time:
 
 - **Live calls.** Name the model, the number of calls and the spending ceiling first. Every earlier approval is used up.
 - **Anything on GitHub.** Pushes, issues, tags and releases.
@@ -14,7 +14,7 @@ A request to continue authorizes offline work on v0.23 item 1. A request for sta
 
 ## Where things stand
 
-v0.22.0 is complete, with no tag or release. Later commits belong to v0.23. Its push to GitHub `master` was approved on 2026-12-30. Confirm it with Git. Issues #1 to #4 are closed and none are open. The complete offline audit passed on the v0.22.0 commit `0657491`. [The study](docs/schedule.md) holds the evidence. The findings that shape the next step are:
+v0.23.0 is complete, with no tag or release. Its push to GitHub `master` was approved on 2026-12-30, on condition that the complete audit passes on the version commit. Confirm the push with Git. Issues #1 to #4 are closed and none are open. The complete offline audit passed on `73560b1`, which holds the final kernel code except for the version. [The study](docs/schedule.md) holds the evidence. The findings that shape the next step are:
 
 - Coders in one dependency wave overlap, and critics run in waves of at most three. Scout and Planner run alone.
 - Parallel coders were 13% faster in three pairs on two files and 16% faster in three pairs on three independent files. Tokens did not change. The samples are small.
@@ -36,13 +36,12 @@ python3 -IB tools/test_live.py
 
 Expect 113 Rust tests and 26 harness tests. Explain any difference before editing.
 
-## v0.23 work
+## Proposals for the next milestone
 
-1. **Implemented and audited.** `review` and `check` hand a finished session over as a patch and confirm what was applied. See [ADR 0003](docs/adr/0003-hand-over-a-verified-candidate.md) and `tools/check_review.py`. It worked on one real change in a clone of Atlas v5. Use it for a few more before considering a built-in writer.
+`review` and `check` hand a finished session over as a patch and confirm what was applied. See [ADR 0003](docs/adr/0003-hand-over-a-verified-candidate.md). They worked on one real change in a clone of Atlas v5. The owner has not chosen between these:
 
-The owner has not chosen these:
-
-2. **Propose the three Atlas v5 repairs.** First bound the hunk count in `_changed_paths`. More than 4,300 digits makes `int()` raise, and the reference repair has the same gap. Add a withheld test for it. Changing the Atlas v5 repository needs its own approval.
+1. **Use it for real work.** Take a few more changes through the whole path, including one with several files, and note what is tiresome or missing. Live calls need approval. Consider a built-in writer only if the notes ask for it.
+2. **Propose the three Atlas v5 repairs.** `leaseclock.expired` is repaired in the clone at `$ATLAS_WORK/v23/real/atlas`. First bound the hunk count in `_changed_paths`. More than 4,300 digits makes `int()` raise, and the reference repair has the same gap. Add a withheld test for it. Changing the Atlas v5 repository needs its own approval.
 3. **Refill critic slots.** Option C in ADR 0002 projects 8 more seconds on the independent job. It needs a new state for calls that are reserved and not yet launched.
 
 ## Working method
