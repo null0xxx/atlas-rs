@@ -19,16 +19,30 @@ class Boundaries(unittest.TestCase):
                                              PYTHON=str(fake)))
             self.assertNotEqual(result.returncode, 0)
 
+    def test_missing_result_is_not_comparison_evidence(self):
+        from programs import refusal_observed
+        self.assertTrue(refusal_observed('failed', '', 1, False))
+        for status in ('unclear', 'no result', 'pass and error'):
+            self.assertFalse(refusal_observed(status, '', 1, False))
+        self.assertFalse(refusal_observed('no result', 'cargo failed', 101, True))
+        self.assertFalse(refusal_observed('no result', 'error[E0308]', 101, True))
+        self.assertTrue(refusal_observed('no result', 'error[E0308]: mismatched types\n --> tests/new.rs:8:20\n8 | let got: i32 = f(1);', 101, True))
+
     def test_only_the_requested_test_ran(self):
         def event(name):
             return dict(kind='test', id=name, name=name, state='passed', part='call')
         target = [event('test_new'), dict(kind='end')]
         self.assertEqual(judge(target, 'test_new', 0, False), PASSED)
-        self.assertEqual(judge([event('test_other'), *target], 'test_new', 0, False), UNCLEAR)
+        for state in ('passed', 'expected failure', 'unexpected pass'):
+            other = dict(event('test_other'), state=state)
+            self.assertEqual(judge([other, *target], 'test_new', 0, False), UNCLEAR)
 
     def test_named_array_subclass_is_not_a_plain_array(self):
         script = (HERE / 'same.js.txt').read_text() + """
 const assert = require('node:assert/strict');
+const C = class Object { #secret = 1 };
+Object.setPrototypeOf(C.prototype, null);
+assert.equal(same(new C(), {}), false);
 const other = new (class Array extends globalThis.Array { #hidden = 1 })();
 assert.ok(same([], require('node:vm').runInNewContext('[]')));
 for (const wrap of [x => x, x => [x], x => ({a:[x]})]) {

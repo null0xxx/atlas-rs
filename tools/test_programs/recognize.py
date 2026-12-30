@@ -1,7 +1,7 @@
 """PROTOTYPE for ticket M1-53 (X10): does Rust recognize strict comparisons in a text, and is what it recognizes strict in the real test programs?
 usage: NODE_DEPS=... PYTHON=... python3 recognize.py"""
 import concurrent.futures as cf, pathlib, subprocess, sys, tempfile
-from programs import run, HERE, PASSED, FAILED
+from programs import run, HERE, PASSED, FAILED, refusal_observed
 TMP = tempfile.TemporaryDirectory(); BIN = TMP.name + "/strict"
 subprocess.run(["rustc", "--edition=2024", "-O", "-o", BIN, HERE / "strict.rs"], check=True)
 def write(*a): return subprocess.run([BIN, "write", *a], capture_output=True, text=True, check=True).stdout
@@ -22,10 +22,10 @@ jobs = []
 for p in MOD:
     for x in (PY if p in ("pytest", "unittest") else RS if p == "cargo" else JS):
         got, want, tg, tw = x if len(x) == 4 else (*x, "", ""); text = write(p, "test_new", MOD[p], "f", "1", want, tw)
-        jobs += [(p, f"gives {got}, wanted {want}", False, text, project(p, got, tg)), (p, f"gives {want}", True, text, project(p, want, tw))]
+        jobs += [(p, f"gives {got}, wanted {want}", False, text, project(p, got, tg), tg != tw), (p, f"gives {want}", True, text, project(p, want, tw))]
 jobs += [("jest", f"gives {k} (made by Node itself), wanted {v}", True, write("jest", "test_new", MOD["jest"], "f", "1", v), project("jest", k, "")) for k, v in NATIVE.items()]
 def go(j):
-    r = run(j[0], {**j[4], FILE[j[0]][0]: j[3]}, *FILE[j[0]]); right = (r[0] == PASSED) if j[2] else r[0] != PASSED
+    r = run(j[0], {**j[4], FILE[j[0]][0]: j[3]}, *FILE[j[0]]); right = (r[0] == PASSED) if j[2] else refusal_observed(r[0], r[4], r[5], j[5])
     return read(j[3]) == f"strict: fixed shape for {j[0]}", right, r[0], r[4][-600:]
 with cf.ThreadPoolExecutor(4) as pool: res = list(pool.map(go, jobs))
 bad = 0; print("## Texts in the fixed shape, run in the real test programs\n\n| Program | Near values refused | Equal values passed | Recognized |\n| --- | --- | --- | --- |")

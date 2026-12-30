@@ -7,6 +7,11 @@ set -eu
 mkdir -p "$1"
 out=$(realpath "$1")
 real=${2:+$(realpath "$2")}
+if [ -n "${NODE_DEPS:-}" ]; then NODE_DEPS=$(realpath "$NODE_DEPS"); fi
+case "${PYTHON:-}" in
+    /*) ;;
+    */*) PYTHON="$PWD/$PYTHON" ;;
+esac
 cd "$(dirname "$0")"
 export NODE_DEPS PYTHON PYTHONDONTWRITEBYTECODE=1
 : "${PYTHON:=python3}"

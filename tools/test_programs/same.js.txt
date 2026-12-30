@@ -3,8 +3,10 @@ const same = (a, b) => {
   if (plain(a) || plain(b)) return Object.is(a, b);
   const kind = x => {
     const p = Object.getPrototypeOf(x), name = p && Object.hasOwn(p, 'constructor') && p.constructor.name;
-    if (Array.isArray(x) && Array.isArray(p) && name === 'Array') return 'list';
-    return name === 'Object' && Object.getPrototypeOf(p) === null && Object.prototype.toString.call(x) === '[object Object]' ? 'object' : 'other';
+    const native = type => name === type && p.constructor.prototype === p &&
+      Function.prototype.toString.call(p.constructor) === Function.prototype.toString.call(globalThis[type]);
+    if (Array.isArray(x) && Array.isArray(p) && native('Array')) return 'list';
+    return native('Object') && Object.getPrototypeOf(p) === null && Object.prototype.toString.call(x) === '[object Object]' ? 'object' : 'other';
   };
   if (kind(a) !== kind(b)) return false;
   if (kind(a) === 'other') throw new TypeError('this value cannot be compared strictly');

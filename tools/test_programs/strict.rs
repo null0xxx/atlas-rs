@@ -143,7 +143,7 @@ fn fields<'a>(program: &str, text: &'a str) -> Option<Parts<'a>> {
         let inner = between(text, call, end)?.strip_prefix(function)?.strip_prefix('(')?;
         inner.match_indices("), ").map(|(i, _)| (&inner[..i], &inner[i + 3..])).find(|(a, w)| literals(program, a, true, digits) && literals(program, w, false, digits))?
     };
-    let taken = ["same", "self", "unittest", "test", "assert", "assert_eq", "Object", "Array", "Reflect", "String", "TypeError", "require", "format", "vec", "std", "want", "got", "core", "b"];
+    let taken = ["same", "self", "unittest", "test", "assert", "assert_eq", "Object", "Array", "Function", "globalThis", "Reflect", "String", "TypeError", "require", "format", "vec", "std", "want", "got", "core", "b"];
     let path_ok = match program {
         "pytest" | "unittest" => module.split('.').all(word) && module != "unittest",
         "cargo" => module.split("::").all(word) && module.split("::").next() != Some("std") && known_type(ty),
