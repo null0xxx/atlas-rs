@@ -57,6 +57,9 @@ fn wait_for(folder: &File) -> io::Result<()> {
     }
     Err(io::Error::other("the folder of the copies stays locked"))
 }
+/// Copies deleted by one clean-up. Each holds an open file until it is gone, so the rest
+/// waits for the next clean-up.
+const BATCH: usize = 64;
 /// A private copy. The lock marks it as in use until its process exits.
 pub struct Private {
     path: PathBuf,
@@ -106,7 +109,7 @@ fn discard(copy: &Path, record: &Path) -> io::Result<()> {
 }
 /// Remove recorded copies abandoned by a killed process. Skip anything locked, recent or
 /// without a record. Cleanup is best effort. The folder is locked only while the copies are
-/// chosen, so another run never waits for a deletion.
+/// chosen, so taking a copy never waits for a deletion.
 pub(crate) fn sweep(base: &Path, age: Duration) -> usize {
     abandoned(base, age)
         .unwrap_or_default()
@@ -120,6 +123,9 @@ fn abandoned(base: &Path, age: Duration) -> io::Result<Vec<(PathBuf, PathBuf, Fi
     folder.try_lock()?;
     let mut found = vec![];
     for item in fs::read_dir(base)?.flatten() {
+        if found.len() == BATCH {
+            break;
+        }
         let name = item.file_name();
         let Some(name) = name.to_str().and_then(|n| n.strip_suffix(RECORD)) else {
             continue;
@@ -358,11 +364,15 @@ mod tests {
     fn a_folder_that_stays_locked_stops_the_copy_and_does_not_hang() {
         let project = tempfile::tempdir().unwrap();
         let base = private_folder();
+        // Another process may be between this record and its copy.
+        let record = base.path().join("atlas-rs-snapshotnew.record");
+        fs::write(&record, "").unwrap();
         let holder = File::open(base.path()).unwrap();
         holder.try_lock().unwrap();
         let refused = take_in(base.path(), project.path()).err().unwrap();
         assert!(refused.to_string().contains("stays locked"));
-        assert_eq!(left(base.path()), 0);
+        assert_eq!(sweep(base.path(), Duration::ZERO), 0);
+        assert!(record.exists());
         drop(holder);
         assert!(take_in(base.path(), project.path()).is_ok());
     }
@@ -394,6 +404,45 @@ mod tests {
         }
         drop(guard);
         assert_eq!(sweep(base.path(), Duration::ZERO), 1);
+    }
+    fn leftover(base: &Path, i: usize, files: usize) {
+        let copy = base.join(format!("atlas-rs-snapshot{i}"));
+        fs::create_dir(&copy).unwrap();
+        for n in 0..files {
+            fs::write(copy.join(n.to_string()), "").unwrap();
+        }
+        fs::write(base.join(format!("atlas-rs-snapshot{i}.record")), "").unwrap();
+    }
+    #[test]
+    fn many_leftovers_go_in_bounded_steps() {
+        // Each chosen copy holds an open file, and a process may open only so many.
+        let base = private_folder();
+        (0..100).for_each(|i| leftover(base.path(), i, 0));
+        assert_eq!(sweep(base.path(), Duration::ZERO), 64);
+        assert_eq!(sweep(base.path(), Duration::ZERO), 36);
+        assert_eq!(left(base.path()), 0);
+    }
+    #[test]
+    fn a_copy_can_be_taken_while_leftovers_are_deleted() {
+        let base = private_folder();
+        let folder = File::open(base.path()).unwrap();
+        // The moment may be missed on a busy machine, but never seen if the lock is kept.
+        let seen = (0..20).any(|_| {
+            (0..40).for_each(|i| leftover(base.path(), i, 100));
+            std::thread::scope(|s| {
+                let sweeper = s.spawn(|| sweep(base.path(), Duration::ZERO));
+                let mut free = false;
+                while !sweeper.is_finished() {
+                    if (1..80).contains(&left(base.path())) && folder.try_lock().is_ok() {
+                        free |= left(base.path()) > 0;
+                        folder.unlock().unwrap();
+                    }
+                }
+                assert_eq!(sweeper.join().unwrap(), 40);
+                free
+            })
+        });
+        assert!(seen);
     }
     #[test]
     fn a_record_without_its_copy_is_cleared() {
