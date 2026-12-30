@@ -24,7 +24,10 @@ def judge(events, name, code, cut, file=None):
     whole = [e for e in mine if e["name"] == name and e["part"] not in ("setup", "teardown", "subtest")]
     if len({e["id"] for e in whole}) > 1 or len(whole) > 1: return UNCLEAR
     if not whole and any(e["part"] == "teardown" for e in mine): return UNCLEAR   # it ran to its end, and its result was lost
-    if not mine and any(e["kind"] == "test" and e["part"] not in ("suite", "file") and e["state"] == "passed" for e in events): return UNCLEAR   # another test ran in its place
+    # A second successful call also defeats isolation when the target itself passed.
+    if any(e["kind"] == "test" and e not in mine and e["part"] not in
+           ("suite", "file", "setup", "teardown") and e["state"] == "passed" for e in events):
+        return UNCLEAR
     if not whole and all(e["state"] == "passed" for e in mine): return UNCLEAR if cut or any(e["state"] == "skipped" for e in outside) else NONE
     if len(whole) != 1 or any(e["state"] != "passed" for e in mine): return UNCLEAR
     if any(e["state"] == "failed" for e in outside) or (code != 0 and not cut): return CRASH

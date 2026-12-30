@@ -163,13 +163,24 @@ So the module names `std::assert_eq!`, `std::format!` and also `std::vec!` in th
 - How often real Rust projects have code that differs in a test build.
 - `strict.rs` does not know the shape of the module for private functions yet, so the sentence of E3 stands there.
 
+## Additional counterexamples after the original measurement
+
+The counts above describe the original scripts. Run `python3 -B tools/test_programs/test_boundaries.py` separately. Its four checks cover the following cases.
+
+- A second passing test in the same file invalidates isolation. With pytest 9.2.0, adding `addopts = test_x.py::test_other` selected both tests despite the explicit target. The exit status was zero and the revised listener decision was unclear.
+- A subclass named Array can have private fields. Its prototype fails the array test even though its constructor name matches. Ordinary arrays from another realm still compare equal.
+- A JavaScript import called undefined, NaN or Infinity can shadow a literal. The recognizer declines that form.
+- A failed report command must fail the run even with eight positive markers in an unrelated older file.
+
+All four counterexamples defeated the original scripts. These focused checks do not establish that the complete matrix passes after the changes.
+
 ## Repeat
 
 ```text
 NODE_DEPS=<folder with node_modules> PYTHON=<python with the packages> tools/test_programs/run.sh <folder for reports> [folder with clones of semver and itertools]
 ```
 
-About a minute and a half on four cores. The script names the packages and their versions. Expected: `RESULT holds` eight times and exit code 0. Each script also runs a naive rule as a planted fault and fails if that rule is never wrong.
+The eight reports now run in sequence. The earlier timing was measured with concurrent jobs. The script names the packages and their versions. Expected: `RESULT holds` eight times and exit code 0. Each script also runs a naive rule as a planted fault and fails if that rule is never wrong.
 
 Python 3.13.18, pytest 9.2.0, Node 22.24.0, Vitest 5.1.2, Jest 30.5.2, Rust 1.100.1. Clones: semver `9e60e4c`, itertools `9ba45b8`.
 

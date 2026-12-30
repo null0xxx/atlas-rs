@@ -3,7 +3,7 @@ const same = (a, b) => {
   if (plain(a) || plain(b)) return Object.is(a, b);
   const kind = x => {
     const p = Object.getPrototypeOf(x), name = p && Object.hasOwn(p, 'constructor') && p.constructor.name;
-    if (Array.isArray(x) && name === 'Array') return 'list';
+    if (Array.isArray(x) && Array.isArray(p) && name === 'Array') return 'list';
     return name === 'Object' && Object.getPrototypeOf(p) === null && Object.prototype.toString.call(x) === '[object Object]' ? 'object' : 'other';
   };
   if (kind(a) !== kind(b)) return false;

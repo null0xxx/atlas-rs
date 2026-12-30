@@ -149,8 +149,9 @@ fn fields<'a>(program: &str, text: &'a str) -> Option<Parts<'a>> {
         "cargo" => module.split("::").all(word) && module.split("::").next() != Some("std") && known_type(ty),
         _ => (module.starts_with("./") || module.starts_with("../")) && module.chars().all(|c| c.is_ascii_alphanumeric() || "_-./".contains(c)),
     };
+    let shadow = matches!(program, "node" | "vitest" | "jest") && matches!(function, "undefined" | "Infinity" | "NaN");
     let lower = program != "cargo" || function.chars().all(|c| !c.is_ascii_uppercase());
-    (word(test) && word(function) && lower && !taken.contains(&function) && function != test && path_ok && literals(program, args, true, digits) && literals(program, want, false, digits)).then_some([test, module, function, args, want, ty])
+    (word(test) && word(function) && lower && !shadow && !taken.contains(&function) && function != test && path_ok && literals(program, args, true, digits) && literals(program, want, false, digits)).then_some([test, module, function, args, want, ty])
 }
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
