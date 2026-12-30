@@ -8,6 +8,8 @@ Start with [MEMORY.md](MEMORY.md) for the current handoff and [LAW.md](LAW.md) f
 - Run `cargo fmt --check`, `cargo test --locked` and `cargo clippy --locked --all-targets -- -D warnings` for Rust changes. See `tools/audit.sh` for the extended Linux audit. Distinguish recorded replays from live model calls.
 - Keep credentials, account configuration, private host traces and working checkpoints outside Git. Record completed milestones as separate commits.
 
+Every decision follows the engineering law in the [architecture design](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-design.md#engineering-law): find the cause, establish facts by experiment, state the invariant, compare real alternatives and invite refutation. Work only on tickets that move a requirement or a row of the capability table in that design.
+
 For a request to resume the project, read [CONTINUE.md](CONTINUE.md) before implementation. It records the proposed next milestone, first checks, evidence requirements and limits of the previous benchmark.
 
 ## Agent skills

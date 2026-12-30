@@ -6,7 +6,7 @@ Prepared 2026-12-30. Every claim here was true then. Check Git, issues and the w
 
 You maintain Atlas RS across versions. Read this file, then [AGENTS.md](AGENTS.md), [MEMORY.md](MEMORY.md) and [LAW.md](LAW.md). Reply to the owner in their language. Keep everything in the repository in English.
 
-A request to continue authorizes offline work on the milestone the owner has chosen. None is chosen yet, so ask first. A request for status or a handoff authorizes reading only. Three things always need the owner's explicit yes, each time:
+A request to continue authorizes offline work on the next step below. A request for status or a handoff authorizes reading only. Three things always need the owner's explicit yes, each time:
 
 - **Live calls.** Name the model, the number of calls and the spending ceiling first. Every earlier approval is used up.
 - **Anything on GitHub.** Pushes, issues, tags and releases.
@@ -36,13 +36,11 @@ python3 -IB tools/test_live.py
 
 Expect 113 Rust tests and 26 harness tests. Explain any difference before editing.
 
-## Proposals for the next milestone
+## Next work
 
-`review` and `check` hand a finished session over as a patch and confirm what was applied. See [ADR 0003](docs/adr/0003-hand-over-a-verified-candidate.md). They worked on one real change in a clone of Atlas v5. The owner has not chosen between these:
+The [architecture design](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-design.md) returns the project to the owner's original goal: Atlas v5 rebuilt in Rust, with nothing lost, better results, lower usage, all top languages and LENREK. The owner chose approach A on 2026-12-30. The document itself awaits the owner's approval. After that comes the plan for milestone 0, then a specification and tickets. No product code before then.
 
-1. **Use it for real work.** Take a few more changes through the whole path, including one with several files, and note what is tiresome or missing. Live calls need approval. Consider a built-in writer only if the notes ask for it.
-2. **Propose the three Atlas v5 repairs.** `leaseclock.expired` is repaired in the clone at `$ATLAS_WORK/v23/real/atlas`. First bound the hunk count in `_changed_paths`. More than 4,300 digits makes `int()` raise, and the reference repair has the same gap. Add a withheld test for it. Changing the Atlas v5 repository needs its own approval.
-3. **Refill critic slots.** Option C in ADR 0002 projects 8 more seconds on the independent job. It needs a new state for calls that are reserved and not yet launched.
+Earlier proposals wait on the list of ideas: repairing the three Atlas v5 defects, where `_changed_paths` still needs a bound for huge hunk counts, and refilling critic slots.
 
 ## Working method
 

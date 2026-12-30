@@ -79,7 +79,22 @@ The coder writes the new tests, and the correctness critic judges whether they p
 
 ### Delivery after Ready
 
-**Open. See the question at the end.**
+The verified change arrives as one commit on its own branch. The person decides whether it enters the main branch.
+
+1. Atlas builds the commit from the verified tree with its own temporary index and creates the branch `atlas/<run>` on the frozen base commit. The person's files, index and current branch stay untouched. The commit message names the run and its evidence.
+2. Atlas shows the change, evidence, findings and open risks, and asks once whether to merge.
+3. On yes, Git performs a fast-forward merge into the current branch, and Atlas confirms that the resulting tree is the verified one. If the branch has moved on, or local edits overlap, Git refuses and nothing changes. A moved branch needs a new verification, because the combined code was never tested.
+4. Otherwise the branch stays for review, a pull request or deletion. Atlas never pushes. After a merge, `git revert` takes the change back.
+
+| Project | Delivery |
+| --- | --- |
+| Git project without uncommitted work | Branch and merge, as above |
+| Uncommitted work in the project, or no Git | A patch with `review` and `check`, as in version 0.23 |
+| Protected by LENREK | LENREK applies the change, see below |
+
+This was tried in a throwaway repository with Git 2.55.0. Creating the branch changed no file, index entry or branch, and ran no hooks. An overlapping local edit and a moved base were both refused. The merged tree equalled the candidate, and a revert restored the base tree. Because the project's commit hooks do not run, Atlas says so and lists the ones it found.
+
+**Why this and not a direct write.** A direct write mixes the machine's change with the person's work and leaves no history. A branch keeps one complete, attributable and reversible unit, and it is how reviewed work normally enters a main branch. Git already guarantees each step, so Atlas needs no writer of its own. ADR 0003 rejected a branch because it assumed that the index and working files would be touched and that uncommitted work would be lost. The first is now disproved, and the patch covers the second.
 
 ## Laws
 
@@ -90,6 +105,7 @@ The six founding laws in [LAW.md](../../../LAW.md) stay. These additions need th
 3. The change is what Rust measures between two trees. A path outside the scope blocks the candidate.
 4. A result names its evidence level. Unknown test output is never success.
 5. In a protected project LENREK is the only writer, and a person starts it.
+6. A verified change enters a branch only as the exact verified tree on its frozen base. Only a person can start the merge.
 
 Some later rules describe the function-replacement driver and would forbid the new run. They keep applying to that driver until it is removed. For the conductor they change as follows:
 
@@ -117,7 +133,7 @@ Each module hides one decision. The first four exist and keep their interfaces.
 | Runner | Running a command and turning output into evidence | Extends the executor beyond Python |
 | Language profile | Markers, commands, output format, syntax check, caches | New. Data, not code, wherever possible |
 | Floor | Deterministic checks: scope, syntax, cited paths, coverage, security scan | New in Rust, rules taken from v5 |
-| Delivery | Patch, check and LENREK | Exists in part |
+| Delivery | How a verified tree reaches the person: branch, patch or LENREK | Patch exists |
 
 **Size limits.** A run may set 256 to 8,192 MiB and 60 to 3,600 seconds for its test command, as in v5. A project may have up to 1 GiB and 100,000 files without its dependencies. Today the limits are 64 MiB and 12,000 entries. Larger projects are refused before any call.
 
@@ -165,6 +181,7 @@ LENREK stays a separate program with its own repository and AGPL license. Atlas 
 | Coder with tools, new files, own tests | Replaces one function per file | 1 |
 | `verify_cmd` and command discovery | Python unittest only | 1, then 3 |
 | Three independent critics and a strict gate | Yes, in waves | Done |
+| Change kept on an isolated branch | Patch only | 1 |
 | Refine at most twice | One repair of one function | 2 |
 | Weave: parts, dependencies, three at once, combined check | Up to six functions | 2 |
 | Deterministic floor: syntax, scope, coverage, paths, security scan, evidence that tests failed first | Partly | 2 |
@@ -219,13 +236,20 @@ Existing measurements and tests stay as regression evidence.
 
 File layout, type names, the exact format of role packets, parser choice for each report format, and sandbox flags. They must respect the laws and the module table.
 
+## Engineering law
+
+The owner requires that every decision is made at the level of experienced kernel and systems engineers. That is made testable here. These rules bind every specification, ticket and review.
+
+1. **Cause before repair.** Reproduce the fault, name the law or boundary that allowed it, and repair it there. A workaround may only stop harm, and it needs a ticket for the cause.
+2. **Facts before design.** Mark each premise as measured, projected or unknown. An experiment answers an unknown before anything depends on it.
+3. **State the invariant.** Every significant decision names what must always hold and what makes a violation impossible, not merely unlikely.
+4. **Compare real alternatives.** Consider at least two designs and the option of building nothing. Record why the others lost.
+5. **Complexity must earn its place.** Choose the smallest design that keeps every law. Small is not superficial: a design that leaves a known case open is unfinished.
+6. **Keep what works.** No change may lose a capability in the table or a passing check.
+7. **Move in complete, reversible steps.** Each step works on its own, has its test and can be taken back.
+8. **Invite refutation.** Before acceptance, an independent reviewer tries to break the design and the code. Findings are answered with evidence.
+9. **Stop honestly.** A failed gate stops the work. It is reported as it is, and the design is reconsidered.
+
 ## Calls made by the author
 
-These were not asked separately. The owner can change any of them while reading: the evidence for each kind of change, the size limits, the list of languages, the comparison and its 50% limit, and the order of milestones.
-
-## Open question for the owner
-
-Interactive v5 edits the project directly after one approval. Atlas RS 0.23 prints a Git command that the person runs. That is one more step than v5.
-
-- **One answer, recommended:** after Ready, Atlas shows the change and asks once. On yes it runs that same Git command and then `check`. Git still does the writing. ADR 0003 and one sentence in LAW.md change.
-- **As today:** the person copies the command. Atlas never writes, and the goal accepts one more step.
+The owner asked for these to be decided by engineering judgment and can change any of them: the evidence for each kind of change, the size limits, the list of languages, the comparison and its 50% limit, the order of milestones, and delivery as a commit on its own branch.

@@ -2,7 +2,7 @@
 
 ## Resume from here
 
-Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.23.0**, completed on 2026-12-30. The owner approved pushing it to the private GitHub `master` once its audit passed. Confirm with `git status -sb` after a fetch. It has no tag or release. See [schedules](docs/schedule.md). All approved live calls have been used. No live calls are pending or authorized. No next milestone has been chosen. CONTINUE.md lists proposals.
+Open [CONTINUE.md](CONTINUE.md) for the next-session prompt. The last completed implementation is **v0.23.0**, completed on 2026-12-30. The owner approved pushing it to the private GitHub `master` once its audit passed. Confirm with `git status -sb` after a fetch. It has no tag or release. See [schedules](docs/schedule.md). All approved live calls have been used. No live calls are pending or authorized. Versions 0.19 to 0.23 improved measurement and speed while the original goal stood still. The [architecture design](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-design.md) corrects this.
 
 GitHub `master` and the local checkout matched after the 2026-12-30 push of v0.19 through v0.21. Recheck Git before acting. The [transfer archives](HANDOFF.md) still describe v0.18. No newer archive, publication or deployment is implied.
 
