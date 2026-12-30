@@ -49,7 +49,7 @@ The interruption result has a practical limit. The stand-in keeps a log of its r
 
 ## Not covered
 
-Provider cost, broader tasks and jobs with three or more independent files were not measured live. Recorded usage replayed through the stand-in is historical. A coordinator killed with no pending request, provider timeouts and retry charges were not exercised here. A blocked or failed run reports total tokens without categories.
+Billed provider cost and broader tasks were not measured live. Recorded usage replayed through the stand-in is historical. A coordinator killed with no pending request, provider timeouts and retry charges were not exercised here. A blocked or failed run reports total tokens without categories.
 
 ## Live comparison, 2026-12-30
 
@@ -140,10 +140,31 @@ The offline check establishes the following, using a [reference repair](../fixtu
 
 The withheld tests and the reference are in this repository but not in any prompt. The workers have no tools. The defects were selected by the maintainer of this benchmark, so they are not a random sample of real work. Atlas v5 was not changed.
 
+### Live comparison of the independent job, 2026-12-30
+
+The owner approved 54 calls. The job ran three times per schedule with `claude-sonnet-5-6`, on one kernel, CLI, registry and policy, all with the constant worker directory. [Results](independent-live.json). Every run was Ready and passed all 153 tests. There were no failures, retries or uncertain requests. The planner found no dependencies in any run.
+
+| Pair | Order | Serial seconds | Parallel seconds | Difference | Time with two or more coders |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | serial first | 84.869 | 72.258 | 12.611 | 6.438 |
+| 2 | parallel first | 86.598 | 74.097 | 12.501 | 8.345 |
+| 3 | serial first | 83.876 | 67.146 | 16.730 | 7.707 |
+
+Parallel was faster in all three pairs, by 13.9 seconds or 16% on average. Serial runs stayed within 2.7 seconds of each other and parallel runs within 7.0, so the ranges do not touch. With three coders the saving can exceed the overlap column, because a second in which all three run saves two. Three pairs still do not support a precise estimate.
+
+**Tokens and cost.** Totals were equal: 195,520 serial and 195,565 parallel. At the probe rates the 54 calls cost about 1.07 USD, an estimate and not a bill. The first run wrote 30,340 cache tokens and the other five about 19,100. That is a cold start, not a schedule effect.
+
+**Memory.** Sampled pool memory peaked at 126 to 127 MiB for serial and 187 to 279 MiB for parallel.
+
+**Findings.** There were no High or Critical findings. In every run critics reported that a hunk count of more than 4,300 digits makes `int()` raise in `_changed_paths`. This is correct, the original function did not raise there, and the reference repair has the same gap. The task criterion did not mention it and the withheld tests do not cover it. Resolve it before proposing this repair to Atlas v5. A second finding, that a truncated hunk hides later files when a diff has no `diff --git` lines, follows from the criterion.
+
+**Constant directory.** Seconds per 1,000 output tokens were 9.2 to 9.7 in these serial runs, against 9.9 to 10.6 in the earlier serial runs with random directories. The slow single run was therefore probably response variation. The jobs differ, so this is not a controlled comparison.
+
+**Critics.** They produced 67% of all output tokens. If time follows output tokens, running the four at once would remove roughly the output of all but the longest one, which is 45% of the job. This is a projection.
+
 ## Next steps
 
-1. Measure the independent job live after approval.
-2. Consider concurrent critics through a design review, keeping every review mandatory and independent.
+1. Consider concurrent critics through a design review, keeping every review mandatory and independent.
 
 ## Reproduction
 

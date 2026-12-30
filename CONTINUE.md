@@ -1,4 +1,4 @@
-# Continue Atlas RS after v0.22 step 3
+# Continue Atlas RS after v0.22 step 4
 
 Prepared 2026-12-30. Every claim here was true then. Check Git, issues and the working tree before acting on it.
 
@@ -14,12 +14,12 @@ A request to continue authorizes the offline work below, in order. A request for
 
 ## Where things stand
 
-v0.21.0 is on GitHub `master`, with no tag or release. Steps 1 to 3 of v0.22 are committed after it. Check with Git whether they are pushed. The version stays 0.21.0 until the milestone is complete. Issues #1 to #4 are closed and none are open. The complete offline audit passed with steps 1 and 2. After step 3 the harness tests and the full schedule check were rerun. The audit was not. [The study](docs/schedule.md) holds the evidence. The findings that shape the next step are:
+v0.21.0 is on GitHub `master`, with no tag or release. Steps 1 to 4 of v0.22 are committed after it. Check with Git whether they are pushed. The version stays 0.21.0 until the milestone is complete. Issues #1 to #4 are closed and none are open. The complete offline audit passed with steps 1 and 2. After step 3 the harness tests and the full schedule check were rerun. The audit was not. [The study](docs/schedule.md) holds the evidence. The findings that shape the next step are:
 
 - Only coders in one dependency wave overlap. Scout, Planner and the critics run one at a time.
-- In three live pairs on two files, parallel coders were 13% faster on average. The sample is small.
-- A constant worker directory lets Claude calls share cached context. One live job had an estimated cost of 0.137 against 0.201 USD. That run was also slower than the others, for unknown reasons.
-- After that live run, the directory check became stricter. The current kernel has been verified offline only.
+- Parallel coders were 13% faster in three pairs on two files and 16% faster in three pairs on three independent files. Tokens did not change. The samples are small.
+- A constant worker directory lets Claude calls share cached context. One live job had an estimated cost of 0.137 against 0.201 USD. That run was slow, but six later runs showed no sign of a slowdown.
+- The current kernel, with the stricter directory check, completed 54 live calls without a failure.
 
 ## Confirm the baseline
 
@@ -40,10 +40,10 @@ Expect 104 Rust tests and 26 harness tests. Explain any difference before editin
 1. **Done.** Intent runs that pause or are not Ready remove their project copy. `tools/check_intent.py` covers exit codes 0, 1, 2 and 3.
 2. **Done.** The audit runs `tools/check_persistent.py` when given the Graphify and WOW checkouts, and says so when it does not.
 3. **Done.** `fixtures/hosts/independent.task.json` holds three independent Atlas v5 defects. `tools/check_schedule.py KERNEL ATLAS_V5 independent` proves the criteria in about 13 seconds. See [the study](docs/schedule.md#independent-job).
-4. **Live comparison of that job.** Ask for approval with a cost estimate based on the study. The job needs nine calls per run, so three pairs are 54 calls. Alternate the order, use at least three pairs and stop at the first failed or uncertain call. Report time, cache categories and estimated cost separately. Also settle whether the constant directory affects elapsed time.
-5. **Concurrent critics, design only.** Critics produced 59% of output tokens in the live pairs, so they are the largest serial part left. The kernel holds one review lease at a time. Work through lease handling, durable reservation of several reviews, and what happens when one critic blocks while others run. Every critic stays mandatory and independent. Done when an ADR records the options and the owner has chosen one.
+4. **Done.** 54 approved calls, six Ready runs, all 153 tests each. See [the results](docs/schedule.md#live-comparison-of-the-independent-job-2026-12-30).
+5. **Concurrent critics, design only.** Critics produced 67% of output tokens in the independent job, so they are the largest serial part left. The kernel holds one review lease at a time. Work through lease handling, durable reservation of several reviews, and what happens when one critic blocks while others run. Every critic stays mandatory and independent. Done when an ADR records the options and the owner has chosen one.
 
-Continue with step 4, which needs approval, or step 5, which does not.
+Continue with step 5. Then run the two-axis review of steps 3 and 4 and the full audit before raising the version.
 
 ## Working method
 
