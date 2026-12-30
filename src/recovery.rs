@@ -199,8 +199,6 @@ impl Store {
     }
     fn open_on(disk: Box<dyn Disk>, dir: &Path, owner: &str) -> Result<Self, String> {
         let lock = lock(dir)?;
-        // A killed writer may have left a file that a power cut can still take back.
-        disk.flush(&lock.0).map_err(io)?;
         let file = dir.join("checkpoint.json");
         let m = file.symlink_metadata().map_err(io)?;
         check(
@@ -232,6 +230,9 @@ impl Store {
             "contradictory checkpoint",
         )?;
         check(frame.state.owner == owner_id(owner)?, "owner mismatch")?;
+        // A writer that was killed or could not flush may have left a record that a power cut
+        // still takes back. Only saving it anew is certain to help, see ADR 0005.
+        disk::save(&*disk, dir, &lock.0, "checkpoint.json", &bytes).map_err(io)?;
         Ok(Self {
             disk,
             poisoned: false,

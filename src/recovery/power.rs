@@ -50,6 +50,8 @@ enum Inode {
     Dir {
         flushed: Names,
         pending: Vec<Change>,
+        /// A flush failed. Until the next change Linux may report success and save nothing.
+        given_up: bool,
     },
 }
 /// Everything that must still be true if the power is cut at this moment.
@@ -73,6 +75,8 @@ struct Model {
     session: bool,
     /// The step at which the frozen context was saved.
     pinned: Option<usize>,
+    /// The last steps of opening the store.
+    opened: Vec<usize>,
     moments: Vec<Moment>,
     steps: usize,
     /// Steps at which a flush had something to save, and whether it was a folder.
@@ -95,7 +99,9 @@ impl Model {
             ]
             .map(Node::File)
             .into(),
-            Inode::Dir { flushed, pending } => {
+            Inode::Dir {
+                flushed, pending, ..
+            } => {
                 let mut all = BTreeSet::new();
                 for kept in 0..1usize << pending.len() {
                     let mut names = flushed.clone();
@@ -144,9 +150,13 @@ impl Model {
         Ok(())
     }
     fn change(&mut self, dir: &Path, change: Change) {
-        let Some(Inode::Dir { pending, .. }) = self.inodes.get_mut(&inode(dir)) else {
+        let Some(Inode::Dir {
+            pending, given_up, ..
+        }) = self.inodes.get_mut(&inode(dir))
+        else {
             panic!("the store wrote into an unknown folder")
         };
+        *given_up = false;
         pending.push(change);
         self.moment();
     }
@@ -187,6 +197,7 @@ fn empty() -> Inode {
     Inode::Dir {
         flushed: BTreeMap::new(),
         pending: vec![],
+        given_up: false,
     }
 }
 impl Disk for Power {
@@ -228,18 +239,28 @@ impl Disk for Power {
     }
     fn flush(&self, file: &File) -> std::io::Result<()> {
         self.on(|m| {
-            m.step()?;
+            let id = file.metadata()?.ino();
+            if let Err(e) = m.step() {
+                if let Some(Inode::Dir { given_up, .. }) = m.inodes.get_mut(&id) {
+                    *given_up = true;
+                }
+                return Err(e);
+            }
             let step = m.steps;
             let forgets = m.forgets == Some(step);
-            let (useful, folder) = match m.inodes.get_mut(&file.metadata()?.ino()).unwrap() {
+            let (useful, folder) = match m.inodes.get_mut(&id).unwrap() {
                 Inode::File { flushed, .. } => {
                     let useful = !*flushed;
                     *flushed |= !forgets;
                     (useful, false)
                 }
-                Inode::Dir { flushed, pending } => {
+                Inode::Dir {
+                    flushed,
+                    pending,
+                    given_up,
+                } => {
                     let useful = !pending.is_empty();
-                    if !forgets {
+                    if !forgets && !*given_up {
                         for change in pending.drain(..) {
                             change.apply(flushed);
                         }
@@ -318,6 +339,7 @@ impl Life<'_> {
     /// One command. Returns whether the run is finished.
     fn command(&self) -> Result<bool, String> {
         let mut store = Store::open_on(Box::new(self.disk.clone()), &self.state(), "owner")?;
+        self.disk.on(|m| m.opened.push(m.steps));
         self.disk.told(&store);
         let status = store.status();
         let done = match status["phase"].as_str().unwrap() {
@@ -546,18 +568,24 @@ fn a_run_survives_a_kill_and_a_later_power_cut() {
 #[test]
 fn no_flush_can_be_forgotten() {
     let whole = live(NEVER, None).0;
-    // Two folders and nine saved files with two flushes each.
-    assert_eq!(whole.useful.len(), 20);
+    // Two folders and nine saved files, and one more file for each of the four openings, with
+    // two flushes for each file.
+    assert_eq!(whole.useful.len(), 28);
     let mut cases: Vec<_> = whole
         .useful
         .iter()
         .map(|&(n, _)| (NEVER, Some(n)))
         .collect();
-    // A command that is killed before it flushed the folder leaves this to the next one.
-    // The first three prepare the folders. There is no record yet, so no next command either.
-    let folders = whole.useful.iter().filter(|(_, folder)| *folder).skip(3);
-    cases.extend(folders.map(|&(n, _)| (n..n + 1, Some(n + 1))));
-    assert_eq!(cases.len(), 28);
+    // A command that is killed before it flushed the folder leaves this to the next one, whose
+    // opening ends four steps later. An opening itself only repeats what is there already. The
+    // first three prepare the folders. There is no record yet, so no next command either.
+    let folders = whole
+        .useful
+        .iter()
+        .filter(|(n, folder)| *folder && !whole.opened.contains(n))
+        .skip(3);
+    cases.extend(folders.map(|&(n, _)| (n..n + 1, Some(n + 4))));
+    assert_eq!(cases.len(), 36);
     let unnoticed = Mutex::new(vec![]);
     each(cases, |model, _| {
         if survives(&model.moments, None).is_ok() {
@@ -565,8 +593,14 @@ fn no_flush_can_be_forgotten() {
         }
     });
     // Nothing is said or sent between saving the frozen context and the reservation, whose
-    // flush covers both. The same line of the store saves every other state.
-    assert_eq!(unnoticed.into_inner().unwrap(), [(NEVER, whole.pinned)]);
+    // flush covers both. An opening saves the same record again, so after a command that
+    // ended well it does not matter which of the two files stays.
+    let mut harmless: Vec<_> = whole.opened.into_iter().chain(whole.pinned).collect();
+    harmless.sort();
+    let mut unnoticed = unnoticed.into_inner().unwrap();
+    unnoticed.sort_by_key(|(_, forgets)| *forgets);
+    let harmless: Vec<_> = harmless.into_iter().map(|n| (NEVER, Some(n))).collect();
+    assert_eq!(unnoticed, harmless);
 }
 #[test]
 fn the_real_disk_really_flushes() {
