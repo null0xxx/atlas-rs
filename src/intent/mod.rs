@@ -4,12 +4,7 @@ use atlas_kernel::{execution, hosts::Local};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{
-    fs,
-    io::{self, Write},
-    os::unix::fs::MetadataExt,
-    path::Path,
-};
+use std::{fs, io, os::unix::fs::MetadataExt, path::Path};
 mod compile;
 mod review;
 type R<T> = Result<T, String>;

@@ -644,3 +644,78 @@ fn a_damaged_record_is_never_read_as_another_one() {
     let project = dir.path().join("project");
     assert!(Store::create(&state, &project, "owner", Id::digest(b"run")).is_err());
 }
+
+/// Saves a patch twice, as two reviews do, and repeats a save that failed. Then cuts the power
+/// at every step. Describes the first case in which a promised patch is missing or damaged.
+/// `told` is the number of the last save that was reported as done.
+fn broken_patch(fails: Range<usize>, forgets: Option<usize>) -> Option<String> {
+    const PATCHES: [&[u8]; 2] = [b"the earlier patch", b"the new and longer patch"];
+    let dir = tempfile::tempdir().unwrap();
+    let disk = Power::new(dir.path());
+    disk.on(|m| {
+        m.fails = fails.clone();
+        m.forgets = forgets;
+        m.moment();
+    });
+    for (told, bytes) in (1..).zip(PATCHES) {
+        let saved = (0..3).find_map(|_| {
+            let saved = save_file_on(&disk, dir.path(), "candidate.patch", bytes);
+            // Without a power cut the earlier patch is still there too.
+            let now = fs::read(dir.path().join("candidate.patch")).ok();
+            assert!(told == 1 || PATCHES.iter().any(|p| now.as_deref() == Some(*p)));
+            saved.ok()
+        });
+        let saved = saved.unwrap();
+        assert_eq!(fs::read(saved.path()).unwrap(), bytes);
+        disk.on(|m| {
+            m.told = Some(told);
+            m.moment();
+        });
+    }
+    let model = disk.on(std::mem::take);
+    assert!(fails.is_empty() || model.steps > 8, "no step failed");
+    let whole = PATCHES.map(|p| Some(Node::File(p.to_vec())));
+    for moment in &model.moments {
+        let allowed = match moment.told {
+            None => vec![None, whole[0].clone()],
+            Some(1) => whole.to_vec(),
+            _ => vec![whole[1].clone()],
+        };
+        for node in &moment.left {
+            let Node::Dir(names) = node else {
+                panic!("the session is a folder")
+            };
+            let left = names.get(std::ffi::OsStr::new("candidate.patch")).cloned();
+            if !allowed.contains(&left) {
+                return Some(format!("after review {:?}: {left:?}", moment.told));
+            }
+        }
+    }
+    None
+}
+#[test]
+fn a_patch_survives_a_power_cut() {
+    assert_eq!(broken_patch(NEVER, None), None);
+    // Each of the eight steps fails once, and each pair of neighbours. The review reports it
+    // and is repeated.
+    for fails in (1..=8).flat_map(|n| [n..n + 1, n..n + 2]) {
+        assert_eq!(broken_patch(fails.clone(), None), None, "{fails:?} fail");
+    }
+}
+#[test]
+fn no_flush_of_a_patch_can_be_forgotten() {
+    for flush in [2, 4, 6, 8] {
+        assert!(broken_patch(NEVER, Some(flush)).is_some(), "flush {flush}");
+    }
+}
+#[test]
+fn a_file_is_only_saved_directly_in_the_flushed_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("sub")).unwrap();
+    let elsewhere = dir.path().join("sub/x");
+    for name in ["sub/x", elsewhere.to_str().unwrap(), "../x", "..", "x/", ""] {
+        assert!(save_file(dir.path(), name, b"").is_err(), "{name:?}");
+    }
+    assert!(!elsewhere.exists());
+    save_file(dir.path(), "x", b"").unwrap();
+}

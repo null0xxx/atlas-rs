@@ -8,6 +8,7 @@ use crate::{
     router::{Answer, Backend, Bill, Failure, Invocation, Receipt, Ticket},
     weave::Permit,
 };
+pub use disk::Saved;
 use disk::{Disk, Linux};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -132,6 +133,14 @@ fn lock(dir: &Path) -> Result<Lock, String> {
 /// Both survive a power cut, otherwise the record could disappear together with them.
 pub fn create_session(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
     disk::session(&Linux, dir, name, bytes).map_err(io)
+}
+/// Saves a private file in an existing folder. What had this name before stays until the new
+/// file is complete. After an error either of the two can be there.
+pub fn save_file(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<Saved> {
+    save_file_on(&Linux, dir, name, bytes)
+}
+fn save_file_on(disk: &dyn Disk, dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<Saved> {
+    disk::save(disk, dir, &File::open(dir)?, name, bytes)
 }
 impl State {
     fn overrun(&self) -> bool {
