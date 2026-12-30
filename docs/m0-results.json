@@ -1,4 +1,268 @@
 {
+  "git_exclusion": {
+    "answer": "no",
+    "evidence": {
+      "git": "git version 2.55.0",
+      "interrupted": {
+        "files": {
+          "data": "candidate",
+          "head_at_tip": false,
+          "lock": true,
+          "status": [
+            " M data",
+            "?? added"
+          ]
+        },
+        "index": {
+          "data": "candidate",
+          "head_at_tip": false,
+          "lock": true,
+          "status": [
+            " M data",
+            "?? added"
+          ]
+        },
+        "locked": {
+          "data": "base",
+          "head_at_tip": false,
+          "lock": true,
+          "status": []
+        },
+        "ref": {
+          "data": "candidate",
+          "head_at_tip": true,
+          "lock": true,
+          "status": [
+            "D  added",
+            "MM data",
+            "D  ignored",
+            "?? added"
+          ]
+        }
+      },
+      "private_index": {
+        "files-add": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "files-commit": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "files-merge": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 1,
+          "head_is_tip": true
+        },
+        "files-reset": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "files-switch": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "index-add": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "index-commit": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "index-merge": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 1,
+          "head_is_tip": true
+        },
+        "index-reset": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "index-switch": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "locked-add": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "locked-commit": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "locked-merge": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 1,
+          "head_is_tip": true
+        },
+        "locked-reset": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "locked-switch": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "ref-add": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "ref-commit": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "ref-merge": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 0,
+          "head_is_tip": true
+        },
+        "ref-reset": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        },
+        "ref-switch": {
+          "clean": true,
+          "delivery": "merged",
+          "exit": 128,
+          "head_is_tip": true
+        }
+      },
+      "races": {
+        "editor": {
+          "branch": "main",
+          "clean": false,
+          "data": "editor",
+          "delivery": "merged",
+          "other_update_kept": false
+        },
+        "symbolic": {
+          "branch": "other",
+          "clean": false,
+          "data": "candidate",
+          "delivery": "refused: ref changed after writing",
+          "other_update_kept": false
+        },
+        "update": {
+          "branch": "main",
+          "clean": true,
+          "data": "base",
+          "delivery": "refused: ref",
+          "other_update_kept": true
+        }
+      },
+      "real_merge": {
+        "add": {
+          "branch": "main",
+          "clean": true,
+          "competing_exit": 128,
+          "data": "candidate",
+          "main_at_tip": true,
+          "merge_exit": 0
+        },
+        "commit": {
+          "branch": "main",
+          "clean": true,
+          "competing_exit": 128,
+          "data": "candidate",
+          "main_at_tip": true,
+          "merge_exit": 0
+        },
+        "merge": {
+          "branch": "main",
+          "clean": true,
+          "competing_exit": 1,
+          "data": "candidate",
+          "main_at_tip": true,
+          "merge_exit": 0
+        },
+        "reset": {
+          "branch": "main",
+          "clean": true,
+          "competing_exit": 128,
+          "data": "candidate",
+          "main_at_tip": true,
+          "merge_exit": 0
+        },
+        "switch": {
+          "branch": "main",
+          "clean": true,
+          "competing_exit": 128,
+          "data": "candidate",
+          "main_at_tip": true,
+          "merge_exit": 0
+        },
+        "symbolic": {
+          "branch": "other",
+          "clean": true,
+          "competing_exit": 0,
+          "data": "candidate",
+          "main_at_tip": false,
+          "merge_exit": 0
+        },
+        "unchecked_branch": {
+          "clean": false,
+          "head_at_tip": true,
+          "update_exit": 0
+        },
+        "update": {
+          "branch": "main",
+          "clean": true,
+          "competing_exit": 0,
+          "data": "candidate",
+          "main_at_tip": true,
+          "merge_exit": 128
+        },
+        "write": {
+          "branch": "main",
+          "clean": false,
+          "competing_exit": 0,
+          "data": "editor",
+          "main_at_tip": false,
+          "merge_exit": 1
+        }
+      }
+    },
+    "limits": [
+      "One interleaving per command. Detection is weaker than exclusion.",
+      "The editor wrote during checkout. This says nothing about other timings.",
+      "Recovery commands apply only to disposable fixtures with no other writers."
+    ]
+  },
   "root_usage": {
     "answer": "partly",
     "evidence": {
