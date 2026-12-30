@@ -31,13 +31,17 @@ pub enum Outcome {
     Passed,
     Failed,
     /// No conclusive result: cut off, damaged or unusable. If no attempt is
-    /// left, this gives the check up. A reply that is only late is not reported
-    /// yet, because it still counts when it arrives.
+    /// left, this gives the check up. While the contract still allows another
+    /// attempt, a reply that is only late is not reported yet, because it still
+    /// counts when it arrives. The end of the last one is reported.
     ///
-    /// After a pass of the same attempt it changes nothing: decision L5 lets a
-    /// complete reply count and does not say that a second one voids it. The
-    /// caller still reports that a damaged reply exists, decision V5. To
-    /// withdraw a pass, use [`Event::Unproved`].
+    /// Only the attempts of each check are counted here. If a number shared by
+    /// several checks is used up, the caller gives up every open check without a
+    /// running attempt in the same record, decision L5, with [`Event::Unproved`].
+    ///
+    /// After a pass of the same attempt it changes nothing, because a check
+    /// ends once, rule 20. The caller still reports that a damaged reply exists,
+    /// decision V5. To withdraw a pass, use [`Event::Unproved`].
     Inconclusive,
 }
 
@@ -51,8 +55,8 @@ pub enum Event {
     /// A fault known without an attempt of this judgement, for example from a
     /// damaged reply or from another run on the same project state.
     Fault { check: Check },
-    /// The check is given up, or new information shows that its pass proves
-    /// nothing.
+    /// An open check is given up, or new information shows that the pass of an
+    /// ended one proves nothing.
     Unproved { check: Check },
     /// The work ends here. Every open check is given up.
     End,

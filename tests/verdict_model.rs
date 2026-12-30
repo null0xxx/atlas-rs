@@ -326,9 +326,10 @@ fn commute<R: Rules>(state: &R, first: &Event, second: &Event) -> bool {
 }
 /// A pass shows: results, faults and doubts have the same effect in any order,
 /// because swapping two neighbours leads from any order to any other. The
-/// record decides about three things instead, decision L5: when an attempt
-/// begins, when the work ends, and whether the last attempt that is allowed was
-/// unusable before it gave a result, because the check is given up there.
+/// record decides about three things instead, rule 20 and decision L5: when an
+/// attempt begins, when the work ends, and whether the last attempt that is
+/// allowed was unusable before it gave a result, because the check is given up
+/// there.
 #[test]
 fn results_have_the_same_effect_in_any_order() {
     let same_attempt = |a: &Event, b: &Event| {
