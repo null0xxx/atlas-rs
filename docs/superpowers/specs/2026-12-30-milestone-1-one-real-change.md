@@ -1,6 +1,6 @@
 # Milestone 1 specification: one real change
 
-Status: **approved by the owner on 2026-12-30, together with starting group B of section 7.6 early. Reviewed twice by one independent reviewer, last corrections not checked again.** Written on 2026-12-30 against `master` at `ed271fd`, which holds the approved [architecture, version 2](2026-12-30-atlas-rs-architecture-v2.md). It replaces the draft that followed the first architecture. Nothing here is built.
+Status: **approved by the owner on 2026-12-30, together with starting group B of section 7.6 early. Reviewed twice by one independent reviewer, last corrections not checked again.** Written on 2026-12-30 against `master` at `ed271fd`, which holds the approved [architecture, version 2](2026-12-30-atlas-rs-architecture-v2.md). It replaces the draft that followed the first architecture. Nothing here is built. E5, T5, T6 and their lines in 5.4 and 7.1 were changed on the same day after X1 and X2 were measured. The owner approved these three changes in short form. An independent reviewer then found holes in the wording of E5 and T5, and both became stricter. That last wording was not reviewed again.
 
 **How to read it.** "Rule 7" is a rule of the architecture, "choice 12" a choice the owner approved, "N7" a case of the [notes](2026-12-30-atlas-rs-architecture-v2-notes.md) (numbered in section 7.3 in the order in which the notes list them). The architecture goes first: where this text differs from a rule, this text is wrong.
 
@@ -178,7 +178,12 @@ A line that lacks a part is not an example. It is reported and becomes a questio
 
 **E4. The report shows more than the value (N46, N55).** An operation counts only if the approved entry point itself was reached and the process ended as the example says, normally by default. A right value followed by a crash is a failure. If the entry point is missing and something else answered, there is no observation. Unexpected output is shown and is not a fault unless the example names the output.
 
-**E5. Missing interface (N4).** New behavior may be refused on the original because the named entry point is missing, but only if everything around it loads. How each language tells this from a broken build is **UNKNOWN X1**. Until it is answered for a language, such a criterion is unverified there.
+**E5. Missing interface (N4).** New behavior may be refused on the original because the entry point cannot be called there. For a function this needs two looks, with the same probe in the same environment:
+
+- **On the original** everything that the entry point loads must load, with the type check in TypeScript and a full build in Rust. The call is impossible because the name is not there or, in Python and Rust, because it does not take these arguments. TypeScript ignores an unknown argument at run time, so there the value of the original decides.
+- **On the candidate** the call is possible. The measured change added the line of the definition, and the original's text had no definition of this name at the same place, which means the same file and the same enclosing type. For an argument, the original's definition at that place would not have taken these arguments. Layout, defaults and Python annotations do not count, and neither do files that the project's build command writes. A definition that cannot be read at its line, such as one made by a macro call, is unclear.
+
+A pass shows that the entry point is new. It does not show that no older code did the same under another name or in another file. If the program itself catches a load failure, the first look may not see it, and the second look decides. If either look is unclear, the criterion is unverified. How a missing command or web address is told from a broken program is still **UNKNOWN X1**, and until it is measured such a criterion is unverified. The measurements are in [a missing function or a broken build](../../missing-interface.md).
 
 **E6. Sequences (N6).** `then` runs further steps on the same disposable copy, and `restart` starts a new process on it. Two changes at the same time, "exactly once" and limits on time or memory cannot be shown this way and are unverified.
 
@@ -228,9 +233,9 @@ A line that lacks a part is not an example. It is reported and becomes a questio
 | A test of the original that the command never runs | The approval names it and proposes a command that includes it. Otherwise it has no result, so the suite is missing |
 | A new test of the coder fails | Fault |
 
-**T5. What belongs to the tests (N5, N19).** The language profile lists test files, fixtures, stored snapshots and test configuration. The text of existing test items and of everything they share is frozen unless the contract contains a new one. New test items may be added, also in an existing test file or test module, if every existing item keeps its text and nothing shared changes. A new file that changes how existing tests run counts as a change of configuration. In Rust the existing content of a test module is frozen, and the program code in the same file is free. Where tests and code cannot be separated, the file counts as a test file, so changing its existing text needs approval, and its change is never "only tests". Rust documentation tests are **UNKNOWN X2**. A project whose command runs them stays unverified until X2 is answered.
+**T5. What belongs to the tests (N5, N19).** The language profile lists test files, fixtures, stored snapshots and test configuration. The text of existing test items and of everything they share is frozen unless the contract contains a new one. New test items may be added, also in an existing test file or test module, if every existing item keeps its text and nothing shared changes. A new file that changes how existing tests run counts as a change of configuration. In Rust the existing content of a test module is frozen, and the program code in the same file is free. Where tests and code cannot be separated, the file counts as a test file, so changing its existing text needs approval, and its change is never "only tests". The identity of a Rust documentation test is its file, its item, the exact text of its block, every attribute that contains `doc(test(...))`, whole, with its condition and the item on which it stands, and a count among equal blocks. The printed line only finds the block. A pass shows that rustdoc reported success for a block with this text. Blocks marked `no_run` or `compile_fail` are not executed, and a macro that the block calls may have changed. If the text of one such test cannot be read at its place, the suite is missing.
 
-**T6. Only tests (N52).** Everything outside the test items must be equal to the original. The new tests pass on the candidate and at least one fails in its assertion with the approved fault. A new test that also fails without the fault is a fault of the candidate. Telling an assertion from another error depends on **UNKNOWN X1**.
+**T6. Only tests (N52).** Everything outside the test items must be equal to the original. The new tests pass on the candidate. At least one fails with the approved fault, and that failure was raised by an assertion in what T5 counts as tests, and not in program code. A new test that also fails without the fault is a fault of the candidate. A test can catch a crash and then compare. The assertion is then real, so the report shows its message.
 
 **T7. Refactoring (N20).** Whether a change contains new behavior cannot be decided in general. Rust lists new public names, commands and addresses that no criterion covers. A new command or address makes the result Unverified. For each new name the correctness critic must answer whether it is new behavior or only moved code. New behavior, or no answer, makes the result Unverified. The report names all of them.
 
@@ -398,9 +403,9 @@ Accepted when each model passes and each deliberately wrong variant fails. A pas
 
 | Check | A pass shows | It does not show |
 | --- | --- | --- |
-| Criterion with an example | The frozen rule refused the original and accepted the candidate, or accepted both for unchanged behavior | That the example says everything the person meant, or that the program does not recognize the example |
+| Criterion with an example | The frozen rule refused the original and accepted the candidate, or accepted both for unchanged behavior. For a new entry point: it could not be called on the original, and its definition is new (E5) | That the example says everything the person meant, or that the program does not recognize the example |
 | Custom probe | This program reported this value | That it observes what its description says |
-| Only tests | At least one new test fails in its assertion with this fault | Anything about other faults |
+| Only tests | At least one new test passes without this fault and fails with it, by an assertion in a test | Anything about other faults, or that the assertion looked at a value and not at a caught crash |
 | Structural fact | The named relation is absent | That the design is better |
 | Suite | The frozen command ran on this candidate, and every named test met its fate | That the code is right, or that the report was not forged by code running beside it |
 | Scope | Rust measured no change outside the approved paths | That the change is needed or harmless |
@@ -442,8 +447,8 @@ Twelve tasks cannot show that Atlas RS is better, only that something is wrong. 
 | Q2 suites offline | Stand as written | That language or kind of project leaves milestone 1, and "one correct Ready in each language" cannot be reached. The owner decides again |
 | Q3 Git | A yes in the host may accept, if X6 allows it | `atlas accept` in the terminal, with the sentence about the short moment |
 | K kernel | The old reducer keeps its use, and the method is known to work | Its fault is repaired first. K1 is checked by itself in both cases |
-| X1 missing interface | New behavior and only-tests can become Ready | They stay Unverified in that language |
-| X2 documentation tests | Rust projects with them are supported | They stay Unverified |
+| X1 missing interface | **Answered for functions** in the three languages, with E5 and T6 as written. Open for commands and web addresses | They stay Unverified |
+| X2 documentation tests | **Answered: yes**, by their text (T5) | They stay Unverified |
 | X3, X4 | Numbers in L1 and L8 are corrected | Same |
 | X5, X7 | Work goes on | Section 4.1 |
 | X6 person's message | Approval inside Claude Code | Terminal. If the model can also start `/atlas` by itself, this is named as a risk that costs at most the allowance |
