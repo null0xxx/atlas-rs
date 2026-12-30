@@ -87,7 +87,7 @@ fn lightweight_scout_only_by_grant() {
 }
 struct Fake(u8);
 impl Backend for Fake {
-    fn call(&mut self, t: &Ticket, id: Id, _: &str) -> Result<Answer, String> {
+    fn call(&mut self, t: &Ticket, id: Id, _: &str) -> Result<Answer, Failure> {
         if self.0 == 1 {
             return Err("unavailable".into());
         }

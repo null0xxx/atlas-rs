@@ -134,7 +134,7 @@ impl router::Backend for &mut Host<'_> {
         t: &router::Ticket,
         request: Id,
         prompt: &str,
-    ) -> Result<router::Answer, String> {
+    ) -> Result<router::Answer, router::Failure> {
         if t.host != router::Host::Claude || t.model != "claude-sonnet-5-6" {
             return Err("unsupported Claude profile".into());
         }

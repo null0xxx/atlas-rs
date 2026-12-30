@@ -51,6 +51,49 @@ The last column says in which milestone the row is completed. `docs/parity.md` s
 | Reading old v5 run folders | Proposal: v5 finishes its own runs | 5 |
 | New, not in v5: protected projects | Rule 26 | 4 |
 
+### Rows added by the census
+
+The owner accepted these rows and details on 2026-12-30, from the [census of v5](../../census-v5.md). They continue the rows above, which are V1 to V42 in their order. **Asked** means that v5 only asks it of the model in a skill text. Paths are paths of v5, and `SKILL.md` is `skills/atlas/SKILL.md`. **M** was measured, **R** read.
+
+| | v5 | Atlas RS | Milestone | Evidence |
+| --- | --- | --- | --- | --- |
+| V43 | If this session owns exactly one unfinished run, that one continues. Otherwise the person chooses. Without a person nothing continues unless the caller names the run. Asking and listing are asked. A run of another session only after a yes. A new request leaves the others alone | Same, chosen by the name of the run, and other open runs are always named | 2 | `resume.py:75`, `atlasrun.py:893` (M) |
+| V44 | Weave: a plan that is too large, overlaps, has a cycle or gives a criterion to no part becomes one ordinary run | Same, and the approval says why the split was given up | 2 | `planstage.py:63`, `:103` (M) |
+| V45 | Weave: a lost worker gets one second attempt. When a part fails, independent parts continue, its dependents do not start, and every unfinished part is named. A part that waits for an answer ends as failed | Same, but a part continues after the answer, and the whole is never Ready while one is open | 2 | `scheduler.py:374` (R) |
+| V46 | `ping` or an empty request answers that Atlas is loaded and starts nothing (asked) | Answered by the program: version, host, place | 1, all hosts in 5 | `skills/atlas/SKILL.md:22` (R) |
+| V47 | OpenCode: a version that is too old or cannot be read is refused. Codex: a role whose sandbox did not start is refused even if the host reports success, recognized by phrases never tested on a real failure | Both on every host, before the first call and after each one | 1, all hosts in 5 | `opencode_version.py:94`, `codex_roles.py:180` (R) |
+| V48 | Codex: roles run without the person's own MCP servers, plugins, hooks, nested agents, `OPENAI_API_KEY` and `CODEX_API_KEY`. Every other secret in the environment still reaches the role | On every host, with a list of what may pass instead of what may not | 1, all hosts in 5 | `codex_roles.py:264` (R) |
+| V49 | Codex, OpenCode and Antigravity: a project that contains the running Atlas installation, or lies in it, is refused, so that it cannot change its own judge. Claude Code has no such check | On every host, for the program and its data folder | 1 | `pluginroot.py:104` (R) |
+| V50 | A hint (asked) when a critic's review took under 20 seconds or read less than half of its material. Silent when the host states neither time nor tokens | Same hint, never blocking | 2 | `dispatchlog.py:614` (R) |
+
+### Details that a row must keep
+
+A row above is not complete while its detail is missing.
+
+| | Row | Detail to add | Milestone | Evidence |
+| --- | --- | --- | --- | --- |
+| W1 | V13 | The quality critic gets the project's own standards files (`CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `STYLEGUIDE.md`, `docs/standards/` and others) and 12 general smells, and does not see the request. All of it is asked. That the project's standards win is written in v5 only in a text the critic never receives. No code of v5 calls the function that collects these files and the skill text does not name it, so it depends on the model. Atlas RS collects them itself and tells the critic | 1 | `review_axis.py:131` (R) |
+| W2 | V35, V1 | Plan, change, findings and record can be opened as files and never appear in Git. In v5 `.atlas/` does appear when it starts in a linked worktree or a subfolder and never ran at the main folder (M). `verify_cmd:`, `success:`, `scope:` and the limits in a request are understood | 1 | `atlasrun.py:178` (M), `SKILL.md:357` (R) |
+| W3 | V31 | A finding must name a file of the change, or a criterion, else it goes back once with the reason | 1 | `quality.py:209` (M) |
+| W4 | V3, V4 | A closed, empty or unclear answer is never a yes. In v5 only asked, in Atlas RS enforced | 1 | `SKILL.md:656`, `:1419` (R) |
+| W5 | V1 | All questions that are ready come together, each with a recommendation. Facts are looked up and not asked. Dependent questions come later. After the last answer v5 sums up what was agreed and waits for a yes. In Atlas RS the approval before the code must show that summary | 1 | `grilling_state.py:13` (R) |
+| W6 | V8, V9 | Terms written as `**Term**:` in `GLOSSARY.md`, `GLOSSARY-MAP.md` and `CONTEXT.md` enter the digest of the scout. The first question marked `external-fact question:` is recorded as without evidence. Atlas RS adds unmarked questions and shows them to the person | 2 | `grounding.py:75`, `:181`, `atlasrun.py:252` (M for terms) |
+| W7 | V26 | Skills are chosen also by kind of work: repair and refactoring change the choice, everything else gets `tdd` | 2 | `activation_contract.py:86` (R) |
+| W8 | V7 | v5 still runs tests on a Linux computer without cgroup or bubblewrap and names the weaker limit. **Atlas RS refuses there on purpose** and names what is missing before any call | 1 | `proccap.py:143` (M) |
+| W9 | V2 | Every assumption made without the person stands in the final report (recorded by the program, the report is asked) | 1 | `SKILL.md:1326` (R) |
+| W10 | V33 | After the coder ran out of time, the same large task is not given out again. It is made smaller, or the run ends and says why | 2 | `SKILL.md:1445` (R, only asked of the model) |
+| W11 | V38 | Preview without change. Choice of hosts, version and place. Nothing that is not proven to belong to Atlas is overwritten or removed. A repeated installation changes nothing. A killed one can be repaired. What was left in place is named | 5 | `atlasctl.py:187`, `:1100`, `:1267`, `:1288`, `:1402` (R) |
+| W12 | V38, V40 | Taking over from an older version moves only its own entries into a backup (nothing is moved on Claude Code), and each command is listed once (v5 checks this by hand or in its acceptance test, not during installation). Atlas RS uses the same three names, so a v5 kept for old runs needs another name | 5 | `atlasctl.py:506`, `runtime_discovery.py:177` (R) |
+| W13 | V32 | Codex: model and effort per role, with defaults. OpenCode: a script that the person runs tries ranked models with a real call until one answers, once for strong and once for fast roles. Claude Code and Antigravity: fixed. Atlas RS: choice per role everywhere, never a silent replacement | 2, all hosts in 5 | `codex_roles.py:485`, `opencode_tiers.py:163` (R) |
+| W14 | V21 | The combined check names tests that pass alone and fail together (only with JUnit XML, else the suite as a whole), files that two parts changed and a part whose change does not apply. A fourth critic reads the seams | 2 | `differential.py:13`, `integrate.py:15` (R) |
+| W15 | V13 | A review that says no without a High or Critical finding, also to a single question, is not a pass. In v5 it goes back once, and if it stays so it blocks. In Atlas RS it goes back once. If it stays so, the review is missing: the result is never Ready, and the report shows the no | 1 | `floorsynth.py:475` (R) |
+| W16 | V7 | A stopped test run says why: memory limit (certain or probable, only with cgroup), time limit, no passing test counted, or ordinary failure, and names the limit. Without it the person sees a red run with empty output | 1 | `floorsynth.py:166` (R) |
+| W17 | V3 | After the freeze the program refuses any change of request, criteria, scope, test command, starting point, kind of work and limits, so that a run cannot weaken its own test. v5 forgets one field: whether a person is there. The contract of Atlas RS must hold that one too | 1 | `run_ledger.py:51`, `:1083` (M) |
+| W18 | V15 | A starting point that Git can no longer find ends the run as not verified, before any critic judges a partial change | 1 | `atlasrun.py:368` (R) |
+| W19 | V7 | A limit outside 256 to 8,192 MiB or 60 to 3,600 seconds is refused and not adjusted. The coder is told the limits of the run and can test under the same ones (asked) | 1 | `runlimits.py` (R) |
+| W20 | V4, V35 | The final report says why a change is not verified, which blocking findings remain and where the change and the complete patch lie (asked) | 1 | `atlasrun.py:379` (R) |
+| W21 | V11, V13 | Roles start only with enough free memory: 3 GB before the coder, and below that the critics one after another (asked) | 1 | `SKILL.md:706`, `:965` (R) |
+
 ## 2. Cases that a specification must decide and test
 
 | Milestone | Rule | Case |

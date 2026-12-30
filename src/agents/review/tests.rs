@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     recovery::{Durable, Store},
-    router::{Answer, Backend, Host, Invocation, Policy, Router, Ticket, Usage},
+    router::{Answer, Backend, Failure, Host, Invocation, Policy, Receipt, Router, Ticket, Usage},
     weave::Permit,
 };
 use Role::*;
@@ -49,14 +49,14 @@ impl Backend for Desk<'_> {
     fn capacity(&self, ready: usize) -> Result<Permit, String> {
         Ok(Permit::of(ready.min(self.width)))
     }
-    fn call(&mut self, _: &Ticket, _: Id, _: &str) -> Result<Answer, String> {
+    fn call(&mut self, _: &Ticket, _: Id, _: &str) -> Result<Answer, Failure> {
         unreachable!()
     }
     fn deliver(
         &mut self,
         _: usize,
         work: &[Invocation<'_>],
-        save: &mut dyn FnMut(Answer) -> Result<(), String>,
+        save: &mut dyn FnMut(Receipt) -> Result<(), String>,
     ) -> Result<(), String> {
         self.batches
             .borrow_mut()
@@ -67,8 +67,8 @@ impl Backend for Desk<'_> {
             self.prompts.borrow_mut().push(p.to_string());
             match self.bodies.get(&t.role).cloned() {
                 Some(None) => lost = Err("lost".to_string()),
-                Some(Some(body)) => save(answer(t, *id, p, body))?,
-                None => save(answer(t, *id, p, "{}".into()))?,
+                Some(Some(body)) => save(Ok(answer(t, *id, p, body)))?,
+                None => save(Ok(answer(t, *id, p, "{}".into())))?,
             }
         }
         lost
