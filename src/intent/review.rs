@@ -1,7 +1,10 @@
 //! Hand a finished candidate to a person as a patch, and check what they applied.
 //! The project is only read. `git apply` is the person's own step.
 use super::*;
-use atlas_kernel::agents::proof::{Finished, Verdict};
+use atlas_kernel::{
+    agents::proof::{Finished, Verdict},
+    recovery::{Saved, save_file},
+};
 use std::process::Command;
 
 struct Session {
@@ -41,6 +44,15 @@ const APPLY: [&str; 6] = [
     "apply",
     "-p1",
 ];
+/// Changes the project with a patch, so it takes one that a power cut cannot remove.
+fn command(root: &str, reverse: &str, patch: &Saved) -> R<String> {
+    Ok(format!(
+        "git -C {} {}{reverse} {}",
+        crate::native::quote(Path::new(root))?,
+        APPLY.join(" "),
+        crate::native::quote(patch.path())?
+    ))
+}
 pub(super) fn review(dir: &str) -> R<u8> {
     let s = open(dir)?;
     let (copy, _) = execution::frozen_project(Path::new(&s.request.root))?;
@@ -60,15 +72,9 @@ pub(super) fn review(dir: &str) -> R<u8> {
     let before = read()?;
     let tests = s.finished.prove(copy.path(), &input.job)?;
     let patch = patch(&files, &before, &read()?)?;
-    // Replace the name itself, so an existing link is never followed. A refused review keeps
-    // an earlier patch, because it may still be needed to reverse the change.
-    let target = s.dir.join("candidate.patch");
-    let mut staged = tempfile::NamedTempFile::new_in(&s.dir).map_err(io)?;
-    staged
-        .write_all(&patch)
-        .and_then(|_| staged.as_file().sync_all())
-        .map_err(io)?;
-    staged.persist(&target).map_err(|e| io(e.error))?;
+    // The name itself is replaced, so an existing link is never followed. A refused review
+    // keeps an earlier patch, because it may still be needed to reverse the change.
+    let saved = save_file(&s.dir, "candidate.patch", &patch)?;
     let findings: Vec<_> = s.card["findings"]
         .as_array()
         .ok_or("missing findings")?
@@ -81,21 +87,13 @@ pub(super) fn review(dir: &str) -> R<u8> {
         .iter()
         .map(|r| json!({"file":format!("scripts/{}", r.file),"source":r.regression}))
         .collect();
-    let command = |reverse: &str| -> R<String> {
-        Ok(format!(
-            "git -C {} {}{reverse} {}",
-            crate::native::quote(Path::new(&s.request.root))?,
-            APPLY.join(" "),
-            crate::native::quote(&target)?
-        ))
-    };
     println!(
         "{}",
         serde_json::to_string_pretty(&json!({
             "type":"atlas.review.v1","project":s.request.root,"request":s.request.text,
-            "patch":{"path":target,"sha256":hex(&Id::digest(&patch).0)},"files":files,
+            "patch":{"path":saved.path(),"sha256":hex(&Id::digest(&patch).0)},"files":files,
             "tests":tests,"findings":findings,"regressions":regressions,
-            "apply":command("")?,"undo":command(" -R")?,"applied":false
+            "apply":command(&s.request.root, "", &saved)?,"undo":command(&s.request.root, " -R", &saved)?,"applied":false
         }))
         .map_err(|_| "encoding")?
     );
