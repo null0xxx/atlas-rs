@@ -27,8 +27,8 @@ use Cell::*;
 struct Model {
     cells: [Cell; 3],
     trees: Vec<u8>,
-    // The last issued lease per check can be used as a stale report.
-    issued: [bool; 3],
+    // Distinguish first starts from starts with a real retired lease.
+    retired: [bool; 3],
     retries: u8,
     tokens: u64,
     drafting: bool,
@@ -92,14 +92,16 @@ impl Model {
                 }
                 next.tokens -= 100;
                 next.cells[i] = Running;
-                next.issued[i] = true;
             }
-            Step::Finish(i, finding) if live && self.cells[i] == Running => match finding {
-                Finding::Unknown => next.suspended = true,
-                Finding::Infrastructure => next.cells[i] = Retry,
-                Finding::Fail => next.cells[i] = Failed,
-                _ => next.cells[i] = Passed,
-            },
+            Step::Finish(i, finding) if live && self.cells[i] == Running => {
+                next.retired[i] = true;
+                match finding {
+                    Finding::Unknown => next.suspended = true,
+                    Finding::Infrastructure => next.cells[i] = Retry,
+                    Finding::Fail => next.cells[i] = Failed,
+                    _ => next.cells[i] = Passed,
+                }
+            }
             Step::Accept if phase == Ready => next.approved = true,
             _ => return None,
         }
@@ -185,7 +187,7 @@ fn explore() -> Evidence {
     let initial = Model {
         cells: [Open; 3],
         trees: vec![],
-        issued: [false; 3],
+        retired: [false; 3],
         retries: 0,
         tokens: 10000,
         drafting: false,
@@ -199,6 +201,25 @@ fn explore() -> Evidence {
         assert_eq!(before.phase(), m.phase(), "F3 phase {m:?}");
         assert_eq!(before.remaining_tokens(), m.tokens, "LAW IV");
         counts.states += 1;
+        for (i, check) in VARIABLE.iter().enumerate() {
+            assert_eq!(
+                m.retired[i],
+                history
+                    .iter()
+                    .any(|e| matches!(e.action, Report {check:c,..} if c == *check))
+            );
+            if let Some(lease) = before.lease(*check) {
+                let first = history
+                    .iter()
+                    .rposition(|e| matches!(e.action, StartCheck{check:c,..} if c == *check))
+                    .unwrap();
+                assert_eq!(
+                    lease,
+                    history.get(first + 1).map_or(before.head(), |e| e.previous),
+                    "F9 lease identifies its own start"
+                );
+            }
+        }
         let mut steps = vec![Step::Draft, Step::Accept, Step::OldHead];
         for tree in 6..=6 + m.trees.len() as u8 {
             steps.push(Step::SubmitTree(tree));
