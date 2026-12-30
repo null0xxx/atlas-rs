@@ -11,10 +11,11 @@ use atlas_kernel::{
 /// Two reviews, because one can be given up while another has a High finding.
 const CHECKS: [(&str, [&str; 3]); 4] = [
     ("Test suite", ["passed", "**failed**", "no result"]),
-    ("First review", ["no High", "**High finding**", "given up"]),
-    ("Second review", ["no High", "**High finding**", "given up"]),
+    ("First review", ["no High", "**High finding**", GIVEN_UP]),
+    ("Second review", ["no High", "**High finding**", GIVEN_UP]),
     ("Network command", ["passed", "**failed**", "cut off"]),
 ];
+const GIVEN_UP: &str = "given up";
 const PASSED: usize = 0;
 const FAILED: usize = 1;
 
@@ -27,7 +28,7 @@ fn result(i: usize, end: usize) -> Event {
     let outcome = match end {
         PASSED => Outcome::Passed,
         FAILED => Outcome::Failed,
-        _ if CHECKS[i].1[end] == "given up" => return Event::Unproved { check: check(i) },
+        _ if CHECKS[i].1[end] == GIVEN_UP => return Event::Unproved { check: check(i) },
         _ => Outcome::Inconclusive,
     };
     Event::Report { attempt, outcome }
@@ -96,7 +97,9 @@ fn table() -> String {
         Generated from the rules in `src/verdict.rs` by `tests/verdict_table.rs`. Do not edit it by hand. \
         To write it again, run `WRITE_VERDICTS=1 cargo test --locked --test verdict_table`.\n\n\
         Four required checks stand for all others. Each one ends as passed, failed or missing, which gives 81 combinations. \
-        Every row was reached in all 24 orders in which the four results can arrive.\n\n\
+        Every row was reached in all 24 orders in which the four results can arrive. \
+        Not shown: a check can also be missing and have a fault, for example a given-up review with a late High finding. \
+        That is Blocked, and the report names it as both.\n\n\
         1. A known fault gives **Blocked**. Rows: {}.\n\
         2. Otherwise anything missing gives **Unverified**. Rows: {}.\n\
         3. Otherwise it is **Ready**. Rows: {}.\n\n| Verdict |",
@@ -121,5 +124,18 @@ fn the_table_in_the_repository_is_what_the_rules_say() {
         std::fs::write(path, &table).unwrap();
     }
     let kept = std::fs::read_to_string(path).unwrap_or_default();
-    assert!(kept == table, "docs/verdicts.md is out of date");
+    assert_eq!(difference(&kept, &table), None, "docs/verdicts.md is old");
+}
+/// The first line that differs, or that only one of the two has.
+fn difference(kept: &str, table: &str) -> Option<usize> {
+    let (kept, table): (Vec<_>, Vec<_>) = (kept.lines().collect(), table.lines().collect());
+    (0..kept.len().max(table.len())).find(|n| kept.get(*n) != table.get(*n))
+}
+#[test]
+fn a_planted_verdict_in_the_table_is_found() {
+    let table = table();
+    let planted = table.replacen("| Unverified |", "| Ready |", 1);
+    let shorter = table.trim_end().rsplit_once('\n').unwrap().0;
+    assert!(difference(&planted, &table).is_some());
+    assert!(difference(shorter, &table).is_some());
 }

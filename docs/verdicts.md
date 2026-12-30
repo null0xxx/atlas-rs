@@ -2,7 +2,7 @@
 
 Generated from the rules in `src/verdict.rs` by `tests/verdict_table.rs`. Do not edit it by hand. To write it again, run `WRITE_VERDICTS=1 cargo test --locked --test verdict_table`.
 
-Four required checks stand for all others. Each one ends as passed, failed or missing, which gives 81 combinations. Every row was reached in all 24 orders in which the four results can arrive.
+Four required checks stand for all others. Each one ends as passed, failed or missing, which gives 81 combinations. Every row was reached in all 24 orders in which the four results can arrive. Not shown: a check can also be missing and have a fault, for example a given-up review with a late High finding. That is Blocked, and the report names it as both.
 
 1. A known fault gives **Blocked**. Rows: 65.
 2. Otherwise anything missing gives **Unverified**. Rows: 15.

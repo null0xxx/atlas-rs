@@ -23,18 +23,20 @@ pub enum Verdict {
     Blocked,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Outcome {
     Passed,
     Failed,
-    /// No conclusive result: cut off, damaged or unusable.
+    /// No conclusive result: cut off, damaged or unusable. If no attempt is
+    /// left, this gives the check up. A reply that is only late is not reported
+    /// yet, because it still counts when it arrives.
     Inconclusive,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
     /// An attempt is about to start. While another one still runs, this one
-    /// replaces it: from now on only the new attempt can end the check.
+    /// replaces it: from now on only the new attempt can fulfil the check.
     Begin { check: Check, attempt: Id },
     /// The result of an attempt, in time or late.
     Report { attempt: Id, outcome: Outcome },
@@ -64,7 +66,6 @@ pub enum Refusal {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Progress {
     Open,
-    Running(Id),
     Done,
     Missing,
 }
@@ -75,10 +76,12 @@ struct Duty {
     progress: Progress,
     fault: bool,
     attempts_left: u8,
+    /// The only attempt that can still fulfil an open check.
+    latest: Option<Id>,
 }
 impl Duty {
     fn is_open(&self) -> bool {
-        matches!(self.progress, Progress::Open | Progress::Running(_))
+        self.progress == Progress::Open
     }
 }
 
@@ -109,6 +112,7 @@ impl Judgement {
                 },
                 fault: false,
                 attempts_left,
+                latest: None,
             });
         }
         if duties.is_empty() {
@@ -124,8 +128,8 @@ impl Judgement {
         match event {
             Event::Begin { check, attempt } => self.begin(check, *attempt)?,
             Event::Report { attempt, outcome } => self.report(*attempt, *outcome)?,
-            Event::Fault { check } => self.known(check).fault = true,
-            Event::Unproved { check } => self.known(check).progress = Progress::Missing,
+            Event::Fault { check } => self.duty_or_new(check).fault = true,
+            Event::Unproved { check } => self.duty_or_new(check).progress = Progress::Missing,
             Event::End => {
                 for duty in self.duties.values_mut().filter(|d| d.is_open()) {
                     duty.progress = Progress::Missing
@@ -150,13 +154,13 @@ impl Judgement {
             .attempts_left
             .checked_sub(1)
             .ok_or(Refusal::NoAttemptLeft)?;
-        duty.progress = Progress::Running(attempt);
+        duty.latest = Some(attempt);
         self.attempts.insert(attempt, check.clone());
         Ok(())
     }
 
-    /// A failure counts from every attempt, also from a replaced or repeated
-    /// one. Anything else counts only from the attempt that is still awaited.
+    /// A failure counts from every attempt, whenever it arrives. Anything else
+    /// counts only from the latest attempt of a check that is still open.
     fn report(&mut self, attempt: Id, outcome: Outcome) -> Result<(), Refusal> {
         let duty = self
             .attempts
@@ -164,7 +168,7 @@ impl Judgement {
             .and_then(|check| self.duties.get_mut(check))
             .ok_or(Refusal::UnknownAttempt)?;
         duty.fault |= outcome == Outcome::Failed;
-        if duty.progress == Progress::Running(attempt) {
+        if duty.is_open() && duty.latest == Some(attempt) {
             duty.progress = match outcome {
                 Outcome::Passed | Outcome::Failed => Progress::Done,
                 Outcome::Inconclusive if duty.attempts_left > 0 => Progress::Open,
@@ -176,11 +180,12 @@ impl Judgement {
 
     /// Adverse information may concern something that nobody required before,
     /// such as a new command that no criterion covers. It is never refused.
-    fn known(&mut self, check: &Check) -> &mut Duty {
+    fn duty_or_new(&mut self, check: &Check) -> &mut Duty {
         self.duties.entry(check.clone()).or_insert(Duty {
             progress: Progress::Done,
             fault: false,
             attempts_left: 0,
+            latest: None,
         })
     }
 

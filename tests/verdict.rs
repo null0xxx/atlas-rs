@@ -116,6 +116,28 @@ fn a_replaced_reply_fulfils_nothing_and_its_finding_still_counts() {
         assert_eq!(names(j.missing()), ["security"]);
     }
 }
+/// L5: a complete reply counts until a replacement or giving up is recorded.
+#[test]
+fn an_unusable_reply_leaves_its_attempt_awaited() {
+    let mut j = judge(&[("security", 3)]);
+    begin(&mut j, "security", 1);
+    report(&mut j, 1, Inconclusive);
+    report(&mut j, 1, Passed);
+    assert_eq!(j.verdict(), Some(Ready));
+
+    let mut j = judge(&[("security", 3)]);
+    begin(&mut j, "security", 1);
+    report(&mut j, 1, Inconclusive);
+    report(&mut j, 1, Failed);
+    refuse(&mut j, start("security", 2), Ended);
+    assert_eq!(j.verdict(), Some(Blocked));
+
+    let mut j = judge(&[("security", 1)]);
+    begin(&mut j, "security", 1);
+    report(&mut j, 1, Inconclusive);
+    report(&mut j, 1, Passed);
+    assert_eq!(j.verdict(), Some(Unverified), "given up, none was left");
+}
 #[test]
 fn new_information_only_makes_a_verdict_worse() {
     let mut j = judge(&[("quality", 1), ("example", 1)]);

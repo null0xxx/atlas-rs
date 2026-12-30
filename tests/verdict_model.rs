@@ -21,10 +21,15 @@ struct World {
     names: &'static [&'static str],
     attempts: u8,
 }
-/// Every kind of check once: replaced, single, never allowed, never required.
-/// Two small worlds stand for a large one, because checks share only the list
-/// of known attempts and the verdict.
-static WORLDS: [World; 2] = [
+/// Every kind of check once: replaced, single, never allowed, never required,
+/// and one with an attempt between its first and its last. More checks or more
+/// attempts than these are not explored.
+static WORLDS: [World; 3] = [
+    World {
+        required: &[("review", 3)],
+        names: &["review"],
+        attempts: 3,
+    },
     World {
         required: &[("review", 2), ("suite", 1)],
         names: &["review", "suite"],
@@ -74,20 +79,17 @@ impl Rules for Judgement {
     }
 }
 
-/// What happened, and nothing worked out from it.
+/// What happened. Progress and verdict are worked out from it when asked.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct Model {
     world: &'static World,
     began: BTreeMap<&'static str, Vec<Id>>,
-    /// The first answer of an attempt that nobody had replaced or given up.
-    answered: BTreeMap<Id, u8>,
+    /// Answers of the latest attempt while its check was open.
+    answered: BTreeMap<Id, BTreeSet<Outcome>>,
     failed_attempts: BTreeSet<Id>,
     faults_told: BTreeSet<&'static str>,
     given_up: BTreeSet<&'static str>,
 }
-const PASS: u8 = 0;
-const FAIL: u8 = 1;
-const NOTHING: u8 = 2;
 impl Model {
     fn most(&self, name: &str) -> Option<usize> {
         let (_, most) = self.world.required.iter().find(|(n, _)| *n == name)?;
@@ -97,9 +99,11 @@ impl Model {
         self.began.get(name).map_or(&[], Vec::as_slice)
     }
     fn conclusive(&self, name: &str) -> bool {
-        self.attempts(name)
+        let answers = self
+            .attempts(name)
             .iter()
-            .any(|a| matches!(self.answered.get(a), Some(&PASS | &FAIL)))
+            .filter_map(|a| self.answered.get(a));
+        answers.flatten().any(|o| *o != Outcome::Inconclusive)
     }
     fn is_missing(&self, name: &str) -> bool {
         let used_up = self.most(name).is_some_and(|most| {
@@ -152,18 +156,10 @@ impl Rules for Model {
                 else {
                     return false;
                 };
-                let awaited = self.attempts(name).last() == Some(attempt)
-                    && !self.answered.contains_key(attempt)
-                    && !self.given_up.contains(name);
-                let answer = match outcome {
-                    Outcome::Passed => PASS,
-                    Outcome::Failed => FAIL,
-                    Outcome::Inconclusive => NOTHING,
-                };
-                if awaited {
-                    self.answered.insert(*attempt, answer);
+                if self.attempts(name).last() == Some(attempt) && self.is_open(name) {
+                    self.answered.entry(*attempt).or_default().insert(*outcome);
                 }
-                if answer == FAIL {
+                if *outcome == Outcome::Failed {
                     self.failed_attempts.insert(*attempt);
                 }
                 true
@@ -317,27 +313,42 @@ fn a_verdict_only_gets_worse() {
     assert!(worse.is_sorted() && worse[2] < Some(Verdict::Blocked));
 }
 
-/// Swapping two neighbours leads from any order to any other, so it is enough
-/// to swap two in every state. Two answers of the same attempt are left out: the
-/// first one counts, decision L5.
+/// Whether two events lead to the same state in both orders.
+fn commute<R: Rules>(state: &R, first: &Event, second: &Event) -> bool {
+    let after = |events: [&Event; 2]| {
+        let mut rules = state.clone();
+        for event in events {
+            rules.accepts(event);
+        }
+        rules
+    };
+    after([first, second]) == after([second, first])
+}
+/// A pass shows: results, faults and doubts have the same effect in any order,
+/// because swapping two neighbours leads from any order to any other. The
+/// record decides about three things instead, decision L5: when an attempt
+/// begins, when the work ends, and whether an attempt was unusable before the
+/// same attempt gave a result, because that can use up the last one.
 #[test]
-fn news_has_the_same_effect_in_any_order() {
-    let same_attempt = |a: &Event, b: &Event| matches!((a, b), (Event::Report { attempt: a, .. }, Event::Report { attempt: b, .. }) if a == b);
+fn results_have_the_same_effect_in_any_order() {
+    let unusable_first = |a: &Event, b: &Event| match (a, b) {
+        (
+            Event::Report { attempt, outcome },
+            Event::Report {
+                attempt: other,
+                outcome: second,
+            },
+        ) => attempt == other && [outcome, second].contains(&&Outcome::Inconclusive),
+        _ => false,
+    };
     for world in &WORLDS {
         let news = news(world);
-        explore(world, rules(world), |state, first, after| {
+        explore(world, rules(world), |state, first, _| {
             let Some(at) = news.iter().position(|e| e == first) else {
                 return Ok(());
             };
             for second in &news[at + 1..] {
-                if same_attempt(first, second) {
-                    continue;
-                }
-                let (mut one, mut other) = (after.clone(), state.clone());
-                one.accepts(second);
-                other.accepts(second);
-                other.accepts(first);
-                if one != other {
+                if !unusable_first(first, second) && !commute(state, first, second) {
                     return Err(format!("{first:?} and {second:?} depend on their order"));
                 }
             }
@@ -409,6 +420,15 @@ impl Rules for Planted {
         report
     }
 }
+fn planted(world: &World, lie: Lie) -> Planted {
+    Planted {
+        rules: rules(world),
+        lie,
+        ends: 0,
+        forgiven: false,
+        refused: false,
+    }
+}
 #[test]
 fn every_planted_fault_is_found() {
     for lie in [
@@ -420,17 +440,51 @@ fn every_planted_fault_is_found() {
         Lie::RefusalLeavesATrace,
         Lie::ForgetsAfterTheSecondEnd,
     ] {
-        let found = WORLDS.iter().find_map(|world| {
-            let planted = Planted {
-                rules: rules(world),
-                lie,
-                ends: 0,
-                forgiven: false,
-                refused: false,
-            };
-            explore(world, planted, |_, _, _| Ok(())).err()
-        });
+        let found = WORLDS
+            .iter()
+            .find_map(|world| explore(world, planted(world, lie), |_, _, _| Ok(())).err());
         println!("{lie:?}: {found:?}");
         assert!(found.is_some(), "{lie:?} was not noticed");
     }
+}
+/// The model would find these first, so the two other checks get their own.
+#[test]
+fn an_improved_verdict_and_an_effect_of_the_order_are_found() {
+    let report = |verdict, faults: &[&'static str], missing: &[&'static str]| Report {
+        verdict: Some(verdict),
+        faults: faults.iter().copied().collect(),
+        missing: missing.iter().copied().collect(),
+        open: BTreeSet::new(),
+    };
+    let blocked = report(Verdict::Blocked, &["suite"], &["review"]);
+    assert!(never_better(&blocked, &blocked).is_ok());
+    for better in [
+        report(Verdict::Ready, &["suite"], &["review"]),
+        report(Verdict::Blocked, &[], &["review"]),
+        report(Verdict::Blocked, &["suite"], &[]),
+        Report {
+            verdict: None,
+            ..report(Verdict::Blocked, &["suite"], &["review"])
+        },
+    ] {
+        assert!(never_better(&blocked, &better).is_err(), "{better:?}");
+    }
+
+    let late = Event::Report {
+        attempt: attempt(0),
+        outcome: Outcome::Failed,
+    };
+    let begin = Event::Begin {
+        check: check("suite"),
+        attempt: attempt(0),
+    };
+    let doubt = Event::Unproved {
+        check: check("suite"),
+    };
+    let world = &WORLDS[2];
+    let mut honest = rules(world);
+    let mut lying = planted(world, Lie::LateFailureIgnored);
+    assert!(honest.accepts(&begin) && lying.accepts(&begin));
+    assert!(commute(&honest, &late, &doubt));
+    assert!(!commute(&lying, &late, &doubt));
 }
