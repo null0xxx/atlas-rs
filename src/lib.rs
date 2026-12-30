@@ -488,3 +488,7 @@ impl Kernel {
         Ok(next)
     }
 }
+
+pub fn planted_clippy_fault(x: bool) -> bool {
+    if x { true } else { false }
+}

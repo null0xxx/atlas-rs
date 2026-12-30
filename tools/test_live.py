@@ -15,11 +15,6 @@ from live_common import MODEL, ROLES
 JOB = dict(run=[7]*32, regions=[dict(file='runcheck.py', original='old')])
 
 
-class PlantedFault(unittest.TestCase):
-    def test_planted(self):
-        self.assertEqual(len('atlas'), 6)
-
-
 class Legacy(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
