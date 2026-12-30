@@ -20,6 +20,10 @@ For a run of the conductor, the [words of the architecture](docs/superpowers/spe
 
 **Reservation** is the recorded maximum cost of a call, saved before the call is sent. It stays in force until a reply or a proof of non-execution arrives.
 
+**Unusable reply** is a reply that reports its usage but cannot answer the call, because its text is empty, too long or cut off.
+
+**Bill** is what remains of an unusable reply: its usage, its identities and the reason, without the text. It settles the charge of the call and never counts as an answer.
+
 **Physical batch** is the group of calls that is admitted, reserved and launched together.
 
 **Review wave** is a physical batch of critics. Its members never see each other's replies.

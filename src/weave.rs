@@ -85,7 +85,7 @@ impl<W: Worker> Backend for Weave<W> {
             drop(tx);
             let mut write = Ok(());
             for result in rx {
-                match Failure::receipt(result) {
+                match Failure::separate(result) {
                     Ok(receipt) => {
                         let result = save(receipt);
                         if write.is_ok() {

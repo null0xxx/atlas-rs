@@ -65,10 +65,10 @@ impl Entry {
             .is_some_and(|f| f.request == self.original)
     }
     /// What the host reported for this call, with or without a usable answer.
-    fn receipt(&self) -> Option<&Answer> {
+    fn reported(&self) -> Option<&Answer> {
         self.answer
             .as_ref()
-            .or(self.unusable.as_ref().map(|b| b.receipt.as_ref()))
+            .or(self.unusable.as_ref().map(|b| b.reported.as_ref()))
     }
 }
 pub struct Store {
@@ -111,7 +111,7 @@ fn lock(dir: &Path) -> Result<File, String> {
 impl State {
     fn overrun(&self) -> bool {
         self.entries.iter().any(|e| {
-            e.receipt()
+            e.reported()
                 .and_then(|a| a.usage)
                 .and_then(|u| u.total())
                 .is_some_and(|v| v > e.ticket.tokens)
@@ -190,6 +190,14 @@ impl Store {
                 && hash(&frame.state)? == frame.head,
             "damaged checkpoint",
         )?;
+        check(
+            !frame
+                .state
+                .entries
+                .iter()
+                .any(|e| e.answer.is_some() && e.unusable.is_some()),
+            "contradictory checkpoint",
+        )?;
         check(frame.state.owner == owner_id(owner)?, "owner mismatch")?;
         Ok(Self {
             poisoned: false,
@@ -252,7 +260,7 @@ impl Store {
             if e.refused() {
                 continue;
             }
-            if let Some(a) = e.receipt() {
+            if let Some(a) = e.reported() {
                 charged += u128::from(a.usage.and_then(|u| u.total()).unwrap_or(e.ticket.tokens));
                 if let Some(b) = &e.unusable {
                     unusable.push(json!({"request":e.original,"prompt_hash":e.prompt,"ticket":e.ticket,"usage":a.usage,"reason":b.reason}));
@@ -318,7 +326,7 @@ impl Store {
     }
     fn record(&mut self, receipt: Receipt) -> Result<(), String> {
         self.healthy()?;
-        let a = receipt.as_ref().unwrap_or_else(|b| b.receipt.as_ref());
+        let a = receipt.as_ref().unwrap_or_else(|b| b.reported.as_ref());
         let s = &mut self.frame.state;
         check(s.terminal.is_none(), "finished")?;
         let key = a.reply.request;
@@ -328,7 +336,7 @@ impl Store {
             .find(|e| e.original == key)
             .ok_or("unknown request")?;
         check(
-            entry.receipt().is_none()
+            entry.reported().is_none()
                 && !entry.refused()
                 && entry.ticket.host == a.host
                 && entry.ticket.model == a.model
@@ -336,7 +344,7 @@ impl Store {
                 && a.reply.provider.len() <= 64
                 && a.usage.and_then(|u| u.total()).is_some_and(|v| v > 0)
                 && !s.entries.iter().any(|e| {
-                    e.receipt()
+                    e.reported()
                         .is_some_and(|r| r.reply.session == a.reply.session)
                 }),
             "invalid or duplicate receipt",
@@ -370,7 +378,7 @@ impl Store {
             .ok_or("unknown request")?;
         check(
             !e.refused()
-                && e.receipt().is_none()
+                && e.reported().is_none()
                 && e.ticket.host == proof.host
                 && e.ticket.model == proof.model
                 && e.refusals.len() < 3,
@@ -593,7 +601,7 @@ impl<B: Backend> Backend for Durable<'_, B> {
             .map(|(i, (_, id, _))| {
                 let entry = &self.store.frame.state.entries[first + i];
                 if let Some(mut bill) = entry.unusable.clone() {
-                    bill.receipt.reply.request = *id;
+                    bill.reported.reply.request = *id;
                     return Err(bill.into());
                 }
                 let mut a = entry

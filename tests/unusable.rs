@@ -84,7 +84,13 @@ fn receive(store: &mut Store, bytes: &[u8]) -> Result<(), String> {
 }
 #[test]
 fn unusable_receipt_records_its_real_usage_and_no_answer() {
-    for body in [&"x".repeat(16385), "", " \n"] {
+    for body in [
+        &"x".repeat(16385),
+        &"x".repeat(600_000),
+        "",
+        " \n",
+        "```json\n```",
+    ] {
         let (run, mut store) = Run::uncertain();
         assert_eq!(store.status()["charged_tokens"], "100");
         deliver(&mut store, 1, body, 4).unwrap();
@@ -168,7 +174,7 @@ fn a_wave_keeps_the_bill_beside_its_answer_and_its_lost_call() {
     b.pin(run.id).unwrap();
     b.reserve(0, &work).unwrap();
     let out = b.batch(0, &work);
-    assert!(matches!(&out[0], Err(Failure::Unusable(b)) if b.receipt.reply.request == work[0].1));
+    assert!(matches!(&out[0], Err(Failure::Unusable(b)) if b.reported.reply.request == work[0].1));
     assert_eq!(out[1].as_ref().unwrap().reply.body, "{}");
     assert!(matches!(&out[2], Err(Failure::Lost(_))));
     drop(store);

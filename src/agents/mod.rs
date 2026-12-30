@@ -345,7 +345,7 @@ impl<T: Transport> Broker<'_, T> {
         require(
             !answer.provider.is_empty()
                 && answer.provider.len() <= 64
-                && answer.body.len() <= 16384,
+                && answer.body.len() <= crate::router::MAX_BODY,
             "invalid channel or oversized answer",
         )?;
         let parsed =

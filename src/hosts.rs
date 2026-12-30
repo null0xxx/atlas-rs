@@ -2,7 +2,7 @@
 use crate::{
     Id,
     agents::Reply,
-    router::{Answer, Failure, Host, Policy, Ticket, Usage},
+    router::{Answer, Failure, Host, MAX_REPORT, Policy, Ticket, Usage},
     weave::Worker,
 };
 use Host::*;
@@ -110,7 +110,7 @@ enum End {
     Complete,
     /// The model stopped too early. The usage is final.
     Cut,
-    /// The host reports an error. The usage may miss a part.
+    /// The call did not end as one finished turn. The usage may miss a part.
     Error,
 }
 /// `clean` means that the CLI took the whole prompt and exited without an error.
@@ -122,11 +122,16 @@ fn parse(t: &Ticket, id: Id, bytes: &[u8], clean: bool) -> Result<Answer, Failur
             let input = number(&u["input_tokens"])?;
             let output = number(&u["output_tokens"])?;
             if t.host == Claude {
-                check(v["num_turns"] == 1, "Claude took more than one turn")?;
                 let end = match v.get("stop_reason") {
-                    _ if v["is_error"] != false || v["subtype"] != "success" => End::Error,
+                    _ if v["is_error"] != false
+                        || v["subtype"] != "success"
+                        || v["num_turns"] != 1 =>
+                    {
+                        End::Error
+                    }
                     None => End::Complete,
                     Some(V::String(reason)) if reason == "end_turn" => End::Complete,
+                    // A stop reason arrives together with the final usage.
                     Some(V::String(_)) => End::Cut,
                     Some(_) => End::Error,
                 };
@@ -147,8 +152,7 @@ fn parse(t: &Ticket, id: Id, bytes: &[u8], clean: bool) -> Result<Answer, Failur
                     end,
                 )
             } else {
-                check(v["num_turns"] == 1, "AGY took more than one turn")?;
-                let end = if v["status"] == "SUCCESS" {
+                let end = if v["status"] == "SUCCESS" && v["num_turns"] == 1 {
                     End::Complete
                 } else {
                     End::Error
@@ -247,10 +251,13 @@ fn parse(t: &Ticket, id: Id, bytes: &[u8], clean: bool) -> Result<Answer, Failur
         },
     };
     match end {
-        End::Complete if clean => Ok(answer.usable()?),
-        End::Complete => Err(answer.unusable("CLI failed after the reply").into()),
+        End::Complete => {
+            let answer = answer.usable()?;
+            check(clean, "CLI failed after a complete reply")?;
+            Ok(answer)
+        }
         End::Cut => Err(answer.unusable("reply cut off").into()),
-        End::Error => Err(answer.unusable("host reported an error").into()),
+        End::Error => Err(answer.unusable("host error, the usage is a minimum").into()),
     }
 }
 fn open_events(bytes: &[u8]) -> Result<(String, String, Usage, End), String> {
@@ -268,12 +275,12 @@ fn open_events(bytes: &[u8]) -> Result<(String, String, Usage, End), String> {
             "step_start" => one(&mut sid, &v["sessionID"])?,
             "text" if sid.is_some() => content(&mut body, &part["text"])?,
             "reasoning" if sid.is_some() => (),
-            "step_finish"
-                if sid.is_some() && (part["reason"] == "stop" || part["reason"] == "length") =>
-            {
-                if part["reason"] == "length" {
-                    end = End::Cut;
-                }
+            "step_finish" if sid.is_some() => {
+                end = match part["reason"].as_str() {
+                    Some("stop") => End::Complete,
+                    Some("length") => End::Cut,
+                    _ => End::Error,
+                };
                 let u = &part["tokens"];
                 used = Some(Usage {
                     input: number(&u["input"])?,
@@ -507,7 +514,7 @@ impl Worker for Local {
                     input.write_all(prompt.as_bytes())
                 }
             });
-            let read = output.take(524289).read_to_end(&mut bytes);
+            let read = output.take(MAX_REPORT as u64 + 1).read_to_end(&mut bytes);
             writer.join().is_ok_and(|v| v.is_ok()) && read.is_ok()
         });
         let success = child.wait().is_ok_and(|v| v.success());
@@ -527,7 +534,7 @@ impl Worker for Local {
             self.2.store(true, Ordering::Release);
             eprintln!("Atlas worker directory altered. The next dispatch will stop");
         }
-        check(bytes.len() <= 524288, "CLI exceeded output limit")?;
+        check(bytes.len() <= MAX_REPORT, "CLI exceeded output limit")?;
         parse(t, id, &bytes, success && ok)
     }
 }
@@ -616,10 +623,10 @@ mod tests {
     }
     /// The recorded total of a reply that answers nothing. `None` is a lost reply.
     fn billed(result: Result<Answer, Failure>) -> Option<u64> {
-        match Failure::receipt(result) {
+        match Failure::separate(result) {
             Ok(Err(bill)) => {
-                assert_eq!(bill.receipt.reply.body, "");
-                bill.receipt.usage.unwrap().total()
+                assert_eq!(bill.reported.reply.body, "");
+                bill.reported.usage.unwrap().total()
             }
             Ok(Ok(_)) => panic!("unusable content became an answer"),
             Err(_) => None,
@@ -650,12 +657,14 @@ mod tests {
     fn unusable_text_keeps_its_reported_usage_on_every_host() {
         for host in [Claude, Agy, Codex, OpenCode] {
             assert!(read(host, &reply(host, "{}", 2)).is_ok());
-            for text in ["", " ", "```json\n```", &"x".repeat(16385)] {
+            for text in ["", " ", "```json\n```", "```json\n", &"x".repeat(16385)] {
                 assert_eq!(billed(read(host, &reply(host, text, 2))), Some(10));
                 assert_eq!(billed(read(host, &reply(host, text, 200))), Some(208));
             }
-            // A good text from a process that failed is no answer either.
-            assert_eq!(billed(exited(host, &reply(host, "{}", 2), false)), Some(10));
+            // A failed CLI may still have left a good text. It stays open, so
+            // that the original receipt can settle it.
+            assert_eq!(billed(exited(host, &reply(host, "{}", 2), false)), None);
+            assert_eq!(billed(exited(host, &reply(host, "", 2), false)), Some(10));
             assert_eq!(
                 billed(read(host, &reply(host, "", u64::MAX - 8))),
                 Some(u64::MAX)
@@ -675,9 +684,6 @@ mod tests {
         let mut open = reply(OpenCode, "{", 2);
         open[2]["part"]["reason"] = json!("length");
         assert_eq!(billed(read(OpenCode, &open)), Some(10));
-        // More steps would follow, so this is not the usage of the whole call.
-        open[2]["part"]["reason"] = json!("tool-calls");
-        assert_eq!(billed(read(OpenCode, &open)), None);
         // An error may report less than was used. It never lowers the reservation.
         for (output, bill) in [(2, None), (93, Some(101))] {
             let mut claude = reply(Claude, "", output);
@@ -689,6 +695,16 @@ mod tests {
             let mut agy = reply(Agy, "", output);
             agy[0]["status"] = json!("ERROR");
             assert_eq!(billed(read(Agy, &agy)), bill);
+            for host in [Claude, Agy] {
+                let mut turns = reply(host, "{}", output);
+                turns[0]["num_turns"] = json!(2);
+                assert_eq!(billed(read(host, &turns)), bill);
+            }
+            for reason in ["tool-calls", "content-filter", "error"] {
+                let mut open = reply(OpenCode, "{}", output);
+                open[2]["part"]["reason"] = json!(reason);
+                assert_eq!(billed(read(OpenCode, &open)), bill);
+            }
         }
         // Zero usage is not a proof that nothing was used.
         let mut claude = reply(Claude, "", 0);

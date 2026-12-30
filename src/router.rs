@@ -266,13 +266,17 @@ pub struct Answer {
 }
 /// The longest reply text that can answer a call.
 pub const MAX_BODY: usize = 16384;
+/// The longest report of one reply that is read, 1 MiB. It is far above
+/// `MAX_BODY`, so that a text too long to use still shows its usage.
+pub(crate) const MAX_REPORT: usize = 1024 * 1024;
 /// A reply that reports its usage but cannot answer the call. Its text is
 /// dropped, so nothing can read it as an answer later.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Bill {
     pub reason: String,
-    pub receipt: Box<Answer>,
+    /// What the host reported, without the text.
+    pub reported: Box<Answer>,
 }
 /// A reply with an account of its usage, usable as an answer or not.
 pub type Receipt = Result<Answer, Bill>;
@@ -286,7 +290,7 @@ pub enum Failure {
 }
 impl Failure {
     /// Separate what must be saved from a call that left nothing to save.
-    pub fn receipt(result: Result<Answer, Self>) -> Result<Receipt, String> {
+    pub fn separate(result: Result<Answer, Self>) -> Result<Receipt, String> {
         match result {
             Ok(answer) => Ok(Ok(answer)),
             Err(Self::Unusable(bill)) => Ok(Err(bill)),
@@ -312,7 +316,9 @@ impl From<&str> for Failure {
 impl Answer {
     /// The only test of whether the text can answer a call at all.
     pub fn usable(self) -> Receipt {
-        let reason = if self.reply.body.trim().is_empty() {
+        let text = self.reply.body.trim();
+        let inside = text.strip_prefix("```json").unwrap_or(text);
+        let reason = if inside.trim_matches('`').trim().is_empty() {
             "empty reply"
         } else if self.reply.body.len() > MAX_BODY {
             "oversized reply"
@@ -325,7 +331,7 @@ impl Answer {
         self.reply.body = String::new();
         Bill {
             reason: reason.into(),
-            receipt: Box::new(self),
+            reported: Box::new(self),
         }
     }
 }
@@ -345,7 +351,7 @@ pub trait Backend {
     ) -> Result<(), String> {
         let mut error = None;
         for answer in self.batch(first, work) {
-            if let Err(e) = Failure::receipt(answer).and_then(&mut *save) {
+            if let Err(e) = Failure::separate(answer).and_then(&mut *save) {
                 error.get_or_insert(e);
             }
         }
@@ -583,9 +589,9 @@ impl<B: Backend> Router<B> {
         a: &mut Attempt,
         result: Result<Answer, Failure>,
     ) -> Result<Reply, String> {
-        let (mut answer, unusable) = match Failure::receipt(result)?.and_then(Answer::usable) {
+        let (mut answer, unusable) = match Failure::separate(result)?.and_then(Answer::usable) {
             Ok(answer) => (answer, None),
-            Err(bill) => (*bill.receipt, Some(bill.reason)),
+            Err(bill) => (*bill.reported, Some(bill.reason)),
         };
         a.reported_host = Some(answer.host);
         a.reported_model = (answer.reply.provider != "requested_only")
