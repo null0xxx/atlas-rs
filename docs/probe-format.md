@@ -1,6 +1,6 @@
 # One probe format (M1-01, question X5)
 
-**State on 2026-12-30: the cloud half is done and the answer is not a full yes.** Five versions were built and all five were refuted, the last one by a fourth fresh reviewer. No sixth is built. On 2026-12-30 the owner chose way A of section 6: commands and addresses are observed directly, functions are checked by an approved test. The new wording of the architecture is not approved yet and not part of this document. The ticket stays open.
+**State on 2026-12-30: the cloud half is done and the answer is not a full yes.** Five versions were built and all five were refuted, the last one by a fourth fresh reviewer. No sixth is built. On 2026-12-30 the owner chose way A of section 6: commands and addresses are observed directly, functions are checked by an approved test. The new wording of the architecture stands in section 9 of its [decisions](superpowers/specs/2026-12-30-atlas-rs-architecture-v2-decisions.md) and is not part of this document. The ticket stays open.
 
 | Question | Answer |
 | --- | --- |
