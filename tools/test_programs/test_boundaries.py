@@ -8,6 +8,36 @@ from programs import judge, UNCLEAR, PASSED, HERE
 
 
 class Boundaries(unittest.TestCase):
+    def test_node_named_test_with_legacy_isolation_option(self):
+        # A forwarding wrapper reproduces the Node 22 option restriction only.
+        # The real installed Node still has to execute the test and the listener.
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            wrapper = Path(tmp) / 'node'
+            wrapper.write_text("""#!/bin/sh
+testing=no
+legacy=no
+for arg do
+    if [ "$arg" = --test ]; then testing=yes; fi
+    if [ "$arg" = --experimental-test-isolation=none ]; then legacy=yes; fi
+    if [ "$arg" = --test-isolation=none ]; then
+        echo "node: bad option: $arg" >&2
+        exit 9
+    fi
+done
+if [ "$testing" = yes ] && [ "$legacy" != yes ]; then exit 10; fi
+exec "$REAL_NODE" "$@"
+""")
+            wrapper.chmod(0o700)
+            env = dict(os.environ, REAL_NODE=shutil.which('node'), PATH=tmp + ':' + os.environ['PATH'])
+            source = "import {test} from 'node:test'; test('test_new', () => {});"
+            result = subprocess.run(
+                [os.sys.executable, '-B', '-c',
+                 "from programs import run; print(run('node', {'x.mjs': " + repr(source) +
+                 "}, 'x.mjs', 'test_new')[0])"],
+                cwd=HERE, env=env, capture_output=True, text=True, check=True)
+            self.assertEqual(result.stdout.strip(), PASSED)
+
     def test_stale_reports_cannot_mask_a_failed_command(self):
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp) / 'python3'

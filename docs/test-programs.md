@@ -25,8 +25,10 @@ Every "yes" below means: no wrong answer among the cases tried. It is not a proo
 | `unittest` | `python listen_unittest.py <module>.<Class>.<name>` | Has none |
 | Vitest | `vitest run --retry=0 --reporter=<listener> -t '^<name>$' <file>` | An option in the text still wins. In version 5 the group and the name are joined by ` > ` |
 | Jest | `jest --ci --reporters=<listener> --testNamePattern '^<name>$' --runTestsByPath <file>` | No option. `jest.retryTimes` can stand in the text or in a set-up file |
-| `node:test` | `node --test --test-isolation=none --test-name-pattern='^<name>$' --test-reporter=<listener> --test-reporter-destination=stdout <file>` | None used |
+| `node:test` | `node --test <isolation> --test-name-pattern='^<name>$' --test-reporter=<listener> --test-reporter-destination=stdout <file>` | None used |
 | `cargo test` | `cargo test --test <file> -- --exact <name> --format=pretty --color=never` | None |
+
+For `node:test`, use `--experimental-test-isolation=none` for `<isolation>` on Node 22.24.0 and `--test-isolation=none` on Node 24.19.0.
 
 Jest and Vitest must know that they run unattended (`--ci`, `CI=1`). Otherwise a comparison with a stored value that does not exist writes the value and passes. `--format=pretty` is needed because a project can switch the report to dots.
 
@@ -165,8 +167,9 @@ So the module names `std::assert_eq!`, `std::format!` and also `std::vec!` in th
 
 ## Additional counterexamples after the original measurement
 
-The counts above describe the original scripts. Run `python3 -B tools/test_programs/test_boundaries.py` separately. Its seven checks cover the following cases.
+The counts above describe the original scripts. Run `python3 -B tools/test_programs/test_boundaries.py` separately. Its eight checks cover the following cases.
 
+- Node 22.24.0 rejected the stable isolation flag with a bad option error in the cloud review. The command probes the installed version with each flag and `--version`, preferring the stable spelling. Only the selected spelling reaches the test. A forwarding wrapper rejects the stable flag, then requires the experimental flag for a real named Node test. This checks selection and event delivery without emulating the Node 22 runtime.
 - A second executed test, including a non-strict xfail, in the same file invalidates isolation. With pytest 9.2.0, adding `addopts = test_x.py::test_other` selected both tests despite the explicit target. The exit status was zero and the revised listener decision was unclear.
 - A subclass named Array can have private fields. Its prototype fails the array test even though its constructor name matches. Ordinary arrays from another realm still compare equal. A class named Object with a null parent no longer qualifies by constructor name alone.
 - A JavaScript import called undefined, NaN or Infinity can shadow a literal. The recognizer declines that form.

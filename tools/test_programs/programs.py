@@ -5,6 +5,7 @@ Each planted case names by hand what decision E5 must see. Three readers look at
   own report the machine report that the program writes itself (JUnit or JSON)
   naive      the exit status alone. It is the planted fault: a program on which it is never wrong would prove nothing
 usage: NODE_DEPS=<folder with node_modules> PYTHON=<python with the packages> python3 programs.py [program]"""
+from functools import cache
 import concurrent.futures as cf, json, os, pathlib, re, signal, subprocess, sys, tempfile, xml.etree.ElementTree as ET
 HERE = pathlib.Path(__file__).resolve().parent
 DEPS = pathlib.Path(os.environ.get("NODE_DEPS", ".")).resolve(); PY = os.environ.get("PYTHON", sys.executable)
@@ -70,6 +71,17 @@ def verbose(text):
     return ev
 
 def js_pattern(name): return "^" + re.sub(r"([\\^$.*+?()[\]{}|/])", r"\\\1", name) + "$"
+@cache
+def node_isolation():
+    # Probe the installed version directly. Never retry a failed test with another flag.
+    for flag in ('--test-isolation=none', '--experimental-test-isolation=none'):
+        probe = subprocess.run(['node', flag, '--version'], capture_output=True, timeout=10,
+                               env={k: v for k, v in os.environ.items() if not k.startswith('NODE_OPTIONS')})
+        if probe.returncode == 0:
+            return flag
+    raise RuntimeError('Node supports neither test isolation option')
+
+
 def command(prog, d, file, name):
     """How one test is run by file and name, with repeating switched off."""
     if prog == "pytest": return [PY, "-B", "-m", "pytest", "-p", "listen_pytest", f"--junitxml={d}/own", f"{file}::{name}"]
@@ -78,7 +90,7 @@ def command(prog, d, file, name):
     if prog == "jest": return [DEPS / "node_modules/.bin/jest", "--ci", "--rootDir", d, f"--reporters={HERE}/listen_jest.cjs", "--json", f"--outputFile={d}/own", "--testNamePattern", js_pattern(name.replace(" >> ", " ")), "--runTestsByPath", file]
     # One fresh process per generated file. Node 24 on the measured host
     # otherwise reported only a file wrapper, even for a named passing test.
-    if prog == "node": return ["node", "--test", "--test-isolation=none", f"--test-name-pattern={js_pattern(name.replace(" >> ", " "))}", f"--test-reporter={HERE}/listen_node.mjs", "--test-reporter-destination=stdout", "--test-reporter=junit", f"--test-reporter-destination={d}/own", file]
+    if prog == "node": return ["node", "--test", node_isolation(), f"--test-name-pattern={js_pattern(name.replace(" >> ", " "))}", f"--test-reporter={HERE}/listen_node.mjs", "--test-reporter-destination=stdout", "--test-reporter=junit", f"--test-reporter-destination={d}/own", file]
     return ["cargo", "test", "--offline", "--color=never", "--test", pathlib.Path(file).stem, "--", "--exact", name, "--color=never", "--format=pretty"]
 
 def run(prog, files, file, name, limit=90, env={}, more=()):
