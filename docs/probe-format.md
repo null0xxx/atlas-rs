@@ -1,6 +1,6 @@
 # One probe format (M1-01, question X5)
 
-**State on 2026-12-30: the cloud half is done and the answer is not a full yes.** Five versions were built and all five were refuted, the last one by a fourth fresh reviewer. No sixth is built. The owner chooses how to go on (section 6). The ticket stays open.
+**State on 2026-12-30: the cloud half is done and the answer is not a full yes.** Five versions were built and all five were refuted, the last one by a fourth fresh reviewer. No sixth is built. On 2026-12-30 the owner chose way A of section 6: commands and addresses are observed directly, functions are checked by an approved test. The new wording of the architecture is not approved yet and not part of this document. The ticket stays open.
 
 | Question | Answer |
 | --- | --- |
@@ -143,7 +143,7 @@ So a test is not safer in every respect. **It is honest about what it shows:** "
 
 | Way | What it means for the promises | What stays Unverified |
 | --- | --- | --- |
-| **A. Commands and addresses direct, functions by an approved test** (recommended) | Ready stays earned, with the narrower sentence above in the report. Changes the architecture: a probe "never contains the expected result", and a test does. The result may come only from a named test that really ran, and the coder may not change it. The text must compare strictly | What no command, address or test can show, and what M1-03 leaves open for new functions. Likely the fewest, **projected** |
+| **A. Commands and addresses direct, functions by an approved test** (**chosen by the owner** on 2026-12-30) | Ready stays earned, with the narrower sentence above in the report. Changes the architecture: a probe "never contains the expected result", and a test does. The result may come only from a named test that really ran, and the coder may not change it. The text must compare strictly | What no command, address or test can show, and what M1-03 leaves open for new functions. Likely the fewest, **projected** |
 | **B. Commands and addresses direct, functions nothing** | No change of the architecture. Follows the specification as it stands | Every new behavior that is seen only through a function, unless the person approves a custom probe (E8). Likely many in libraries, **projected** |
 | **C. No direct probe at all** | Simplest. Only existing tests and approved custom probes count | Almost every new behavior. The goal "better results" is then hardly reachable, **projected** |
 | **D. Keep the direct function probe with named limits** | Weakens "no Ready is false": five rounds found false acceptances in ordinary code, and more must be expected | Tuples, structs and other values outside E3 |
@@ -165,7 +165,7 @@ These smaller points belong to the tickets named:
 
 ## 7. Still to run on the owner's computer
 
-All of it shows only that the format, the commands and the checks behave there as here. It does not repair the answer for functions. If the owner chooses way C, it need not run.
+All of it shows only that the format, the commands and the checks behave there as here. It does not repair the answer for functions.
 
 The code is a throwaway prototype on the branch `prototype/m1-01-probe-format`. It needs Python 3.9 or later, Node 22.18 or later, Cargo and Bubblewrap. It makes no model call, downloads nothing, does not use the worker pool, and writes only to its own `target` folder and a new folder in the temporary directory. `loaders.sh` downloads packages and is not part of this.
 
