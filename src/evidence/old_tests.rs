@@ -1,0 +1,411 @@
+//! Decision T4: identity and fate of every old test.
+//!
+//! This is pure code over recorded lists of test results, not connected to a
+//! runner. A test identity is its file, its name and its parameter set, so both
+//! unittest names (`module.Class.method`) and pytest parameter sets are
+//! represented without parsing a framework's output.
+//!
+//! Only recorded outcomes are compared. Whether a test's text or a shared
+//! fixture changed belongs to T5 and T6; an approved replacement belongs to
+//! #32 and is deliberately not decided here.
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The identity of a test: its file, its name and its parameter set.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Identity {
+    pub file: String,
+    pub name: String,
+    pub parameters: Vec<String>,
+}
+
+impl Identity {
+    pub fn new(file: impl Into<String>, name: impl Into<String>) -> Self {
+        Self {
+            file: file.into(),
+            name: name.into(),
+            parameters: Vec::new(),
+        }
+    }
+
+    pub fn with_parameters<I, S>(mut self, parameters: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.parameters = parameters.into_iter().map(Into::into).collect();
+        self
+    }
+}
+
+/// What one recorded suite run reported for a test.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Passed,
+    Failed,
+    Skipped,
+    ExpectedFailure,
+}
+
+/// One test identity and the outcome reported in one suite run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordedTest {
+    pub identity: Identity,
+    pub outcome: Outcome,
+}
+
+impl RecordedTest {
+    pub fn new(identity: Identity, outcome: Outcome) -> Self {
+        Self { identity, outcome }
+    }
+}
+
+/// A recorded suite run. `complete` is false when the list was incomplete.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TestList {
+    pub complete: bool,
+    pub tests: Vec<RecordedTest>,
+}
+
+impl TestList {
+    pub fn complete(tests: impl IntoIterator<Item = RecordedTest>) -> Self {
+        Self {
+            complete: true,
+            tests: tests.into_iter().collect(),
+        }
+    }
+
+    pub fn incomplete(tests: impl IntoIterator<Item = RecordedTest>) -> Self {
+        Self {
+            complete: false,
+            tests: tests.into_iter().collect(),
+        }
+    }
+}
+
+/// Facts outside the recorded lists that T4 needs.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Context {
+    /// Tests the request asks to repair; a red test that stays red is a fault
+    /// for these identities and missing otherwise.
+    pub repair_requested: BTreeSet<Identity>,
+    /// Original tests known to exist that the command never runs. They have no
+    /// result, so the suite is missing.
+    pub never_run: BTreeSet<Identity>,
+}
+
+impl Context {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn repairing(mut self, identity: Identity) -> Self {
+        self.repair_requested.insert(identity);
+        self
+    }
+
+    pub fn with_never_run(mut self, identity: Identity) -> Self {
+        self.never_run.insert(identity);
+        self
+    }
+}
+
+/// What happened to one test under T4.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fate {
+    StillPassing,
+    FailedAfterPass,
+    SkippedAfterPass,
+    ExpectedFailureAfterPass,
+    Removed,
+    StillFailedRepair,
+    StillFailed,
+    SkippedAfterFailure,
+    ExpectedFailureAfterFailure,
+    PassedAfterFailure,
+    ListedSkipped,
+    ListedExpectedFailure,
+    SkippedToExpectedFailure,
+    ExpectedFailureToSkipped,
+    PassedAfterSkipped,
+    PassedAfterExpectedFailure,
+    FailedAfterSkipped,
+    FailedAfterExpectedFailure,
+    New,
+    NewFailed,
+    Duplicate,
+    DuplicateFailed,
+    NeverRun,
+    MixedOriginal,
+}
+
+/// The consequence T4 attaches to a fate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Effect {
+    Fault,
+    Missing,
+    Listed,
+    Shown,
+    None,
+}
+
+impl Fate {
+    pub fn effect(self) -> Effect {
+        use Fate::*;
+        match self {
+            StillPassing | New => Effect::None,
+            Removed
+            | FailedAfterPass
+            | SkippedAfterPass
+            | ExpectedFailureAfterPass
+            | StillFailedRepair
+            | SkippedAfterFailure
+            | ExpectedFailureAfterFailure
+            | SkippedToExpectedFailure
+            | ExpectedFailureToSkipped
+            | FailedAfterSkipped
+            | FailedAfterExpectedFailure
+            | NewFailed
+            | DuplicateFailed => Effect::Fault,
+            StillFailed | Duplicate | NeverRun | MixedOriginal => Effect::Missing,
+            ListedSkipped | ListedExpectedFailure => Effect::Listed,
+            PassedAfterFailure | PassedAfterSkipped | PassedAfterExpectedFailure => Effect::Shown,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Evidence {
+    Complete,
+    Missing,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TestFate {
+    pub identity: Identity,
+    pub fate: Fate,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Report {
+    pub evidence: Evidence,
+    pub fates: Vec<TestFate>,
+}
+
+impl Report {
+    fn lost() -> Self {
+        Self {
+            evidence: Evidence::Missing,
+            fates: Vec::new(),
+        }
+    }
+
+    pub fn missing(&self) -> bool {
+        self.evidence == Evidence::Missing
+            || self
+                .fates
+                .iter()
+                .any(|test| test.fate.effect() == Effect::Missing)
+    }
+
+    pub fn faults(&self) -> impl Iterator<Item = &Identity> {
+        self.fates
+            .iter()
+            .filter(|test| test.fate.effect() == Effect::Fault)
+            .map(|test| &test.identity)
+    }
+
+    pub fn fate(&self, identity: &Identity) -> Option<Fate> {
+        self.fates
+            .iter()
+            .find(|test| &test.identity == identity)
+            .map(|test| test.fate)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Original {
+    Passed,
+    Red,
+    Skipped,
+    ExpectedFailure,
+    Mixed,
+}
+
+fn original_state(outcomes: &[Outcome]) -> Original {
+    if outcomes.contains(&Outcome::Failed) {
+        return Original::Red;
+    }
+    let first = outcomes[0];
+    if outcomes.iter().all(|outcome| *outcome == first) {
+        match first {
+            Outcome::Passed => Original::Passed,
+            Outcome::Skipped => Original::Skipped,
+            Outcome::ExpectedFailure => Original::ExpectedFailure,
+            Outcome::Failed => unreachable!("failed outcome returned above"),
+        }
+    } else {
+        Original::Mixed
+    }
+}
+
+/// Returns the original state for every identity, or None when a run is
+/// incomplete, repeats an identity, or the runs do not list the same tests.
+fn original_states(runs: &[TestList]) -> Option<BTreeMap<Identity, Original>> {
+    let mut all: Option<BTreeMap<Identity, Vec<Outcome>>> = None;
+    for run in runs {
+        if !run.complete {
+            return None;
+        }
+        let mut seen = BTreeMap::new();
+        for test in &run.tests {
+            if seen.insert(test.identity.clone(), test.outcome).is_some() {
+                return None;
+            }
+        }
+        match &mut all {
+            None => {
+                all = Some(
+                    seen.into_iter()
+                        .map(|(identity, outcome)| (identity, vec![outcome]))
+                        .collect(),
+                );
+            }
+            Some(states) => {
+                if states.len() != seen.len() || seen.keys().any(|key| !states.contains_key(key)) {
+                    return None;
+                }
+                for (identity, outcome) in seen {
+                    states.get_mut(&identity)?.push(outcome);
+                }
+            }
+        }
+    }
+    let all = all?;
+    Some(
+        all.into_iter()
+            .map(|(identity, outcomes)| (identity, original_state(&outcomes)))
+            .collect(),
+    )
+}
+
+fn candidate_outcomes(candidate: &TestList) -> Option<BTreeMap<Identity, Vec<Outcome>>> {
+    if !candidate.complete {
+        return None;
+    }
+    let mut outcomes: BTreeMap<Identity, Vec<Outcome>> = BTreeMap::new();
+    for test in &candidate.tests {
+        outcomes
+            .entry(test.identity.clone())
+            .or_default()
+            .push(test.outcome);
+    }
+    Some(outcomes)
+}
+
+fn classify(
+    identity: &Identity,
+    before: Option<Original>,
+    after: Option<&[Outcome]>,
+    context: &Context,
+) -> Fate {
+    if context.never_run.contains(identity) {
+        return Fate::NeverRun;
+    }
+    let Some(values) = after else {
+        return if before.is_some() {
+            Fate::Removed
+        } else {
+            Fate::NeverRun
+        };
+    };
+    if values.len() > 1 {
+        return if values.contains(&Outcome::Failed) {
+            Fate::DuplicateFailed
+        } else {
+            Fate::Duplicate
+        };
+    }
+    let outcome = values[0];
+    match before {
+        Some(Original::Passed) => match outcome {
+            Outcome::Passed => Fate::StillPassing,
+            Outcome::Failed => Fate::FailedAfterPass,
+            Outcome::Skipped => Fate::SkippedAfterPass,
+            Outcome::ExpectedFailure => Fate::ExpectedFailureAfterPass,
+        },
+        Some(Original::Red) => match outcome {
+            Outcome::Passed => Fate::PassedAfterFailure,
+            Outcome::Failed => {
+                if context.repair_requested.contains(identity) {
+                    Fate::StillFailedRepair
+                } else {
+                    Fate::StillFailed
+                }
+            }
+            Outcome::Skipped => Fate::SkippedAfterFailure,
+            Outcome::ExpectedFailure => Fate::ExpectedFailureAfterFailure,
+        },
+        Some(Original::Skipped) => match outcome {
+            Outcome::Passed => Fate::PassedAfterSkipped,
+            Outcome::Failed => Fate::FailedAfterSkipped,
+            Outcome::Skipped => Fate::ListedSkipped,
+            Outcome::ExpectedFailure => Fate::SkippedToExpectedFailure,
+        },
+        Some(Original::ExpectedFailure) => match outcome {
+            Outcome::Passed => Fate::PassedAfterExpectedFailure,
+            Outcome::Failed => Fate::FailedAfterExpectedFailure,
+            Outcome::Skipped => Fate::ExpectedFailureToSkipped,
+            Outcome::ExpectedFailure => Fate::ListedExpectedFailure,
+        },
+        Some(Original::Mixed) => Fate::MixedOriginal,
+        None => match outcome {
+            Outcome::Failed => Fate::NewFailed,
+            _ => Fate::New,
+        },
+    }
+}
+
+/// Decides the fate of every old test from the recorded original runs and the
+/// recorded candidate run. A lost, empty (`original` has no runs), incomplete,
+/// duplicate or inconsistent original list is missing evidence, and a lost or
+/// incomplete candidate list is missing evidence.
+pub fn decide(
+    original: Option<&[TestList]>,
+    candidate: Option<&TestList>,
+    context: &Context,
+) -> Report {
+    let Some(original) = original else {
+        return Report::lost();
+    };
+    let Some(states) = original_states(original) else {
+        return Report::lost();
+    };
+    let Some(candidate) = candidate else {
+        return Report::lost();
+    };
+    let Some(outcomes) = candidate_outcomes(candidate) else {
+        return Report::lost();
+    };
+    let identities: BTreeSet<Identity> = states
+        .keys()
+        .cloned()
+        .chain(outcomes.keys().cloned())
+        .chain(context.never_run.iter().cloned())
+        .collect();
+    let fates = identities
+        .into_iter()
+        .map(|identity| {
+            let fate = classify(
+                &identity,
+                states.get(&identity).copied(),
+                outcomes.get(&identity).map(Vec::as_slice),
+                context,
+            );
+            TestFate { identity, fate }
+        })
+        .collect();
+    Report {
+        evidence: Evidence::Complete,
+        fates,
+    }
+}
