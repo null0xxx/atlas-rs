@@ -30,10 +30,14 @@ enum Planted {
     LateAnswerCounts,
     LateHighDropped,
     LimitNotCheckedAgain,
+    SendChecksOnlyTotal,
     ReplacementNotCountedFromRecord,
     SavedReplyOverlooked,
+    SiblingOverlooked,
     ReplacedIsFree,
     ConflictTakesLower,
+    ConflictTakesMaxOnly,
+    StepsCountsAllFailed,
     RefusalStaysCharged,
 }
 
@@ -121,7 +125,11 @@ impl Model {
             })
             .count() as u32;
         let left = self.replacements.saturating_sub(self.replaced());
-        first + failed.min(left)
+        if self.fault == Planted::StepsCountsAllFailed {
+            first + failed
+        } else {
+            first + failed.min(left)
+        }
     }
     fn use_of(receipt: &Receipt) -> Tokens {
         if receipt.kind == ReceiptKind::Refused {
@@ -152,6 +160,9 @@ impl Model {
         let usages: Vec<Tokens> = receipts.iter().map(|r| Self::use_of(r)).collect();
         if self.fault == Planted::ConflictTakesLower {
             return Some(usages.into_iter().min().unwrap_or(0));
+        }
+        if self.fault == Planted::ConflictTakesMaxOnly {
+            return Some(usages.into_iter().max().unwrap_or(0));
         }
         Some(self.reserve.max(usages.into_iter().max().unwrap_or(0)))
     }
@@ -258,7 +269,12 @@ impl Model {
         {
             return Err(());
         }
-        if self.fault != Planted::SavedReplyOverlooked && self.waiting_any() {
+        let waiting_blocked = match self.fault {
+            Planted::SavedReplyOverlooked => false,
+            Planted::SiblingOverlooked => self.waiting(duty),
+            _ => self.waiting_any(),
+        };
+        if waiting_blocked {
             return Err(());
         }
         let mut next = self.clone();
@@ -298,8 +314,15 @@ impl Model {
         {
             return Err(());
         }
-        if self.fault != Planted::LimitNotCheckedAgain && !self.still_covered() {
-            return Err(());
+        if self.fault != Planted::LimitNotCheckedAgain {
+            let covered = if self.fault == Planted::SendChecksOnlyTotal {
+                self.total() <= self.limit
+            } else {
+                self.still_covered()
+            };
+            if !covered {
+                return Err(());
+            }
         }
         self.calls.get_mut(&id).unwrap().sent = true;
         self.ready.remove(&id);
@@ -890,6 +913,48 @@ fn admission_and_sending_check_the_limit_and_the_steps_still_to_pay() {
     assert_eq!(account.send(call(d2, 0)), Err(Refusal::LimitUncovered));
 }
 
+/// A pass shows: the check directly before sending refuses a call when the
+/// total alone fits the limit but the total plus the reserve for every step
+/// still to pay does not. Two duties, one replacement, a reserve of 2 and a
+/// limit of 4 begin both calls and settle a damaged reply of usage 1 for the
+/// first; its total is 3, its failed duty still needs the one replacement, so
+/// the second call is refused although `total <= limit`.
+/// It does not show: a receipt that reports more than its reservation.
+/// Planted fault: checking only `total <= limit` before sending
+/// (`SendChecksOnlyTotal`) would accept the second call and is refused by the
+/// model comparison.
+#[test]
+fn pre_send_limit_recheck_counts_the_reserve_for_failed_steps() {
+    let d1 = duty(1);
+    let d2 = duty(2);
+    let mut account = Account::new([d1, d2], 1, 2, 4);
+    account.begin(d1).unwrap();
+    account.begin(d2).unwrap();
+    account.send(call(d1, 0)).unwrap();
+    account
+        .save_receipt(call(d1, 0), Receipt::damaged(rid(1), 1))
+        .unwrap();
+    account.settle_receipt(call(d1, 0), rid(1)).unwrap();
+    assert_eq!(account.total(), 3);
+    assert!(account.total() <= account.limit());
+    assert_eq!(
+        account.steps(),
+        1,
+        "the failed duty still needs a replacement"
+    );
+    assert!(
+        !account.still_covered(),
+        "total 3 plus reserve 2 for one step exceeds limit 4"
+    );
+    assert_eq!(
+        account.send(call(d2, 0)),
+        Err(Refusal::LimitUncovered),
+        "the pre-send check must cover the reserve for the failed duty"
+    );
+    assert!(!account.is_sent(call(d2, 0)));
+    assert_eq!(account.call_ids(), vec![call(d1, 0), call(d2, 0)]);
+}
+
 /// A pass shows: replacements are counted from the record, the approved
 /// number is never exceeded, and an attempt lost at its deadline with no
 /// replacement left gives the duty up in the same state.
@@ -921,6 +986,87 @@ fn replacements_come_from_the_record_and_exhaustion_gives_up_the_duty() {
     assert_eq!(account.replace(d1), Err(Refusal::NotNeeded));
     assert_eq!(account.counted_answer(d1), None);
     assert_eq!(account.call_ids().len(), 2);
+}
+
+/// A pass shows: with two replacements allowed, one replacement already used
+/// and two failed open duties, `replaced()` is counted from the record and
+/// `steps()` counts only the one replacement still left. The second
+/// replacement is admitted at a limit of 8 (total 6 plus one step of 2),
+/// gives up the other failed duty because the last replacement was spent, and
+/// a further replacement is refused. At a limit of 7 the same admission is
+/// refused with `LimitUncovered` and changes nothing.
+/// It does not show: a history with more than two replacements or three duties.
+/// Planted fault: counting a step for every failed duty beyond the
+/// replacements left (`StepsCountsAllFailed`) is refused by the model
+/// comparison.
+#[test]
+fn two_replacements_count_from_the_record_and_bound_admission() {
+    let d1 = duty(1);
+    let d2 = duty(2);
+
+    let mut account = Account::new([d1, d2], 2, 2, 8);
+    account.begin(d1).unwrap();
+    account.begin(d2).unwrap();
+    account.send(call(d1, 0)).unwrap();
+    account.send(call(d2, 0)).unwrap();
+    account.expire(call(d1, 0)).unwrap();
+    let second = account.replace(d1).unwrap();
+    assert_eq!(second, call(d1, 1));
+    assert_eq!(account.replacements(), 2);
+    assert_eq!(account.replaced(), 1);
+    assert_eq!(account.steps(), 0);
+    account.send(second).unwrap();
+    account.expire(second).unwrap();
+    assert_eq!(account.steps(), 1);
+    account.expire(call(d2, 0)).unwrap();
+    assert_eq!(
+        account.steps(),
+        1,
+        "two failed duties share the one replacement left"
+    );
+    assert_eq!(account.replaced(), 1);
+    assert_eq!(account.total(), 6);
+    assert!(
+        account.still_covered(),
+        "limit 8 covers total 6 and one step"
+    );
+    let third = account.replace(d1).unwrap();
+    assert_eq!(third, call(d1, 2));
+    assert_eq!(account.replaced(), 2);
+    assert_eq!(account.steps(), 0);
+    assert!(
+        account.given_up(d2),
+        "the other failed duty is given up when the last replacement is used"
+    );
+    assert_eq!(account.replace(d1), Err(Refusal::ReplacementsExhausted));
+
+    let mut bound = Account::new([d1, d2], 2, 2, 7);
+    bound.begin(d1).unwrap();
+    bound.begin(d2).unwrap();
+    bound.send(call(d1, 0)).unwrap();
+    bound.send(call(d2, 0)).unwrap();
+    bound.expire(call(d1, 0)).unwrap();
+    let second = bound.replace(d1).unwrap();
+    bound.send(second).unwrap();
+    bound.expire(second).unwrap();
+    bound.expire(call(d2, 0)).unwrap();
+    assert_eq!(bound.replaced(), 1);
+    assert_eq!(bound.steps(), 1);
+    assert_eq!(bound.total(), 6);
+    assert!(bound.total() <= bound.limit());
+    assert!(
+        !bound.still_covered(),
+        "total 6 plus one step of 2 exceeds 7"
+    );
+    assert_eq!(
+        bound.replace(d1),
+        Err(Refusal::LimitUncovered),
+        "the second replacement is admitted only if the limit covers it"
+    );
+    assert_eq!(bound.replaced(), 1);
+    assert_eq!(bound.current_call(d1), Some(second));
+    assert!(!bound.given_up(d2));
+    assert_eq!(bound.call_ids().len(), 3);
 }
 
 /// A pass shows: a damaged reply settles its usage and keeps a readable High
@@ -967,6 +1113,39 @@ fn damaged_replies_never_count_but_their_usage_and_high_finding_count() {
     assert_eq!(conflict.counted_answer(d1), Some((id, rid(1))));
     assert_eq!(conflict.charge(id), Some(5), "full charge stays");
     assert_eq!(conflict.high_findings(), vec![(id, rid(1)), (id, rid(2))]);
+}
+
+/// A pass shows: two conflicting receipts for one call whose usages are below
+/// the reservation still charge at least the reservation floor. With a
+/// reserve of 2, receipts of usage 1 and 0 charge 1 while there is only one
+/// receipt, then 2 once they conflict.
+/// It does not show: that a single receipt below the reservation is raised to
+/// the reservation; it is charged at exactly its usage.
+/// Planted fault: taking only the larger usage in a conflict and forgetting
+/// the reservation floor (`ConflictTakesMaxOnly`) is refused by the model
+/// comparison.
+#[test]
+fn conflicting_receipts_below_the_reservation_keep_the_reservation_floor() {
+    let d1 = duty(1);
+    let mut account = Account::new([d1], 0, 2, 20);
+    let id = account.begin(d1).unwrap();
+    account.send(id).unwrap();
+    account
+        .save_receipt(id, Receipt::answer(rid(1), 1))
+        .unwrap();
+    account.settle_receipt(id, rid(1)).unwrap();
+    assert_eq!(account.charge(id), Some(1));
+    account
+        .save_receipt(id, Receipt::answer(rid(2), 0))
+        .unwrap();
+    account.settle_receipt(id, rid(2)).unwrap();
+    assert_eq!(
+        account.charge(id),
+        Some(2),
+        "a conflict covers at least max(reserve, usages)"
+    );
+    assert_eq!(account.total(), 2);
+    assert!(account.charge(id).unwrap() >= account.reserve());
 }
 
 /// A pass shows: a reply that arrives after replacement, giving up or the end
@@ -1112,6 +1291,44 @@ fn saved_sound_answers_are_settled_before_replacing_giving_up_or_closing() {
     assert!(!account.given_up(d2));
 }
 
+/// A pass shows: a usable answer saved for one duty blocks replacing another
+/// duty, even when the duty being replaced has no saved answer of its own and
+/// the replacement would otherwise be allowed. Settling the sibling answer
+/// first lets the replacement proceed without giving the sibling up.
+/// It does not show: what happens to a non-answer reply saved for a sibling;
+/// only usable answers are guarded.
+/// Planted fault: checking only the replaced duty's own saved answer
+/// (`SiblingOverlooked`) would replace the other duty and give up the sibling
+/// over its saved answer, and is refused by the model comparison.
+#[test]
+fn a_sibling_usable_answer_blocks_replacing_another_duty() {
+    let d1 = duty(1);
+    let d2 = duty(2);
+    let mut account = Account::new([d1, d2], 1, 2, 12);
+    account.begin(d1).unwrap();
+    account.begin(d2).unwrap();
+    account.send(call(d1, 0)).unwrap();
+    account.send(call(d2, 0)).unwrap();
+    account.expire(call(d1, 0)).unwrap();
+    account.expire(call(d2, 0)).unwrap();
+    account
+        .save_receipt(call(d2, 0), Receipt::answer(rid(1), 2))
+        .unwrap();
+    assert!(!account.waiting_usable(d1));
+    assert!(account.waiting_usable(d2));
+    assert_eq!(
+        account.replace(d1),
+        Err(Refusal::UnsettledUsable),
+        "a sibling's usable saved answer blocks replacing another duty"
+    );
+    account.settle_receipt(call(d2, 0), rid(1)).unwrap();
+    assert_eq!(account.counted_answer(d2), Some((call(d2, 0), rid(1))));
+    let replacement = account.replace(d1).unwrap();
+    assert_eq!(replacement, call(d1, 1));
+    assert_eq!(account.replaced(), 1);
+    assert!(!account.given_up(d2));
+}
+
 /// A pass shows: a call is sent once, only while it is current for an open
 /// duty, only after admission, and only while the limit still covers it. A
 /// call that is over, replaced or never sent cannot be sent. Saving requires
@@ -1187,7 +1404,13 @@ fn fault_noticed(
 }
 
 /// A pass shows: each planted fault changes the model's result or the
-/// observable account, so the comparison and invariant checks refuse it.
+/// observable account, so the comparison and invariant checks refuse it. This
+/// includes a pre-send check that looks only at the total
+/// (`SendChecksOnlyTotal`), a replacement that ignores a sibling's usable
+/// saved answer (`SiblingOverlooked`, the TLA+ `sibling_overlooked` fault), a
+/// conflict charge without the reservation floor
+/// (`ConflictTakesMaxOnly`), and steps that count failed duties past the
+/// replacements left (`StepsCountsAllFailed`).
 /// This is the proof that the checks above can fail, and not merely agree by
 /// construction.
 /// It does not show: every fault in the full TLA+ table; it covers the faults
@@ -1413,6 +1636,92 @@ fn planted_faults_are_refused() {
                     receipt: rid(1),
                 },
             ],
+        },
+        FaultCase {
+            fault: Planted::SendChecksOnlyTotal,
+            duties: vec![d1, d2],
+            replacements: 1,
+            reserve: 2,
+            limit: 4,
+            setup: vec![
+                Event::Begin(d1),
+                Event::Begin(d2),
+                Event::Send(call(d1, 0)),
+                Event::Save {
+                    call: call(d1, 0),
+                    receipt: Receipt::damaged(rid(1), 1),
+                },
+                Event::Settle {
+                    call: call(d1, 0),
+                    receipt: rid(1),
+                },
+            ],
+            events: vec![Event::Send(call(d2, 0))],
+        },
+        FaultCase {
+            fault: Planted::SiblingOverlooked,
+            duties: vec![d1, d2],
+            replacements: 1,
+            reserve: 2,
+            limit: 12,
+            setup: vec![
+                Event::Begin(d1),
+                Event::Begin(d2),
+                Event::Send(call(d1, 0)),
+                Event::Send(call(d2, 0)),
+                Event::Expire(call(d1, 0)),
+                Event::Expire(call(d2, 0)),
+                Event::Save {
+                    call: call(d2, 0),
+                    receipt: Receipt::answer(rid(1), 2),
+                },
+            ],
+            events: vec![Event::Replace(d1)],
+        },
+        FaultCase {
+            fault: Planted::ConflictTakesMaxOnly,
+            duties: vec![d1],
+            replacements: 0,
+            reserve: 2,
+            limit: 20,
+            setup: vec![Event::Begin(d1), Event::Send(call(d1, 0))],
+            events: vec![
+                Event::Save {
+                    call: call(d1, 0),
+                    receipt: Receipt::answer(rid(1), 1),
+                },
+                Event::Settle {
+                    call: call(d1, 0),
+                    receipt: rid(1),
+                },
+                Event::Save {
+                    call: call(d1, 0),
+                    receipt: Receipt::answer(rid(2), 0),
+                },
+                Event::Settle {
+                    call: call(d1, 0),
+                    receipt: rid(2),
+                },
+            ],
+        },
+        FaultCase {
+            fault: Planted::StepsCountsAllFailed,
+            duties: vec![d1, d2],
+            replacements: 2,
+            reserve: 2,
+            limit: 8,
+            setup: vec![
+                Event::Begin(d1),
+                Event::Begin(d2),
+                Event::Send(call(d1, 0)),
+                Event::Send(call(d2, 0)),
+                Event::Expire(call(d1, 0)),
+                Event::Replace(d1),
+                Event::Send(call(d1, 1)),
+                Event::Expire(call(d1, 1)),
+                Event::Expire(call(d2, 0)),
+            ],
+            events: vec![Event::Replace(d1)],
         },
     ];
     for case in cases {
