@@ -55,6 +55,17 @@ class Controls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 junit(report, 1, 'wrong', 'pytest')
 
+    def test_unsupported_node_stops_before_compiling(self):
+        from toolchains import typescript
+        with scratch() as root:
+            node = root / 'node'
+            node.write_text('#!/bin/sh\necho v22.24.0\n')
+            node.chmod(0o700)
+            with patch.dict(os.environ, PATH=str(root)):
+                with self.assertRaisesRegex(RuntimeError, r'Node 24.*v22\.24\.0'):
+                    typescript(root, 'correct')
+            self.assertFalse((root / 'calc.ts').exists())
+
     def test_legacy_node_option(self):
         # A forwarding wrapper reproduces the Node 22 option restriction only.
         # The real installed Node still has to execute the test and produce JUnit output.

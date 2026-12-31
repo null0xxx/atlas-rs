@@ -67,6 +67,10 @@ def python(root, case):
 
 
 def typescript(root, case):
+    # The Node 22 JUnit report lacks the file attribute used by this control.
+    version = run(['node', '--version'], cwd=root, timeout=10, check=True).stdout.strip()
+    if not version.startswith('v24.'):
+        raise RuntimeError(f'Q2 requires Node 24 for the JUnit file attribute, found {version}')
     factor = 3 if case == 'wrong' else 2
     (root / 'calc.ts').write_text(f'export function double(x: number): number {{ return x * {factor}; }}')
     (root / 'package.json').write_text('{"type":"module"}')
