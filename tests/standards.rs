@@ -2,11 +2,13 @@
 //! The quality critic must know the project's own rules without seeing the request.
 //! Each test names what a pass shows and which planted fault it refuses.
 
-use atlas_kernel::standards::{Mode, RULES_WIN, collect};
+use atlas_kernel::standards::{
+    Context, MAX_SOURCE_BYTES, MAX_TOTAL_BYTES, Mode, RULES_WIN, SkipReason, collect,
+};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::fs;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 
 const FIXED: [&str; 7] = [
@@ -38,8 +40,17 @@ fn collect_json(root: &Path) -> Value {
     serde_json::to_value(collect(root).unwrap()).unwrap()
 }
 
+fn skipped(context: &Context) -> Vec<(&str, SkipReason)> {
+    context
+        .skipped
+        .iter()
+        .map(|entry| (entry.path.as_str(), entry.reason))
+        .collect()
+}
+
 /// Pass shows: each of the seven fixed v5 standards names is read from the project root under
-/// its own repo-relative path with its exact text, and turns the mode to repo_plus_baseline.
+/// its own repo-relative path with its exact text, is not marked truncated, and turns the mode
+/// to repo_plus_baseline.
 /// Planted fault: dropping any one v5 name (for example STYLEGUIDE.md) leaves no source.
 #[test]
 fn every_fixed_v5_candidate_is_collected() {
@@ -54,14 +65,18 @@ fn every_fixed_v5_candidate_is_collected() {
         assert_eq!(context.sources.len(), 1, "{name}");
         assert_eq!(context.sources[0].path, name, "{name}");
         assert_eq!(context.sources[0].text, body, "{name}");
+        assert!(!context.sources[0].truncated, "{name}");
+        assert!(context.skipped.is_empty(), "{name}");
     }
 }
 
 /// Pass shows: the fixed candidates and every direct regular *.md file in docs/standards are
-/// collected in deterministic path-sorted order, ignoring nested, non-markdown and non-regular
-/// entries. Missing fixed candidates simply leave no source.
-/// Planted faults: missing docs/standards/*.md, collecting nested or non-markdown entries, or
-/// keeping filesystem order instead of a deterministic sort.
+/// collected in deterministic path-sorted order, ignoring nested, non-markdown entries and
+/// reporting a non-regular *.md entry in skipped with its path and reason. Missing fixed
+/// candidates simply leave no source and no skipped entry.
+/// Planted faults: missing docs/standards/*.md, collecting nested or non-markdown entries,
+/// keeping filesystem order instead of a deterministic sort, or dropping a skipped entry
+/// silently.
 #[test]
 fn all_sources_are_collected_in_deterministic_sorted_order() {
     let tmp = tempfile::tempdir().unwrap();
@@ -85,33 +100,38 @@ fn all_sources_are_collected_in_deterministic_sorted_order() {
     let got: Vec<_> = first
         .sources
         .iter()
-        .map(|s| (s.path.as_str(), s.text.as_str()))
+        .map(|s| (s.path.as_str(), s.text.as_str(), s.truncated))
         .collect();
     assert_eq!(
         got,
         [
-            ("AGENTS.md", "text for AGENTS.md"),
-            ("CLAUDE.md", "text for CLAUDE.md"),
-            ("CODING_STANDARDS.md", "text for CODING_STANDARDS.md"),
-            ("CONTRIBUTING.md", "text for CONTRIBUTING.md"),
-            ("STYLEGUIDE.md", "text for STYLEGUIDE.md"),
+            ("AGENTS.md", "text for AGENTS.md", false),
+            ("CLAUDE.md", "text for CLAUDE.md", false),
+            ("CODING_STANDARDS.md", "text for CODING_STANDARDS.md", false),
+            ("CONTRIBUTING.md", "text for CONTRIBUTING.md", false),
+            ("STYLEGUIDE.md", "text for STYLEGUIDE.md", false),
             (
                 "docs/coding_standards.md",
-                "text for docs/coding_standards.md"
+                "text for docs/coding_standards.md",
+                false
             ),
-            ("docs/standards.md", "text for docs/standards.md"),
-            ("docs/standards/a.md", "a text"),
-            ("docs/standards/m.md", "m text"),
-            ("docs/standards/z.md", "z text"),
+            ("docs/standards.md", "text for docs/standards.md", false),
+            ("docs/standards/a.md", "a text", false),
+            ("docs/standards/m.md", "m text", false),
+            ("docs/standards/z.md", "z text", false),
         ]
     );
+    assert_eq!(
+        skipped(&first),
+        [("docs/standards/folder.md", SkipReason::NotRegularFile)]
+    );
     assert_eq!(first, collect(root).unwrap());
-    assert_eq!(collect_json(root), collect_json(root));
 }
 
 /// Pass shows: the quality-critic context contains only the collected standards as data, the
-/// twelve named Fowler smells each with a nonempty fix, and the rules-win statement; collect
-/// takes only the project root and the context has no request field or request-like content.
+/// twelve named Fowler smells each with a nonempty fix, the rules-win statement and an empty
+/// skipped list; collect takes only the project root and the context has no request field or
+/// request-like content.
 /// Planted faults: wrong smell count or missing smell, a smell without a fix, a missing
 /// rules-win statement, an added request input or field, or collecting a request-like file.
 #[test]
@@ -125,7 +145,7 @@ fn quality_context_contains_only_standards_smells_and_rules_win() {
     let object = value.as_object().unwrap();
     let mut keys: Vec<_> = object.keys().map(String::as_str).collect();
     keys.sort_unstable();
-    assert_eq!(keys, ["mode", "rules_win", "smells", "sources"]);
+    assert_eq!(keys, ["mode", "rules_win", "skipped", "smells", "sources"]);
     assert!(!object.contains_key("request"));
     assert_eq!(value["mode"], json!("repo_plus_baseline"));
     assert_eq!(
@@ -138,8 +158,9 @@ fn quality_context_contains_only_standards_smells_and_rules_win() {
     );
     assert_eq!(
         value["sources"],
-        json!([{"path": "CONTRIBUTING.md", "text": rule}])
+        json!([{"path": "CONTRIBUTING.md", "text": rule, "truncated": false}])
     );
+    assert_eq!(value["skipped"], json!([]));
     let smells = value["smells"].as_array().unwrap();
     assert_eq!(smells.len(), 12);
     let names: Vec<_> = smells.iter().map(|s| s["name"].as_str().unwrap()).collect();
@@ -158,9 +179,9 @@ fn quality_context_contains_only_standards_smells_and_rules_win() {
 }
 
 /// Pass shows: a project with no standards files is still reviewed with the general smells
-/// alone: mode baseline_only, all twelve smells, no sources.
+/// alone: mode baseline_only, all twelve smells, no sources and no skipped entries.
 /// Planted faults: returning repo_plus_baseline, failing or returning no context without
-/// sources, or dropping the baseline smells.
+/// sources, dropping the baseline smells, or inventing a skipped entry for an absent name.
 #[test]
 fn project_without_standards_is_baseline_only() {
     let tmp = tempfile::tempdir().unwrap();
@@ -171,9 +192,11 @@ fn project_without_standards_is_baseline_only() {
     let context = collect(root).unwrap();
     assert_eq!(context.mode, Mode::BaselineOnly);
     assert!(context.sources.is_empty());
+    assert!(context.skipped.is_empty());
     let value = serde_json::to_value(&context).unwrap();
     assert_eq!(value["mode"], json!("baseline_only"));
     assert_eq!(value["sources"], json!([]));
+    assert_eq!(value["skipped"], json!([]));
     assert_eq!(
         value["rules_win"],
         json!("The project's own rules win over the general smells.")
@@ -188,8 +211,10 @@ fn project_without_standards_is_baseline_only() {
 }
 
 /// Pass shows: a symlink that reaches outside the project root leaks no content and adds no
-/// source, whether it is a candidate name, the docs/standards directory or a file inside it.
-/// Planted fault: following a symlink outside the root and including its text.
+/// source, whether it is a candidate name, the docs/standards directory or a file inside it,
+/// and each refused path is returned in skipped with its repo-relative path and symlink reason.
+/// Planted fault: following a symlink outside the root and including its text, or dropping the
+/// refused links without telling the caller.
 #[test]
 fn escaping_symlinks_never_leak_content() {
     let outside = tempfile::tempdir().unwrap();
@@ -212,6 +237,14 @@ fn escaping_symlinks_never_leak_content() {
     .unwrap();
     let context = collect(root).unwrap();
     assert_eq!(context.mode, Mode::BaselineOnly);
+    assert!(context.sources.is_empty());
+    assert_eq!(
+        skipped(&context),
+        [
+            ("AGENTS.md", SkipReason::Symlink),
+            ("docs/standards", SkipReason::Symlink),
+        ]
+    );
     let serialized = serde_json::to_string(&context).unwrap();
     assert!(!serialized.contains("OUTSIDE_SECRET_FILE"));
     assert!(!serialized.contains("OUTSIDE_SECRET_DIRECTORY"));
@@ -226,16 +259,23 @@ fn escaping_symlinks_never_leak_content() {
     let context = collect(root).unwrap();
     let paths: Vec<_> = context.sources.iter().map(|s| s.path.as_str()).collect();
     assert_eq!(paths, ["docs/standards/ok.md"]);
+    assert_eq!(
+        skipped(&context),
+        [
+            ("docs/standards/broken.md", SkipReason::Symlink),
+            ("docs/standards/link.md", SkipReason::Symlink),
+        ]
+    );
     let serialized = serde_json::to_string(&context).unwrap();
     assert!(!serialized.contains("OUTSIDE_SECRET_FILE"));
-    assert!(!serialized.contains("link.md"));
-    assert!(!serialized.contains("broken.md"));
 }
 
-/// Pass shows: non-regular entries and files that cannot be decoded as text are skipped without
-/// failing collection or suppressing valid sources.
-/// Planted faults: opening a directory as a standards file, keeping invalid UTF-8, or aborting
-/// the whole context because one candidate is unreadable.
+/// Pass shows: non-regular entries and files that cannot be decoded as text are refused without
+/// failing collection or suppressing valid sources, and each refused source is reported in
+/// skipped with its repo-relative path and reason.
+/// Planted faults: opening a directory as a standards file, keeping invalid UTF-8, aborting
+/// the whole context because one candidate is unreadable, or dropping a skipped source
+/// silently.
 #[test]
 fn unreadable_sources_are_skipped_without_failing() {
     let tmp = tempfile::tempdir().unwrap();
@@ -248,17 +288,256 @@ fn unreadable_sources_are_skipped_without_failing() {
     let paths: Vec<_> = context.sources.iter().map(|s| s.path.as_str()).collect();
     assert_eq!(paths, ["STYLEGUIDE.md"]);
     assert_eq!(context.sources[0].text, "valid style");
+    assert_eq!(
+        skipped(&context),
+        [
+            ("CLAUDE.md", SkipReason::NotRegularFile),
+            ("CODING_STANDARDS.md", SkipReason::InvalidUtf8),
+        ]
+    );
 }
 
-/// Pass shows: each source text is capped at 32 KiB, an ASCII tail past the cap is dropped, a
-/// multibyte UTF-8 character cut by the cap is trimmed instead of corrupted, and a file exactly
-/// at the cap is read whole.
-/// Planted faults: unbounded reads, a wrong cap, or returning invalid or replacement text at
-/// the truncation boundary.
+/// Pass shows: fixed candidates under a parent path that is a regular file (ENOTDIR) are
+/// treated as missing, not reported in skipped, and the project stays baseline_only.
+/// Planted fault: reporting a name that does not exist as a skipped source, or failing
+/// collection when docs is a regular file.
+#[test]
+fn candidate_under_non_directory_parent_is_not_reported_skipped() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    fs::write(root.join("docs"), "regular file where a directory would be").unwrap();
+    let context = collect(root).unwrap();
+    assert_eq!(context.mode, Mode::BaselineOnly);
+    assert!(context.sources.is_empty());
+    assert!(context.skipped.is_empty());
+}
+
+/// Pass shows: the owner's symlinked CONTRIBUTING.md (a link to the project's own
+/// .github/CONTRIBUTING.md) is reported in skipped with path CONTRIBUTING.md and reason
+/// symlink, the project stays baseline_only with no sources, and the linked text is not read.
+/// Planted faults: following the symlink and collecting its target as a source, or reporting
+/// a project with rules as if it had none without saying the source was skipped.
+#[test]
+fn project_symlinked_contributing_is_reported_as_skipped() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    fs::create_dir(root.join(".github")).unwrap();
+    fs::write(
+        root.join(".github/CONTRIBUTING.md"),
+        "PROJECT_RULE_hidden_behind_link",
+    )
+    .unwrap();
+    symlink(".github/CONTRIBUTING.md", root.join("CONTRIBUTING.md")).unwrap();
+    let context = collect(root).unwrap();
+    assert_eq!(context.mode, Mode::BaselineOnly);
+    assert!(context.sources.is_empty());
+    assert_eq!(
+        skipped(&context),
+        [("CONTRIBUTING.md", SkipReason::Symlink)]
+    );
+    let value = serde_json::to_value(&context).unwrap();
+    assert_eq!(
+        value["skipped"],
+        json!([{"path": "CONTRIBUTING.md", "reason": "symlink"}])
+    );
+    let serialized = serde_json::to_string(&context).unwrap();
+    assert!(!serialized.contains("PROJECT_RULE_hidden_behind_link"));
+}
+
+/// Pass shows: the owner's AGENTS.md with an invalid UTF-8 byte is reported in skipped with
+/// path AGENTS.md and reason invalid_utf8, while the project stays baseline_only with no
+/// collected source.
+/// Planted faults: decoding invalid bytes lossily, keeping the file as a source, or dropping
+/// the skipped source without telling the caller.
+#[test]
+fn invalid_utf8_agents_is_reported_as_skipped() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    fs::write(root.join("AGENTS.md"), b"rule one \xff end").unwrap();
+    let context = collect(root).unwrap();
+    assert_eq!(context.mode, Mode::BaselineOnly);
+    assert!(context.sources.is_empty());
+    assert_eq!(skipped(&context), [("AGENTS.md", SkipReason::InvalidUtf8)]);
+    let value = serde_json::to_value(&context).unwrap();
+    assert_eq!(
+        value["skipped"],
+        json!([{"path": "AGENTS.md", "reason": "invalid_utf8"}])
+    );
+}
+
+/// Pass shows: a source containing a NUL byte is refused as binary and reported in skipped
+/// with its path, while a valid source is still collected and the mode stays
+/// repo_plus_baseline.
+/// Planted fault: accepting a file with a NUL byte as a standards source.
+#[test]
+fn nul_byte_source_is_reported_binary_and_valid_sources_remain() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    fs::write(root.join("AGENTS.md"), b"NUL_SOURCE_CONTENT\0rest").unwrap();
+    fs::write(root.join("STYLEGUIDE.md"), "valid style").unwrap();
+    let context = collect(root).unwrap();
+    assert_eq!(context.mode, Mode::RepoPlusBaseline);
+    let paths: Vec<_> = context.sources.iter().map(|s| s.path.as_str()).collect();
+    assert_eq!(paths, ["STYLEGUIDE.md"]);
+    assert_eq!(context.sources[0].text, "valid style");
+    assert_eq!(skipped(&context), [("AGENTS.md", SkipReason::Binary)]);
+    let value = serde_json::to_value(&context).unwrap();
+    assert_eq!(
+        value["skipped"],
+        json!([{"path": "AGENTS.md", "reason": "binary"}])
+    );
+    let serialized = serde_json::to_string(&context).unwrap();
+    assert!(!serialized.contains("NUL_SOURCE_CONTENT"));
+}
+
+/// Pass shows: a NUL byte at the first byte past the per-file cap is still seen as binary:
+/// AGENTS.md is reported in skipped as binary and the project stays baseline_only.
+/// Planted fault: truncating to the cap before scanning for NUL bytes, which would keep the
+/// source as valid text marked truncated.
+#[test]
+fn nul_byte_just_past_per_file_cap_is_still_binary() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    fs::write(
+        root.join("AGENTS.md"),
+        format!("{}\0", "a".repeat(MAX_SOURCE_BYTES)),
+    )
+    .unwrap();
+    let context = collect(root).unwrap();
+    assert_eq!(context.mode, Mode::BaselineOnly);
+    assert!(context.sources.is_empty());
+    assert_eq!(skipped(&context), [("AGENTS.md", SkipReason::Binary)]);
+}
+
+/// Pass shows: a source that exists but cannot be opened is reported in skipped as unreadable
+/// and leaves the project baseline_only; collection does not fail.
+/// Planted fault: aborting collection on an EACCES open, or dropping the unreadable source
+/// without reporting it.
+#[test]
+fn unreadable_source_is_reported_as_skipped() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let path = root.join("AGENTS.md");
+    fs::write(&path, "unreadable rule").unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::File::open(&path).is_ok() {
+        // A privileged test process can open mode 000 files; nothing to assert there.
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        return;
+    }
+    let context = collect(root).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+    assert_eq!(context.mode, Mode::BaselineOnly);
+    assert!(context.sources.is_empty());
+    assert_eq!(skipped(&context), [("AGENTS.md", SkipReason::Unreadable)]);
+    let value = serde_json::to_value(&context).unwrap();
+    assert_eq!(
+        value["skipped"],
+        json!([{"path": "AGENTS.md", "reason": "unreadable"}])
+    );
+}
+
+/// Pass shows: an existing docs/standards that cannot be opened because it has no permissions
+/// is reported in skipped with path docs/standards and reason unreadable, while absent fixed
+/// candidates stay unreported.
+/// Planted fault: ending the docs/standards listing silently on an open error.
+#[test]
+fn docs_standards_open_error_is_reported_unreadable() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let dir = root.join("docs/standards");
+    fs::create_dir_all(&dir).unwrap();
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read_dir(&dir).is_ok() {
+        // A privileged test process can open mode 000 directories.
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+        return;
+    }
+    let context = collect(root).unwrap();
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(context.mode, Mode::BaselineOnly);
+    assert!(context.sources.is_empty());
+    assert_eq!(
+        skipped(&context),
+        [("docs/standards", SkipReason::Unreadable)]
+    );
+}
+
+/// Pass shows: an existing docs/standards that is not a directory is reported in skipped with
+/// path docs/standards and a stable reason, while absent docs/standards produces no skipped
+/// entry.
+/// Planted faults: quietly ending the docs/standards listing on an open error, or reporting
+/// an absent docs/standards directory as skipped.
+#[test]
+fn docs_standards_non_directory_is_reported_skipped() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    fs::create_dir(root.join("docs")).unwrap();
+    fs::write(root.join("docs/standards"), "regular file, not a directory").unwrap();
+    let context = collect(root).unwrap();
+    assert_eq!(context.mode, Mode::BaselineOnly);
+    assert!(context.sources.is_empty());
+    assert_eq!(
+        skipped(&context),
+        [("docs/standards", SkipReason::NotDirectory)]
+    );
+    let value = serde_json::to_value(&context).unwrap();
+    assert_eq!(
+        value["skipped"],
+        json!([{"path": "docs/standards", "reason": "not_directory"}])
+    );
+
+    let tmp = tempfile::tempdir().unwrap();
+    fs::create_dir(tmp.path().join("docs")).unwrap();
+    let context = collect(tmp.path()).unwrap();
+    assert_eq!(context.mode, Mode::BaselineOnly);
+    assert!(context.sources.is_empty());
+    assert!(context.skipped.is_empty());
+}
+
+/// Pass shows: a project with standards only in docs/standards/*.md is repo_plus_baseline,
+/// while a project whose only standards file is skipped stays baseline_only and returns the
+/// skipped entry.
+/// Planted faults: requiring a fixed candidate for repo_plus_baseline, or losing the skipped
+/// entry when no source survives.
+#[test]
+fn docs_standards_only_project_uses_repo_plus_baseline() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let dir = root.join("docs/standards");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("a.md"), "docs-only rule").unwrap();
+    let context = collect(root).unwrap();
+    assert_eq!(context.mode, Mode::RepoPlusBaseline);
+    assert_eq!(context.sources.len(), 1);
+    assert_eq!(context.sources[0].path, "docs/standards/a.md");
+    assert_eq!(context.sources[0].text, "docs-only rule");
+    assert!(context.skipped.is_empty());
+
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let dir = root.join("docs/standards");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("bad.md"), [0xff, 0xfe]).unwrap();
+    let context = collect(root).unwrap();
+    assert_eq!(context.mode, Mode::BaselineOnly);
+    assert!(context.sources.is_empty());
+    assert_eq!(
+        skipped(&context),
+        [("docs/standards/bad.md", SkipReason::InvalidUtf8)]
+    );
+}
+
+/// Pass shows: each source text is capped at 32 KiB, an ASCII tail past the cap is dropped and
+/// marked truncated, a multibyte UTF-8 character cut by the cap is trimmed instead of corrupted
+/// and still marked truncated, and a file exactly at the cap is read whole and marked not
+/// truncated.
+/// Planted faults: unbounded reads, a wrong cap, a missing truncation mark, or returning
+/// invalid or replacement text at the truncation boundary.
 #[test]
 fn oversized_sources_are_bounded_at_32_kib() {
-    let cap = 32 * 1024;
-    assert_eq!(atlas_kernel::standards::MAX_SOURCE_BYTES, cap);
+    let cap = MAX_SOURCE_BYTES;
+    assert_eq!(cap, 32 * 1024);
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     let long = format!("{}TAIL_MARKER", "a".repeat(40_000));
@@ -273,12 +552,14 @@ fn oversized_sources_are_bounded_at_32_kib() {
         .unwrap();
     assert_eq!(agents.text, "a".repeat(cap));
     assert!(!agents.text.contains("TAIL_MARKER"));
+    assert!(agents.truncated);
     let claude = context
         .sources
         .iter()
         .find(|s| s.path == "CLAUDE.md")
         .unwrap();
     assert_eq!(claude.text, exact);
+    assert!(!claude.truncated);
 
     let tmp = tempfile::tempdir().unwrap();
     fs::write(tmp.path().join("AGENTS.md"), "a".repeat(cap - 1) + "ღtail").unwrap();
@@ -287,6 +568,107 @@ fn oversized_sources_are_bounded_at_32_kib() {
     assert!(text.len() <= cap);
     assert!(!text.contains('\u{fffd}'));
     assert_eq!(text, &"a".repeat(cap - 1));
+    assert!(context.sources[0].truncated);
+}
+
+/// Pass shows: the total returned source text never exceeds MAX_TOTAL_BYTES; sources are taken
+/// whole in deterministic processing order (fixed candidates then sorted docs/standards), each
+/// left-out file is reported in skipped with its path and reason total_limit, and repeating
+/// collection yields the same partition.
+/// Planted faults: applying only the per-file cap without a total limit, including a partial
+/// file, processing in filesystem order, or silently dropping files beyond the budget.
+#[test]
+fn total_limit_caps_returned_bytes_and_reports_left_out_sources() {
+    assert_eq!(MAX_TOTAL_BYTES, 256 * 1024);
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let cap = MAX_SOURCE_BYTES;
+    fs::write(root.join("AGENTS.md"), "a".repeat(cap)).unwrap();
+    fs::write(root.join("CLAUDE.md"), "c".repeat(cap)).unwrap();
+    let dir = root.join("docs/standards");
+    fs::create_dir_all(&dir).unwrap();
+    for i in 0..8u8 {
+        fs::write(
+            dir.join(format!("f{i}.md")),
+            ((b'a' + i) as char).to_string().repeat(cap),
+        )
+        .unwrap();
+    }
+    let context = collect(root).unwrap();
+    let total: usize = context.sources.iter().map(|s| s.text.len()).sum();
+    assert_eq!(total, MAX_TOTAL_BYTES);
+    let paths: Vec<_> = context.sources.iter().map(|s| s.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "AGENTS.md",
+            "CLAUDE.md",
+            "docs/standards/f0.md",
+            "docs/standards/f1.md",
+            "docs/standards/f2.md",
+            "docs/standards/f3.md",
+            "docs/standards/f4.md",
+            "docs/standards/f5.md",
+        ]
+    );
+    assert!(
+        context.sources.iter().all(|s| s.text.len() == cap),
+        "each included source is returned whole"
+    );
+    assert_eq!(
+        skipped(&context),
+        [
+            ("docs/standards/f6.md", SkipReason::TotalLimit),
+            ("docs/standards/f7.md", SkipReason::TotalLimit),
+        ]
+    );
+    assert_eq!(context, collect(root).unwrap());
+}
+
+/// Pass shows: with 3,000 docs/standards files the collection stays bounded by MAX_TOTAL_BYTES,
+/// includes a deterministic prefix in sorted order, and reports every left-out file in skipped
+/// with reason total_limit instead of returning about 98 MB.
+/// Planted faults: no total limit, including files past the total limit in the returned context,
+/// processing in filesystem order, or dropping the extra files without reporting them.
+#[test]
+fn total_limit_bounds_many_docs_standards_files() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let dir = root.join("docs/standards");
+    fs::create_dir_all(&dir).unwrap();
+    for i in 0..3000 {
+        fs::write(dir.join(format!("f{i:04}.md")), "x".repeat(100)).unwrap();
+    }
+    let context = collect(root).unwrap();
+    let total: usize = context.sources.iter().map(|s| s.text.len()).sum();
+    assert!(total <= MAX_TOTAL_BYTES);
+    let fit = MAX_TOTAL_BYTES / 100;
+    assert_eq!(context.sources.len(), fit);
+    assert_eq!(total, fit * 100);
+    assert_eq!(
+        context.sources.first().unwrap().path,
+        "docs/standards/f0000.md"
+    );
+    assert_eq!(
+        context.sources.last().unwrap().path,
+        format!("docs/standards/f{:04}.md", fit - 1)
+    );
+    assert_eq!(context.skipped.len(), 3000 - fit);
+    assert!(
+        context
+            .skipped
+            .iter()
+            .all(|entry| entry.reason == SkipReason::TotalLimit)
+    );
+    assert_eq!(
+        context.skipped.first().unwrap().path,
+        format!("docs/standards/f{:04}.md", fit)
+    );
+    assert_eq!(
+        context.skipped.last().unwrap().path,
+        "docs/standards/f2999.md"
+    );
+    assert_eq!(context, collect(root).unwrap());
 }
 
 /// Pass shows: an absent root or a regular file passed as root is refused rather than treated
