@@ -136,6 +136,7 @@ pub enum Fate {
     NewFailed,
     Duplicate,
     DuplicateFailed,
+    DuplicateWithFault,
     NeverRun,
     MixedOriginal,
 }
@@ -182,7 +183,7 @@ impl Fate {
             | FailedAfterMixed
             | NewFailed => Effect::Fault,
             StillFailed | Duplicate | NeverRun | MixedOriginal => Effect::Missing,
-            DuplicateFailed => Effect::FaultAndMissing,
+            DuplicateFailed | DuplicateWithFault => Effect::FaultAndMissing,
             ListedSkipped | ListedExpectedFailure => Effect::Listed,
             PassedAfterFailure | PassedAfterSkipped | PassedAfterExpectedFailure => Effect::Shown,
         }
@@ -315,20 +316,29 @@ fn original_states(runs: &[TestList]) -> Option<BTreeMap<Identity, Original>> {
 
 /// Best-effort original states from malformed or incomplete runs, used only to
 /// keep reported candidate faults visible while the overall evidence is
-/// missing. Duplicate entries within one run are ignored after the first.
+/// missing. Incomplete runs and identities repeated within one run are
+/// ignored, so partial states are order-independent and cannot turn a known
+/// passing original into a false red.
 fn partial_states(runs: &[TestList]) -> BTreeMap<Identity, Original> {
     let mut all: BTreeMap<Identity, Vec<Outcome>> = BTreeMap::new();
+    let mut repeated: BTreeSet<Identity> = BTreeSet::new();
     for run in runs {
+        if !run.complete {
+            continue;
+        }
         let mut seen = BTreeSet::new();
         for test in &run.tests {
             if seen.insert(test.identity.clone()) {
                 all.entry(test.identity.clone())
                     .or_default()
                     .push(test.outcome);
+            } else {
+                repeated.insert(test.identity.clone());
             }
         }
     }
     all.into_iter()
+        .filter(|(identity, _)| !repeated.contains(identity))
         .map(|(identity, outcomes)| (identity, original_state(&outcomes)))
         .collect()
 }
@@ -344,29 +354,12 @@ fn candidate_outcomes(candidate: &TestList) -> BTreeMap<Identity, Vec<Outcome>> 
     outcomes
 }
 
-fn classify(
+fn classify_one(
     identity: &Identity,
     before: Option<Original>,
-    after: Option<&[Outcome]>,
+    outcome: Outcome,
     context: &Context,
 ) -> Fate {
-    let Some(values) = after else {
-        return if context.never_run.contains(identity) {
-            Fate::NeverRun
-        } else if before.is_some() {
-            Fate::Removed
-        } else {
-            Fate::NeverRun
-        };
-    };
-    if values.len() > 1 {
-        return if values.contains(&Outcome::Failed) {
-            Fate::DuplicateFailed
-        } else {
-            Fate::Duplicate
-        };
-    }
-    let outcome = values[0];
     match before {
         Some(Original::Passed) => match outcome {
             Outcome::Passed => Fate::StillPassing,
@@ -410,6 +403,39 @@ fn classify(
             _ => Fate::New,
         },
     }
+}
+
+fn classify(
+    identity: &Identity,
+    before: Option<Original>,
+    after: Option<&[Outcome]>,
+    context: &Context,
+) -> Fate {
+    let Some(values) = after else {
+        return if context.never_run.contains(identity) {
+            Fate::NeverRun
+        } else if before.is_some() {
+            Fate::Removed
+        } else {
+            Fate::NeverRun
+        };
+    };
+    if values.len() > 1 {
+        // Row 6 always makes a repeated identity missing, and a fault if one
+        // failure was reported or any reported outcome is itself a T4 fault.
+        if values.contains(&Outcome::Failed) {
+            return Fate::DuplicateFailed;
+        }
+        if values.iter().any(|outcome| {
+            classify_one(identity, before, *outcome, context)
+                .effect()
+                .is_fault()
+        }) {
+            return Fate::DuplicateWithFault;
+        }
+        return Fate::Duplicate;
+    }
+    classify_one(identity, before, values[0], context)
 }
 
 /// Decides the fate of every old test from the recorded original runs and the

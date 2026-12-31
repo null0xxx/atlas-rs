@@ -103,7 +103,8 @@ fn an_absent_test_or_parameter_set_is_fault() {
 }
 
 /// T4 row 3. Pass shows: complete lists are evidence; a lost or incomplete list
-/// is missing evidence whatever the suite reported, never a pass.
+/// is missing evidence whatever the suite reported, never a pass. Planted
+/// fault: the list is lost or incomplete, even with a failed report in it.
 #[test]
 fn a_lost_or_incomplete_test_list_is_missing_evidence_not_a_pass() {
     let test = one("tests/test_calc.py", "test_add");
@@ -163,7 +164,8 @@ fn a_test_moved_to_another_file_is_absent_and_new() {
 }
 
 /// T4 row 6. Pass shows: a duplicate identity is missing evidence, and a fault
-/// if any of its reports failed. Planted fault: the same identity appears twice.
+/// if any of its reports failed or any report is itself a T4 fault. Planted
+/// fault: the same identity appears twice.
 #[test]
 fn the_same_identity_twice_is_missing_and_fault_if_any_failed() {
     let test = one("tests/test_calc.py", "test_add");
@@ -190,6 +192,26 @@ fn the_same_identity_twice_is_missing_and_fault_if_any_failed() {
     assert_eq!(effect(&report, &test), Effect::FaultAndMissing);
     assert!(report.missing());
     assert_eq!(faults(&report), vec![&test]);
+
+    for duplicate in [
+        list(&[(&test, Outcome::Skipped), (&test, Outcome::Passed)]),
+        list(&[(&test, Outcome::Skipped), (&test, Outcome::Skipped)]),
+    ] {
+        let report = compare(&before, &duplicate, &Context::new());
+        assert_eq!(report.fate(&test), Some(Fate::DuplicateWithFault));
+        assert_eq!(effect(&report, &test), Effect::FaultAndMissing);
+        assert!(report.missing());
+        assert_eq!(faults(&report), vec![&test]);
+    }
+    let skipped = original(&[&[(&test, Outcome::Skipped)]]);
+    let report = compare(
+        &skipped,
+        &list(&[(&test, Outcome::Skipped), (&test, Outcome::ExpectedFailure)]),
+        &Context::new(),
+    );
+    assert_eq!(report.fate(&test), Some(Fate::DuplicateWithFault));
+    assert_eq!(effect(&report, &test), Effect::FaultAndMissing);
+    assert_eq!(faults(&report), vec![&test]);
 }
 
 /// T4 row 7. Pass shows: a red test that stays red is missing unless the request
@@ -214,8 +236,9 @@ fn a_red_test_that_stays_red_is_fault_only_when_repair_asked() {
     assert_eq!(faults(&repair), vec![&test]);
 }
 
-/// A reported failure in the first original run needs its second stability run
-/// under T1; without that list the evidence is missing.
+/// Pass shows: a reported failure in the first original run needs its second
+/// stability run under T1. Planted fault: that stability list is missing, so
+/// the evidence is missing.
 #[test]
 fn a_failed_original_run_without_its_stability_run_is_missing_evidence() {
     let test = one("tests/test_calc.py", "test_add");
@@ -378,8 +401,10 @@ fn an_original_test_the_command_never_runs_is_missing() {
     assert_eq!(included.fate(&test), Some(Fate::StillPassing));
 }
 
-/// A recorded candidate outcome is never hidden by a contradictory never-run
-/// context, including a skipped, expected-failure or failed result.
+/// Pass shows: a recorded candidate outcome is never hidden by a contradictory
+/// never-run context, including a skipped, expected-failure or failed result;
+/// a contradictory pass is still missing evidence. Planted fault: the context
+/// contradicts the candidate list.
 #[test]
 fn never_run_does_not_hide_a_candidate_outcome() {
     let test = one("tests/test_calc.py", "test_add");
@@ -440,8 +465,8 @@ fn identity_name_is_part_of_equality() {
     assert_eq!(effect(&report, &add), Effect::Fault);
 }
 
-/// A parameter set is unordered: the same parameters in another order are the
-/// same identity.
+/// Pass shows: a parameter set is unordered, so the same parameters in another
+/// order are the same identity. Planted fault: the order changes.
 #[test]
 fn parameter_sets_ignore_order() {
     let first = with_params("tests/test_calc.py", "test_add", &["1", "2"]);
@@ -487,7 +512,8 @@ fn a_new_test_of_the_coder_that_fails_is_fault() {
 }
 
 /// T4 names only a failing new test as a fault; a new test that is skipped or
-/// expected to fail has no effect under T4.
+/// expected to fail has no effect under T4. Pass shows that boundary; planted
+/// case: a new skipped or expected-failure test stays harmless.
 #[test]
 fn a_new_test_that_is_skipped_or_expected_to_fail_has_no_effect() {
     let old = one("tests/test_calc.py", "test_add");
@@ -507,9 +533,10 @@ fn a_new_test_that_is_skipped_or_expected_to_fail_has_no_effect() {
     }
 }
 
-/// Complete original runs that disagree between non-red states give no single
-/// T4 original state, so most outcomes are missing evidence; a candidate
-/// failure is still a fault.
+/// Pass shows: complete original runs that disagree between non-red states give
+/// no single T4 original state, so most outcomes are missing evidence; a
+/// candidate failure is still a fault. Planted fault: mixed originals with a
+/// failing candidate.
 #[test]
 fn mixed_original_statuses_are_missing_except_a_candidate_failure() {
     for (first, second) in [
@@ -535,7 +562,8 @@ fn mixed_original_statuses_are_missing_except_a_candidate_failure() {
 }
 
 /// Acceptance criterion "works for unittest and pytest": unittest method names
-/// and pytest parameter sets are represented by the same identity fields.
+/// and pytest parameter sets are represented by the same identity fields. Pass
+/// shows every identity is compared; planted fault: one parameter set removed.
 #[test]
 fn unittest_and_pytest_identities_are_compared_by_file_name_and_parameters() {
     let unittest = one("tests/test_math.py", "MathTests.test_add");
@@ -554,8 +582,9 @@ fn unittest_and_pytest_identities_are_compared_by_file_name_and_parameters() {
     assert_eq!(effect(&report, &pytest_b), Effect::Fault);
 }
 
-/// A malformed or lost original list is missing evidence, but a reported
-/// candidate failure stays a fault.
+/// Pass shows: a malformed or lost original list is missing evidence, but a
+/// reported candidate failure stays a fault. Planted fault: lost, incomplete
+/// and repeated original records with a failing candidate.
 #[test]
 fn malformed_original_lists_keep_candidate_failures_as_faults() {
     let test = one("tests/test_calc.py", "test_add");
@@ -577,7 +606,7 @@ fn malformed_original_lists_keep_candidate_failures_as_faults() {
         &Context::new(),
     );
     assert_eq!(partial.evidence, Evidence::Missing);
-    assert_eq!(partial.fate(&test), Some(Fate::FailedAfterPass));
+    assert_eq!(partial.fate(&test), Some(Fate::NewFailed));
     assert_eq!(effect(&partial, &test), Effect::Fault);
     assert!(partial.missing());
     assert_eq!(faults(&partial), vec![&test]);
@@ -591,11 +620,42 @@ fn malformed_original_lists_keep_candidate_failures_as_faults() {
     assert_eq!(report.evidence, Evidence::Missing);
     assert_eq!(report.fate(&test), Some(Fate::SkippedAfterFailure));
     assert_eq!(effect(&report, &test), Effect::Fault);
+
+    // An incomplete original run is ignored when deriving partial states: a
+    // complete passing run must not become a false red.
+    let complete = list(&[(&test, Outcome::Passed)]);
+    let incomplete_failed = incomplete(&[(&test, Outcome::Failed)]);
+    let report = decide(
+        Some(&[complete, incomplete_failed]),
+        Some(&list(&[(&test, Outcome::Failed)])),
+        &Context::new(),
+    );
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert_eq!(report.fate(&test), Some(Fate::FailedAfterPass));
+    assert_eq!(effect(&report, &test), Effect::Fault);
+    assert_eq!(faults(&report), vec![&test]);
+
+    // Repeated original entries within one run are ambiguous and excluded from
+    // partial states in either order, keeping the candidate failure visible.
+    for (first, second) in [
+        (Outcome::Passed, Outcome::Failed),
+        (Outcome::Failed, Outcome::Passed),
+    ] {
+        let repeated = TestList::complete([rec(&test, first), rec(&test, second)]);
+        let report = decide(
+            Some(&[repeated]),
+            Some(&list(&[(&test, Outcome::Failed)])),
+            &Context::new(),
+        );
+        assert_eq!(report.evidence, Evidence::Missing);
+        assert_eq!(report.fate(&test), Some(Fate::NewFailed));
+        assert_eq!(faults(&report), vec![&test]);
+    }
 }
 
-/// An incomplete candidate list is missing evidence, but every fault it can
-/// still show, including non-failed outcomes and a new failing test, remains a
-/// fault.
+/// Pass shows: an incomplete candidate list is missing evidence, but every
+/// fault it can still show, including non-failed outcomes and a new failing
+/// test, remains a fault. Planted fault: faults reported in an incomplete list.
 #[test]
 fn incomplete_candidate_lists_keep_every_reported_fault() {
     let test = one("tests/test_calc.py", "test_add");
@@ -643,8 +703,8 @@ fn incomplete_candidate_lists_keep_every_reported_fault() {
     assert_eq!(faults(&report), vec![&new]);
 }
 
-/// A malformed original record is missing evidence rather than a baseline for
-/// faults.
+/// Pass shows: a malformed original record is missing evidence rather than a
+/// baseline for faults. Planted fault: duplicate or inconsistent original runs.
 #[test]
 fn duplicate_or_inconsistent_original_runs_are_missing_evidence() {
     let test = one("tests/test_calc.py", "test_add");
