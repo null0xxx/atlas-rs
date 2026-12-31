@@ -258,6 +258,24 @@ fn wrong_value_inside_a_list_or_map_is_refused() {
     }
 }
 #[test]
+fn generated_examples_preserve_the_sign_of_zero_at_every_depth() {
+    let cases = [
+        ("0.0", "-0.0"),
+        ("-0.0", "0.0"),
+        ("[0.0]", "[-0.0]"),
+        ("[-0.0]", "[0.0]"),
+        (r#"{"x": 0.0}"#, "{'x': -0.0}"),
+        (r#"{"x": -0.0}"#, "{'x': 0.0}"),
+        ("-0.0", "-0.0"),
+        ("0.0", "0.0"),
+        (r#"[{"x": -0.0}]"#, "[{'x': -0.0}]"),
+    ];
+    assert_eq!(
+        accepted(&cases),
+        [false, false, false, false, false, false, true, true, true]
+    );
+}
+#[test]
 fn correct_nested_value_passes() {
     let cases = [
         ("[]", "[]"),

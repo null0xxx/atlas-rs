@@ -47,7 +47,7 @@ def exits():
 
             def run(action, grant, code):
                 def copies():
-                    return list(Path('/tmp').glob(f'atlas-rs-snapshot*/{marker}'))
+                    return list(Path(f'/tmp/atlas-rs-copies-{os.getuid()}').glob(f'atlas-rs-snapshot*/{marker}'))
 
                 with (folder/'out').open('w+b') as out, (folder/'err').open('w+b') as err:
                     child = subprocess.Popen([kernel, action, session, draft['approval'], str(grant)],
