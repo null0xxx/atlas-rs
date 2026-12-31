@@ -8,7 +8,8 @@
 /// A shorter value cannot be told from ordinary text, and its Base64 form is only a few
 /// letters. The caller must then withhold the whole output.
 pub const MIN_BYTES: usize = 6;
-/// Stands where a value was. It is not a form of any value, so it never completes one.
+/// Stands where a value was, between the texts on both sides, so that they never join to
+/// a value.
 pub const MARK: &str = "[removed]";
 
 /// The positions, in the order given, of the values shorter than `MIN_BYTES`.
@@ -26,6 +27,26 @@ struct Needle {
     chars: Vec<char>,
     /// Set for a Base64 form: the letter before, or after, holds bits of the value too.
     base64: Option<(bool, bool)>,
+    /// The bytes with which the first letter can begin as written.
+    first: Vec<u8>,
+}
+
+impl Needle {
+    fn new(chars: Vec<char>, base64: Option<(bool, bool)>) -> Self {
+        let mut first = vec![];
+        let mut starts = |c: char| first.push(c.encode_utf8(&mut [0; 4]).as_bytes()[0]);
+        match (chars.first(), base64) {
+            (Some('+'), Some(_)) => "+-".chars().for_each(&mut starts),
+            (Some('/'), Some(_)) => "/_".chars().for_each(&mut starts),
+            (Some(&c), _) => starts(c),
+            (None, _) => {}
+        }
+        Self {
+            chars,
+            base64,
+            first,
+        }
+    }
 }
 
 /// The known values. It has no `Debug`, so that no value is printed by accident.
@@ -48,10 +69,7 @@ impl Secrets {
                 short.push(at);
                 continue;
             }
-            needles.push(Needle {
-                chars: value.chars().collect(),
-                base64: None,
-            });
+            needles.push(Needle::new(value.chars().collect(), None));
             // Inside a longer encoded text the value begins at one of three byte positions,
             // and each gives other letters. Only letters that the value alone fills are
             // searched for. A letter shared with a neighbour is removed with the place.
@@ -60,12 +78,15 @@ impl Secrets {
                 data.extend_from_slice(value.as_bytes());
                 let letters = base64(&data);
                 let filled = data.len() * 8 / 6;
-                needles.push(Needle {
-                    chars: letters[[0, 2, 3][shift]..filled].to_vec(),
-                    base64: Some((shift != 0, filled < letters.len())),
-                });
+                needles.push(Needle::new(
+                    letters[[0, 2, 3][shift]..filled].to_vec(),
+                    Some((shift != 0, filled < letters.len())),
+                ));
             }
         }
+        // The same value given twice is searched for once.
+        needles.sort_by(|a, b| (&a.chars, a.base64).cmp(&(&b.chars, b.base64)));
+        needles.dedup_by(|a, b| a.chars == b.chars && a.base64 == b.base64);
         if short.is_empty() {
             Ok(Self { needles })
         } else {
@@ -73,19 +94,34 @@ impl Secrets {
         }
     }
 
-    /// Replace every place where a value stands by `MARK`: as written, in its JSON, URL and
-    /// Base64 forms, and as Python or Rust write a text down in an error.
+    /// Replace every place where a value stands by `MARK`: as written, in its JSON, URL,
+    /// HTML and Base64 forms, with a backslash before a sign as a pattern or a shell
+    /// writes it, and as Python, Rust, Go or C write a text down in an error. Base64 may
+    /// be broken into lines. A value that the end of the text cuts off is removed if at
+    /// least `MIN_BYTES` of it are left.
     ///
-    /// Not found: a value split over two texts or wrapped over several lines, as Base64 is
-    /// in a PEM file, a value encoded twice, in other upper and lower case, as hex digits,
-    /// compressed or encrypted. So pass each text whole, never in pieces.
+    /// Not found:
+    /// - a value split over two texts, cut off anywhere but at the end, or shortened with
+    ///   dots in the middle. So pass each text whole, and clean it before it is shortened
+    /// - a value of several lines that is printed with something before each line. Give
+    ///   each of its lines as a value of its own
+    /// - a value encoded twice, in other upper and lower case, as UTF-16, as hex digits or
+    ///   as a list of byte numbers, with octal escapes, with colour codes inside it,
+    ///   compressed or encrypted
+    ///
+    /// A text that lists many guesses shows by the place of the mark which guess was right.
+    /// Code that can read a value can also print it in a form that nothing here knows.
     pub fn remove(&self, text: &str) -> Cleaned {
         let bytes = text.as_bytes();
         let (mut at, mut next) = (vec![], vec![]);
         let mut places: Vec<(usize, usize)> = vec![];
-        for start in 0..bytes.len() {
+        for (start, byte) in bytes.iter().enumerate() {
+            // Every other form of a letter begins with one of these signs.
+            let escaped = matches!(byte, b'%' | b'\\' | b'+' | b'&');
             for needle in &self.needles {
-                places.extend(needle.place(bytes, start, &mut at, &mut next));
+                if escaped || needle.first.contains(byte) {
+                    places.extend(needle.place(bytes, start, &mut at, &mut next));
+                }
             }
         }
         places.sort_unstable();
@@ -125,7 +161,23 @@ impl Needle {
         // by itself would take too long where many ways meet, as with many backslashes.
         at.clear();
         at.push(start);
-        for &c in &self.chars {
+        let mut bytes = 0;
+        for (done, &c) in self.chars.iter().enumerate() {
+            if self.base64.is_none() {
+                // The end of the text cut the value off.
+                if bytes >= MIN_BYTES && at.contains(&text.len()) {
+                    return Some((start, text.len()));
+                }
+                bytes += c.len_utf8();
+            } else if done > 0 {
+                // Encoded text is often broken into lines.
+                for i in 0..at.len() {
+                    let after = line_break(text, at[i]);
+                    if after > at[i] {
+                        at.push(after);
+                    }
+                }
+            }
             next.clear();
             for &from in at.iter() {
                 forms(text, from, c, next);
@@ -149,55 +201,88 @@ impl Needle {
         let Some((before, after)) = self.base64 else {
             return Some((start, end));
         };
+        // A shared letter and the padding may be written in any form, like the letters
+        // between them.
         let start = if before {
-            start - letter_before(&text[..start])
+            let line = start - line_break_before(&text[..start]);
+            match letter_before(text, start, next) {
+                0 if line < start => match letter_before(text, line, next) {
+                    0 => start,
+                    len => line - len,
+                },
+                len => start - len,
+            }
         } else {
             start
         };
         let mut end = end;
         if after {
-            end += letter_after(&text[end..]);
+            let line = line_break(text, end);
+            end = match one_of(text, end, LETTERS, next) {
+                same if same == end && one_of(text, line, LETTERS, next) > line => {
+                    one_of(text, line, LETTERS, next)
+                }
+                other => other,
+            };
             // Padding follows only a letter that was not filled.
             for _ in 0..2 {
-                end += match &text[end..] {
-                    [b'=', ..] => 1,
-                    [b'%', b'3', b'D' | b'd', ..] => 3,
-                    _ => 0,
-                };
+                end = one_of(text, end, b"=", next);
             }
         }
         Some((start, end))
     }
 }
 
-/// How many bytes one Base64 letter takes at the start of `text`, written plainly or as a
-/// URL or JSON writes a plus sign or a slash. Zero if there is none.
-fn letter_after(text: &[u8]) -> usize {
-    match text {
-        [b'\\', b'/', ..] => 2,
-        [b'%', b'2', b'B' | b'b' | b'F' | b'f', ..] => 3,
-        [c, ..] if is_letter(*c) => 1,
-        _ => 0,
-    }
+const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+/// The letters of both Base64 alphabets.
+const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/-_";
+
+/// The position after a line break that begins at `at`, as written or as an escape. `at`
+/// itself if there is none.
+fn line_break(text: &[u8], at: usize) -> usize {
+    [&b"\r\n"[..], b"\n", br"\r\n", br"\n"]
+        .iter()
+        .find(|line| text[at..].starts_with(line))
+        .map_or(at, |line| at + line.len())
 }
 
-/// The same at the end of `text`.
-fn letter_before(text: &[u8]) -> usize {
-    match text {
-        [.., b'\\', b'/'] => 2,
-        [.., b'%', b'2', b'B' | b'b' | b'F' | b'f'] => 3,
-        [.., c] if is_letter(*c) => 1,
-        _ => 0,
-    }
+/// How many bytes a line break takes at the end of `text`. Zero if there is none.
+fn line_break_before(text: &[u8]) -> usize {
+    [&b"\r\n"[..], b"\n", br"\r\n", br"\n"]
+        .iter()
+        .find(|line| text.ends_with(line))
+        .map_or(0, |line| line.len())
 }
 
-fn is_letter(c: u8) -> bool {
-    c.is_ascii_alphanumeric() || b"+/-_".contains(&c)
+/// Where one of `letters` ends if it begins at `at` in any form, the longest one. `at`
+/// itself if there is none.
+fn one_of(text: &[u8], at: usize, letters: &[u8], ends: &mut Vec<usize>) -> usize {
+    ends.clear();
+    for &letter in letters {
+        forms(text, at, letter.into(), ends);
+    }
+    ends.iter().copied().max().unwrap_or(at)
+}
+
+/// How many bytes the Base64 letter takes that ends at `end`, in its longest form. Zero if
+/// there is none.
+fn letter_before(text: &[u8], end: usize, ends: &mut Vec<usize>) -> usize {
+    // The lengths of the forms of one ASCII letter, from \U0000002B down to the letter.
+    [10, 8, 7, 6, 5, 4, 3, 2, 1]
+        .into_iter()
+        .filter(|&len| len <= end)
+        .find(|&len| {
+            ends.clear();
+            for &letter in LETTERS {
+                forms(text, end - len, letter.into(), ends);
+            }
+            ends.contains(&end)
+        })
+        .unwrap_or(0)
 }
 
 /// Base64 in the standard alphabet, without padding.
 fn base64(data: &[u8]) -> Vec<char> {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut letters = vec![];
     for group in data.chunks(3) {
         let bits = group.iter().enumerate().fold(0u32, |bits, (i, &byte)| {
@@ -235,21 +320,25 @@ fn forms(text: &[u8], at: usize, c: char, ends: &mut Vec<usize>) {
     }
     // JSON: a short escape, or each UTF-16 unit as \u and four hex digits.
     let short = match c {
-        '"' => Some(b'"'),
-        '\\' => Some(b'\\'),
-        '/' => Some(b'/'),
         '\u{8}' => Some(b'b'),
         '\u{c}' => Some(b'f'),
         '\n' => Some(b'n'),
         '\r' => Some(b'r'),
         '\t' => Some(b't'),
+        // Not JSON: Rust, Python, Go and C write these in an error.
+        '\0' => Some(b'0'),
+        '\u{7}' => Some(b'a'),
+        '\u{b}' => Some(b'v'),
         _ => None,
     };
     if short.is_some_and(|s| rest.starts_with(&[b'\\', s])) {
         ends.push(at + 2);
     }
-    // An error message often shows a text the way Python or Rust writes it down.
-    if c == '\'' && rest.starts_with(br"\'") {
+    // A backslash before a sign: JSON, an error message, a pattern or a shell.
+    if (c.is_ascii_punctuation() || c == ' ') && rest.starts_with(&[b'\\', c as u8]) {
+        ends.push(at + 2);
+    }
+    if c == '\n' && rest.starts_with(b"\r\n") {
         ends.push(at + 2);
     }
     let code = u32::from(c);
@@ -268,12 +357,38 @@ fn forms(text: &[u8], at: usize, c: char, ends: &mut Vec<usize>) {
     if rest.starts_with(br"\U") && hex(rest.get(2..10)) == Some(code) {
         ends.push(at + 10);
     }
-    if let Some(close) = rest.iter().take(10).position(|&b| b == b'}')
-        && rest.starts_with(br"\u{")
+    if rest.starts_with(br"\u{")
+        && let Some(close) = rest.iter().take(10).position(|&b| b == b'}')
         && close > 3
         && hex(rest.get(3..close)) == Some(code)
     {
         ends.push(at + close + 1);
+    }
+    // HTML and XML, as in a report of tests.
+    let entity: &[u8] = match c {
+        '&' => b"&amp;",
+        '<' => b"&lt;",
+        '>' => b"&gt;",
+        '"' => b"&quot;",
+        '\'' => b"&apos;",
+        _ => b"&#",
+    };
+    if entity.len() > 2 && rest.starts_with(entity) {
+        ends.push(at + entity.len());
+    }
+    if rest.starts_with(b"&#")
+        && let Some(close) = rest.iter().take(11).position(|&b| b == b';')
+    {
+        let number = match &rest[2..close] {
+            [] | [b'x' | b'X'] => None,
+            [b'x' | b'X', digits @ ..] => hex(Some(digits)),
+            digits => digits
+                .iter()
+                .try_fold(0u32, |n, &d| Some(n * 10 + char::from(d).to_digit(10)?)),
+        };
+        if number == Some(code) {
+            ends.push(at + close + 1);
+        }
     }
     let mut end = 0;
     if c.encode_utf16(&mut [0u16; 2]).iter().all(|&unit| {

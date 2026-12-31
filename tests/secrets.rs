@@ -253,3 +253,295 @@ fn many_ways_to_read_a_text_do_not_slow_the_answer() {
     let cleaned = clean(&[&value], &text);
     assert_eq!(cleaned, format!("a {} b {MARK} c", "\\".repeat(120)));
 }
+
+/// Pass: the letter that the value shares with its neighbour is removed also where it is
+/// a plus sign or a slash that a URL or a JSON string wrote in its own way. Refuses a
+/// remover that knows the shared letter only as written, which leaves bits of the value.
+#[test]
+fn a_shared_base64_letter_is_removed_in_its_escaped_form() {
+    // "c" before "\u{fffd}key-0?": the shared letter before is a plus sign.
+    // "a?" before it: the shared letter before is a slash.
+    for (encoded, left) in [
+        ("Y++/vWtleS0wPw==", "Y"),
+        ("Y%2B%2B%2FvWtleS0wPw%3D%3D", "Y"),
+        (r"Y++\/vWtleS0wPw==", "Y"),
+        ("YT/vv71rZXktMD8=", "YT"),
+        ("YT%2Fvv71rZXktMD8%3D", "YT"),
+        (r"YT\/vv71rZXktMD8=", "YT"),
+    ] {
+        assert_eq!(
+            clean(&["\u{fffd}key-0?"], &format!("a {encoded} b")),
+            format!("a {left}{MARK} b"),
+            "{encoded}"
+        );
+    }
+    // "okey-12?" before "é and more": the shared letter after is a slash.
+    for (encoded, left) in [
+        ("b2tleS0xMj/DqSBhbmQgbW9yZQ==", "DqSBhbmQgbW9yZQ=="),
+        (
+            "b2tleS0xMj%2FDqSBhbmQgbW9yZQ%3D%3D",
+            "DqSBhbmQgbW9yZQ%3D%3D",
+        ),
+        (r"b2tleS0xMj\/DqSBhbmQgbW9yZQ==", "DqSBhbmQgbW9yZQ=="),
+    ] {
+        assert_eq!(
+            clean(&["okey-12?"], &format!("a {encoded} b")),
+            format!("a {MARK}{left} b"),
+            "{encoded}"
+        );
+    }
+}
+
+/// Pass: a place that begins before an earlier one, because its shared letter lies
+/// further left, still joins it completely. Refuses a remover that joins places in the
+/// order in which it met them, which leaves the start of the later one.
+#[test]
+fn a_place_that_reaches_back_before_another_joins_it() {
+    // The second value stands as written inside the encoded form of the first.
+    assert_eq!(
+        clean(
+            &["\u{fffd}key-0?", "B%2B%2Fv"],
+            "a Y%2B%2B%2FvWtleS0wPw%3D%3D b"
+        ),
+        format!("a Y{MARK} b")
+    );
+}
+
+/// Pass: values of six, seven and eight bytes are removed from Base64 at each byte
+/// position, alone and before a neighbour, and exactly the letters without a bit of the
+/// value stay. The table was computed in Python from the positions of the bits. Refuses a
+/// remover whose arithmetic is right for one length only.
+#[test]
+fn base64_is_removed_for_every_length_and_position() {
+    for (value, encoded, before, after) in [
+        ("Zq9-kT", "WnE5LWtU", "", ""),
+        ("Zq9-kT", "WnE5LWtUIQ==", "", "IQ=="),
+        ("Zq9-kT", "WnE5LWtUdGFpbA==", "", "dGFpbA=="),
+        ("Zq9-kT", "dVpxOS1rVA==", "d", ""),
+        ("Zq9-kT", "dVpxOS1rVCE=", "d", "E="),
+        ("Zq9-kT", "dVpxOS1rVHRhaWw=", "d", "RhaWw="),
+        ("Zq9-kT", "YWJacTkta1Q=", "YW", ""),
+        ("Zq9-kT", "YWJacTkta1Qh", "YW", "h"),
+        ("Zq9-kT", "YWJacTkta1R0YWls", "YW", "0YWls"),
+        ("Zq9-kT4", "WnE5LWtUNA==", "", ""),
+        ("Zq9-kT4", "WnE5LWtUNCE=", "", "E="),
+        ("Zq9-kT4", "WnE5LWtUNHRhaWw=", "", "RhaWw="),
+        ("Zq9-kT4", "dVpxOS1rVDQ=", "d", ""),
+        ("Zq9-kT4", "dVpxOS1rVDQh", "d", "h"),
+        ("Zq9-kT4", "dVpxOS1rVDR0YWls", "d", "0YWls"),
+        ("Zq9-kT4", "YWJacTkta1Q0", "YW", ""),
+        ("Zq9-kT4", "YWJacTkta1Q0IQ==", "YW", "IQ=="),
+        ("Zq9-kT4", "YWJacTkta1Q0dGFpbA==", "YW", "dGFpbA=="),
+        ("Zq9-kT4w", "WnE5LWtUNHc=", "", ""),
+        ("Zq9-kT4w", "WnE5LWtUNHch", "", "h"),
+        ("Zq9-kT4w", "WnE5LWtUNHd0YWls", "", "0YWls"),
+        ("Zq9-kT4w", "dVpxOS1rVDR3", "d", ""),
+        ("Zq9-kT4w", "dVpxOS1rVDR3IQ==", "d", "IQ=="),
+        ("Zq9-kT4w", "dVpxOS1rVDR3dGFpbA==", "d", "dGFpbA=="),
+        ("Zq9-kT4w", "YWJacTkta1Q0dw==", "YW", ""),
+        ("Zq9-kT4w", "YWJacTkta1Q0dyE=", "YW", "E="),
+        ("Zq9-kT4w", "YWJacTkta1Q0d3RhaWw=", "YW", "RhaWw="),
+    ] {
+        // The text is nothing but the encoded form, so it begins and ends with it.
+        assert_eq!(
+            clean(&[value], encoded),
+            format!("{before}{MARK}{after}"),
+            "{encoded}"
+        );
+    }
+}
+
+/// Pass: the shared letter and the padding are found in every form that the letters
+/// between them are found in. Refuses a remover that knows them only as written, which
+/// keeps up to four bits of the value at each end.
+#[test]
+fn a_shared_letter_and_padding_are_removed_in_every_form() {
+    // "secretc" before U+10D0: the shared letter after is a plus sign.
+    assert_eq!(
+        clean(&["secretc"], r"a c2VjcmV0Y\u002BGDkA== b"),
+        format!("a {MARK}GDkA== b")
+    );
+    // "w" before "\u{10de}abcdef": the shared letter before is a plus sign.
+    assert_eq!(
+        clean(&["\u{10de}abcdef"], r"a d\u002BGDnmFiY2RlZg== b"),
+        format!("a d{MARK} b")
+    );
+    // Every letter of "dVpxOS1rVCE=" as a percent sign and two digits.
+    let all: String = "dVpxOS1rVCE="
+        .bytes()
+        .map(|b| format!("%{b:02X}"))
+        .collect();
+    assert_eq!(clean(&["Zq9-kT"], &all), format!("%64{MARK}%45%3D"));
+    // "hunter2" alone has two padding signs.
+    for encoded in [
+        "aHVudGVyMg==",
+        "aHVudGVyMg%3D%3D",
+        "aHVudGVyMg%3d%3d",
+        r"aHVudGVyMg\u003d\u003D",
+    ] {
+        assert_eq!(
+            clean(&["hunter2"], &format!("a {encoded} b")),
+            format!("a {MARK} b"),
+            "{encoded}"
+        );
+    }
+}
+
+/// Pass: a text that is empty, that is the value, or that ends with it is answered
+/// rightly. Refuses a remover that misses a value at the last byte.
+#[test]
+fn the_ends_of_a_text_are_handled() {
+    let secrets = Secrets::new([PASSWORD]).unwrap();
+    assert_eq!(secrets.remove("").text, "");
+    assert_eq!(secrets.remove("").removed, 0);
+    assert_eq!(secrets.remove(PASSWORD).text, MARK);
+    assert_eq!(secrets.remove("pw=hunter2-Pa55").text, format!("pw={MARK}"));
+    assert_eq!(secrets.remove("hunter2-Pa5 ").text, "hunter2-Pa5 ");
+    assert_eq!(secrets.remove("hunter2-Pa55é").text, format!("{MARK}é"));
+}
+
+/// Pass: a zero byte, a bell and a vertical tab are found as Rust, Python, Go and C write
+/// them in an error. Refuses a remover that knows only the escapes of JSON.
+#[test]
+fn rare_control_letters_are_found_as_an_error_writes_them() {
+    assert_eq!(
+        clean(&["abc\0de\u{7}f\u{b}g"], r#"bad key "abc\0de\af\vg" here"#),
+        format!(r#"bad key "{MARK}" here"#)
+    );
+}
+
+/// Pass: Base64 that a tool broke into lines is found, with the break written out or as an
+/// escape, also where the break stands next to the shared letter. A line break after the
+/// place stays. Refuses a remover that needs the encoded text in one piece.
+#[test]
+fn base64_broken_into_lines_is_removed() {
+    for (encoded, left) in [
+        ("aHVudGVy\nMi1QYTU1", MARK.to_owned()),
+        ("aHVudGVy\r\nMi1Q\r\nYTU1", MARK.to_owned()),
+        (r"aHVudGVy\nMi1QYTU1", MARK.to_owned()),
+        // "user:hunter2-Pa55" broken after and before the shared letter
+        ("dXNlcjp\nodW50ZXIyLVBhNTU=", format!("dXNlcj{MARK}")),
+        ("dXNlcj\npodW50ZXIyLVBhNTU=", format!("dXNlcj\n{MARK}")),
+        // "u" before and "tail" after, broken before the shared letter after
+        ("dWh1bnRlcjItUGE1N\nXRhaWw=", format!("d{MARK}RhaWw=")),
+        ("aHVudGVyMi1QYTU1\nnext line", format!("{MARK}\nnext line")),
+    ] {
+        assert_eq!(
+            clean(&[PASSWORD], &format!("key: {encoded}")),
+            format!("key: {left}"),
+            "{encoded:?}"
+        );
+    }
+}
+
+/// Pass: the value is found as a report in HTML or XML writes it, with names or numbers.
+/// Refuses a remover that reads such a report as plain text.
+#[test]
+fn the_html_form_is_removed() {
+    let value = "Xk9&mQ2<vT\"'>";
+    for form in [
+        "Xk9&amp;mQ2&lt;vT&quot;&#x27;&gt;",
+        "Xk9&amp;mQ2&lt;vT&quot;&apos;&gt;",
+        "Xk9&#38;mQ2&#60;vT&#34;&#39;&#62;",
+        "Xk9&#x26;mQ2&#x3C;vT&#x22;&#x27;&#x3E;",
+    ] {
+        assert_eq!(
+            clean(&[value], &format!("<failure message=\"got {form}.\"/>")),
+            format!("<failure message=\"got {MARK}.\"/>"),
+            "{form}"
+        );
+    }
+    // The first letter itself is written as a name.
+    assert_eq!(
+        clean(&["&token=abc"], "a &amp;token=abc b"),
+        format!("a {MARK} b")
+    );
+    // A number of another letter is no form of this one.
+    assert_eq!(clean(&[PASSWORD], "hunter2&#46;Pa55"), "hunter2&#46;Pa55");
+}
+
+/// Pass: the value is found with a backslash before its signs, as a pattern or a shell
+/// writes it, and with the line break of another system. Refuses a remover that knows
+/// only the escapes of JSON.
+#[test]
+fn a_backslash_before_a_sign_and_another_line_break_are_known() {
+    assert_eq!(
+        clean(&[PASSWORD], r"re: hunter2\-Pa55$"),
+        format!("re: {MARK}$")
+    );
+    assert_eq!(
+        clean(&["pa$$word 1"], r"+ login pa\$\$word\ 1 ok"),
+        format!("+ login {MARK} ok")
+    );
+    assert_eq!(
+        clean(&["line1\nline2"], "x line1\r\nline2 y"),
+        format!("x {MARK} y")
+    );
+    // A backslash before a letter that is no sign is another text.
+    assert_eq!(clean(&[PASSWORD], r"h\unter2-Pa55"), r"h\unter2-Pa55");
+}
+
+/// Pass: a value that the end of the text cut off is removed if six bytes of it are left.
+/// A beginning in the middle of the text stays, as the documentation says. Refuses a
+/// remover that needs the whole value.
+#[test]
+fn a_value_cut_off_by_the_end_of_the_text_is_removed() {
+    let value = "sk-live-0123456789abcdef";
+    assert_eq!(
+        clean(&[value], "key=sk-live-0123456789abc"),
+        format!("key={MARK}")
+    );
+    assert_eq!(clean(&[value], "key=sk-liv"), format!("key={MARK}"));
+    assert_eq!(clean(&[value], "key=sk-li"), "key=sk-li");
+    assert_eq!(
+        clean(&[value], "key=sk-live-0123 and more"),
+        "key=sk-live-0123 and more"
+    );
+}
+
+/// Pass: the second alphabet is known also for the first letter that is searched for.
+/// Refuses a remover that looks only at places beginning with a letter of the first one.
+#[test]
+fn the_second_alphabet_may_begin_the_place() {
+    // "u" before "\u{3ff}secret": after the shared letter comes a plus sign, here a minus.
+    for encoded in ["dc+/c2VjcmV0", "dc-_c2VjcmV0"] {
+        assert_eq!(
+            clean(&["\u{3ff}secret"], &format!("a {encoded} b")),
+            format!("a d{MARK} b"),
+            "{encoded}"
+        );
+    }
+}
+
+/// Pass: a value given twice gives one mark for each place, as a value given once does.
+#[test]
+fn a_value_given_twice_is_one_value() {
+    let cleaned = Secrets::new([PASSWORD, PASSWORD])
+        .unwrap()
+        .remove("a hunter2-Pa55 b");
+    assert_eq!(
+        (cleaned.text.as_str(), cleaned.removed),
+        (format!("a {MARK} b").as_str(), 1)
+    );
+}
+
+/// Pass: a place is found also where the first letter of the value is not written as
+/// itself. Refuses a remover that looks only at places beginning with that letter.
+#[test]
+fn the_first_letter_may_be_written_in_another_form() {
+    for (value, text, left) in [
+        ("<tag>secret", "a &lt;tag&gt;secret b", "a "),
+        ("hunter2-Pa55", "a &#104;unter2-Pa55 b", "a "),
+        ("\"quoted-key\"", r#"{"k":"\"quoted-key\" b"#, r#"{"k":""#),
+        ("hunter2-Pa55", r"a \u0068unter2-Pa55 b", "a "),
+        ("hunter2-Pa55", "a %68unter2-Pa55 b", "a "),
+        (" leading-space", "a=1&b=+leading-space b", "a=1&b="),
+    ] {
+        assert_eq!(clean(&[value], text), format!("{left}{MARK} b"), "{text}");
+    }
+    // A line break that is written as an escape before the encoded form is not part of it.
+    assert_eq!(
+        clean(&[PASSWORD], r"x\naHVudGVyMi1QYTU1"),
+        format!(r"x\n{MARK}")
+    );
+}
