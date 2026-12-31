@@ -10,6 +10,8 @@ use std::{
     path::Path,
 };
 
+pub mod secrets;
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Span {
