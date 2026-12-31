@@ -546,6 +546,22 @@ mod tests {
     }
     #[test]
     fn abandoned_records_also_obey_the_batch_limit() {
+        // A concurrent spawn can inherit the first sweep's folder lock until exec.
+        // Run both sweeps in one process with no other tests spawning children.
+        const CHILD: &str = "ATLAS_ORPHAN_BATCH_TEST";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "execution::snapshot::tests::abandoned_records_also_obey_the_batch_limit",
+                ])
+                .env(CHILD, "1")
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+            assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+            return;
+        }
         let base = private_folder();
         for i in 0..100 {
             fs::write(
