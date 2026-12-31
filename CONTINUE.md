@@ -47,7 +47,7 @@ Follow [CONTRIBUTING.md](CONTRIBUTING.md), merged in #97. Fetch origin, read the
 
 At master db17e6e, #86, #96, #101 and #104 had merged. Before extending #18, read the #96 review and both models. PR #101 covers skipped validation and #104 models interrupted patch recovery. PR #93 merged at 89eac89 and covers generated controls only. Q2 is still open. See [MEMORY.md](MEMORY.md) for measurements and pending work.
 
-PRs #84, #91, #92 and #98 reached master together at d51c817. The [owner evidence](https://github.com/null0xxx/atlas-rs/pull/91#issuecomment-8245891786) covers a3cca91. PR #98 carries the fifth-attempt follow-up from closed PR #95. Check #12 for the full audit and the pending owner decision on LAW.md. Recheck #103 and #105 before merging #90 last.
+PRs #84, #91, #92 and #98 reached master together at d51c817. The [owner evidence](https://github.com/null0xxx/atlas-rs/pull/91#issuecomment-8245891786) covers a3cca91. PR #98 carries the fifth-attempt follow-up from closed PR #95. The [full audit](https://github.com/null0xxx/atlas-rs/issues/12#issuecomment-8253811652) passed on PR #107 at 45f572f after the batch-limit test was isolated. The owner decision on LAW.md is pending. Recheck #103, #105 and #107 before merging #90 last.
 
 Earlier proposals wait on the list of ideas: repairing the three Atlas v5 defects, where `_changed_paths` still needs a bound for huge hunk counts, and refilling critic slots.
 
