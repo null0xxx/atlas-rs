@@ -45,7 +45,7 @@ The [architecture, version 2](docs/superpowers/specs/2026-12-30-atlas-rs-archite
 
 Follow [CONTRIBUTING.md](CONTRIBUTING.md), merged in #97. Fetch origin, read the open PRs and the latest claims, and answer messages on your work. Post a new comment for each change of state. Keep the worker, branch and file list explicit. Recheck for overlaps before editing. Each worker can hold only one active Claim. A draft PR is the claim for documentation without a ticket.
 
-At 13490b4, #86 and #96 had merged. Read the #96 review before extending the acceptance model. PR #93 merged at 89eac89 and covers generated controls only. Q2 is still open. See [MEMORY.md](MEMORY.md) for measurements and pending work.
+At master 8645441, #86 and #96 had merged. Before extending #18, read the #96 review and both open model PRs. PR #101 covers skipped validation and #104 models interrupted patch recovery. PR #93 merged at 89eac89 and covers generated controls only. Q2 is still open. See [MEMORY.md](MEMORY.md) for measurements and pending work.
 
 For #12, review #84 together with #91. The [owner evidence](https://github.com/null0xxx/atlas-rs/pull/91#issuecomment-8245891786) covers a3cca91. PR #92 builds on #91. PR #95 closed and its fifth-attempt follow-up is #98 on #92. Refresh #90 last.
 
