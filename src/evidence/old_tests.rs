@@ -433,12 +433,15 @@ fn classify(
     after: Option<&[Outcome]>,
     context: &Context,
     original_valid: bool,
+    candidate_complete: bool,
 ) -> Fate {
     let Some(values) = after else {
-        // An identity recorded in any original run that is absent from the
-        // candidate is Removed, even when never_run claims the command never
-        // runs it: that contradiction is a fault, not a silent NeverRun.
-        return if recorded_original {
+        // An identity recorded in any original run that is absent from a
+        // complete candidate is Removed, even when never_run claims the
+        // command never runs it: that contradiction is a fault, not a silent
+        // NeverRun. Absence from an incomplete candidate is not a measured
+        // removal, so it stays missing NeverRun evidence.
+        return if candidate_complete && recorded_original {
             Fate::Removed
         } else {
             Fate::NeverRun
@@ -501,6 +504,7 @@ pub fn decide(
                     outcomes.get(identity).map(Vec::as_slice),
                     context,
                     valid_original,
+                    candidate.complete,
                 );
                 let effect = fate.effect();
                 (effect.is_fault() || effect.is_missing()).then(|| TestFate {
@@ -533,6 +537,7 @@ pub fn decide(
                 recorded.contains(&identity),
                 outcomes.get(&identity).map(Vec::as_slice),
                 context,
+                true,
                 true,
             );
             TestFate { identity, fate }

@@ -472,6 +472,24 @@ fn never_run_contradicting_an_incomplete_original_record_is_a_removed_fault() {
     assert_eq!(faults(&report), vec![&test]);
 }
 
+/// Pass shows: absence from an incomplete candidate list is not a measured
+/// removal, so a never_run identity recorded in an original run stays a
+/// missing NeverRun with no fault. Planted fault: an incomplete candidate list
+/// reports the absence as Removed.
+#[test]
+fn never_run_absent_from_an_incomplete_candidate_is_not_a_removed_fault() {
+    let test = one("tests/test_calc.py", "test_add");
+    let context = Context::new().with_never_run(test.clone());
+    let runs = original(&[&[(&test, Outcome::Passed)]]);
+    let candidate = incomplete(&[]);
+    let report = decide(Some(&runs), Some(&candidate), &context);
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert_eq!(report.fate(&test), Some(Fate::NeverRun));
+    assert_eq!(effect(&report, &test), Effect::Missing);
+    assert!(report.missing());
+    assert_eq!(report.faults().count(), 0);
+}
+
 /// Pass shows: a never_run identity with no original record stays a missing
 /// NeverRun even when the original list is lost, empty or incomplete. Planted
 /// fault: the missing fate is dropped from the report.
