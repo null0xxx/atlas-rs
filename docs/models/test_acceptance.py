@@ -21,6 +21,7 @@ class Acceptance(unittest.TestCase):
         for fault, rule in {
             'silent': 'D4 warning',
             'forget': 'D5 durable intention',
+            'drop refusal': '5.4 durable refusal',
             'skip path': '5.4 checked files',
             'skip branch': 'D4 branch binding',
             'skip base': 'D4 original commit',

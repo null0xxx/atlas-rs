@@ -58,11 +58,13 @@ def steps(s, fault):
     if phase.startswith('check'):
         i = int(phase[-1])
         ok = s.files[i] == 'o' or fault == 'skip path'
-        successor = ('check1' if i == 0 else 'validate') if ok else 'refused'
+        successor = ('check1' if i == 0 else 'validate') if ok else 'refuse'
         yield phase, replace(s, phase=successor, checked=s.checked + s.files[i])
     elif phase == 'validate':
         ok = (s.branch == s.intent or fault == 'skip branch') and (s.commit == 'base' or fault == 'skip base')
-        yield phase, replace(s, phase='write0' if ok else 'refused')
+        yield phase, replace(s, phase='write0' if ok else 'refuse')
+    elif phase == 'refuse':
+        yield 'save refusal', replace(s, phase='refused', intent=s.intent if fault == 'drop refusal' else '')
     elif phase.startswith('write'):
         i = int(phase[-1])
         yield phase, replace(s, files=put(s.files, i, 'n'), lost=s.lost or s.files[i] == 'x',
@@ -78,7 +80,7 @@ def steps(s, fault):
             result = 'applied'
         yield phase, replace(s, phase='save', observed=s.observed or result)
     elif phase == 'save':
-        yield 'save', replace(s, phase='done', caveat=fault != 'omit warning')
+        yield 'save', replace(s, phase='done', intent='', caveat=fault != 'omit warning')
 
 
 def explore(fault=None):
@@ -114,7 +116,9 @@ def explore(fault=None):
                 result.recovered_difference |= t.crashed and t.observed == 'inspect'
                 if fault == 'forbid late loss':
                     require(not (t.lost and t.observed == 'found'), 'old 5.4')
-            result.refusal |= t.phase == 'refused'
+            if t.phase == 'refused':
+                require(not t.intent, '5.4 durable refusal')
+                result.refusal = True
             if t not in seen:
                 seen.add(t)
                 queue.append((t, path))
