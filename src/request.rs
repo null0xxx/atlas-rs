@@ -4,9 +4,10 @@
 //! the prose it did not recognise, and one question for every line that cannot be
 //! used as written. Running commands, addresses or tests is outside this module.
 
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use serde::de::{DeserializeOwned, MapAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
+use std::fmt;
 use std::path::{Component, Path};
 
 /// Whether an example states changed or unchanged behavior.
@@ -245,52 +246,65 @@ pub fn read(text: &str) -> Reading {
                     push_question(&mut reading, line, raw, missing);
                     i = skip_fence_after_rejected_header(&lines, i);
                 }
-                Ok(header) => {
-                    let Some(fence_len) = lines.get(i + 1).and_then(|next| fence_len(next)) else {
+                Ok(header) => match opening_fence_after(&lines, i) {
+                    Some((open, len)) if len >= 3 => {
+                        let scan = scan_fence(&lines, open, len);
+                        let error = if !scan.closed {
+                            Some(format!(
+                                "example test needs a closing fence of {len} backticks"
+                            ))
+                        } else if scan.too_long {
+                            Some(
+                                "example test fence text must not contain a backtick run as long as or longer than the opening fence"
+                                    .to_string(),
+                            )
+                        } else if scan
+                            .inner
+                            .iter()
+                            .all(|inner_line| inner_line.trim().is_empty())
+                        {
+                            Some(
+                                "example test fence needs at least one non-empty line of test text"
+                                    .to_string(),
+                            )
+                        } else {
+                            None
+                        };
+                        match error {
+                            Some(missing) => push_question(&mut reading, line, raw, missing),
+                            None => pending_tests.push(PendingTest {
+                                line,
+                                text: raw.to_string(),
+                                name: header.name,
+                                file: header.file,
+                                test: header.test,
+                                body: scan.inner.join("\n"),
+                            }),
+                        }
+                        i = scan.next;
+                    }
+                    Some((open, len)) => {
                         push_question(
                             &mut reading,
                             line,
                             raw,
-                            "example test needs an opening fence of at least three backticks on the next line".to_string(),
+                            format!(
+                                "example test needs an opening fence of at least three backticks, found {len}"
+                            ),
+                        );
+                        i = scan_fence(&lines, open, len).next;
+                    }
+                    None => {
+                        push_question(
+                            &mut reading,
+                            line,
+                            raw,
+                            "example test needs an opening fence of at least three backticks after its header"
+                                .to_string(),
                         );
                         i += 1;
-                        continue;
-                    };
-                    let scan = scan_fence(&lines, i + 1, fence_len);
-                    let error = if !scan.closed {
-                        Some(format!(
-                            "example test needs a closing fence of {fence_len} backticks"
-                        ))
-                    } else if scan.too_long {
-                        Some(
-                            "example test fence text must not contain a backtick run as long as or longer than the opening fence"
-                                .to_string(),
-                        )
-                    } else if scan
-                        .inner
-                        .iter()
-                        .all(|inner_line| inner_line.trim().is_empty())
-                    {
-                        Some(
-                            "example test fence needs at least one non-empty line of test text"
-                                .to_string(),
-                        )
-                    } else {
-                        None
-                    };
-                    match error {
-                        Some(missing) => push_question(&mut reading, line, raw, missing),
-                        None => pending_tests.push(PendingTest {
-                            line,
-                            text: raw.to_string(),
-                            name: header.name,
-                            file: header.file,
-                            test: header.test,
-                            body: scan.inner.join("\n"),
-                        }),
                     }
-                    i = scan.next;
-                }
+                },
             }
             continue;
         }
@@ -382,7 +396,8 @@ pub fn read(text: &str) -> Reading {
                     &mut reading,
                     line,
                     raw,
-                    "only one `verify_cmd:` field is allowed; keeping the first".to_string(),
+                    "only one `verify_cmd:` field is allowed; this later one is ignored"
+                        .to_string(),
                 );
             } else {
                 seen_fields.verify_cmd = true;
@@ -420,7 +435,7 @@ pub fn read(text: &str) -> Reading {
                     &mut reading,
                     line,
                     raw,
-                    "only one `scope:` field is allowed; keeping the first".to_string(),
+                    "only one `scope:` field is allowed; this later one is ignored".to_string(),
                 );
             } else {
                 seen_fields.scope = true;
@@ -439,7 +454,7 @@ pub fn read(text: &str) -> Reading {
                     &mut reading,
                     line,
                     raw,
-                    "only one `limits:` field is allowed; keeping the first".to_string(),
+                    "only one `limits:` field is allowed; this later one is ignored".to_string(),
                 );
             } else {
                 seen_fields.limits = true;
@@ -460,6 +475,7 @@ pub fn read(text: &str) -> Reading {
     }
 
     resolve_example_tests(&mut reading, pending_tests);
+    reading.questions.sort_by_key(|question| question.line);
     reading
 }
 
@@ -656,13 +672,22 @@ fn is_example_test_line(trimmed: &str) -> bool {
         .is_some_and(|rest| rest.starts_with(char::is_whitespace))
 }
 
-fn fence_len(line: &str) -> Option<usize> {
+fn opening_fence_len(line: &str) -> Option<usize> {
     let trimmed = line.trim();
-    if trimmed.len() >= 3 && trimmed.bytes().all(|byte| byte == b'`') {
-        Some(trimmed.len())
-    } else {
-        None
+    let run = trimmed.bytes().take_while(|&byte| byte == b'`').count();
+    if run == 0 || trimmed[run..].contains('`') {
+        return None;
     }
+    Some(run)
+}
+
+fn opening_fence_after(lines: &[&str], index: usize) -> Option<(usize, usize)> {
+    let mut open = index + 1;
+    while open < lines.len() && lines[open].trim().is_empty() {
+        open += 1;
+    }
+    let len = opening_fence_len(lines.get(open)?)?;
+    Some((open, len))
 }
 
 fn has_backtick_run(line: &str, len: usize) -> bool {
@@ -716,8 +741,8 @@ fn scan_fence<'a>(lines: &[&'a str], open: usize, fence_len: usize) -> FenceScan
 }
 
 fn skip_fence_after_rejected_header(lines: &[&str], index: usize) -> usize {
-    match lines.get(index + 1).and_then(|next| fence_len(next)) {
-        Some(fence_len) => scan_fence(lines, index + 1, fence_len).next,
+    match opening_fence_after(lines, index) {
+        Some((open, len)) => scan_fence(lines, open, len).next,
         None => index + 1,
     }
 }
@@ -834,40 +859,55 @@ fn parse_call_body(content: &str) -> Result<ParsedCall, String> {
     if tail.is_empty() || tail.starts_with("=>") {
         return Err("call needs non-empty values between `with` and `=>`".to_string());
     }
-    let (values, result) = tail
-        .split_once(" => ")
-        .ok_or("call needs arrow `=>` and a result after its values")?;
-    let values = values.trim();
-    if values.is_empty() {
-        return Err("call needs non-empty values before `=>`".to_string());
-    }
-    let result = result.trim();
-    if let Some(value) = strip_word(result, "returns") {
-        let value = value.trim();
-        if value.is_empty() {
-            return Err("call needs a non-empty result value after `returns`".to_string());
+    let mut saw_arrow = false;
+    let mut empty_result = None;
+    for (index, _) in tail.match_indices(" => ") {
+        saw_arrow = true;
+        let values = tail[..index].trim();
+        if values.is_empty() {
+            continue;
         }
-        return Ok(ParsedCall {
-            entry: entry.to_string(),
-            values: values.to_string(),
-            result: CallResult::Returns(value.to_string()),
-        });
-    }
-    if let Some(error) = strip_word(result, "raises") {
-        let error = error.trim();
-        if error.is_empty() {
-            return Err("call needs a non-empty result error after `raises`".to_string());
+        let after_arrow = tail[index + " => ".len()..].trim_start();
+        if let Some(value) = strip_word(after_arrow, "returns") {
+            let value = value.trim();
+            if value.is_empty() {
+                empty_result.get_or_insert_with(|| {
+                    "call needs a non-empty result value after `returns`".to_string()
+                });
+                continue;
+            }
+            return Ok(ParsedCall {
+                entry: entry.to_string(),
+                values: values.to_string(),
+                result: CallResult::Returns(value.to_string()),
+            });
         }
-        return Ok(ParsedCall {
-            entry: entry.to_string(),
-            values: values.to_string(),
-            result: CallResult::Raises(error.to_string()),
-        });
+        if let Some(error) = strip_word(after_arrow, "raises") {
+            let error = error.trim();
+            if error.is_empty() {
+                empty_result.get_or_insert_with(|| {
+                    "call needs a non-empty result error after `raises`".to_string()
+                });
+                continue;
+            }
+            return Ok(ParsedCall {
+                entry: entry.to_string(),
+                values: values.to_string(),
+                result: CallResult::Raises(error.to_string()),
+            });
+        }
     }
-    Err(
-        "call needs a returns or raises result after `=>` (returns <value> or raises <error>)"
-            .to_string(),
-    )
+    if let Some(missing) = empty_result {
+        return Err(missing);
+    }
+    if saw_arrow {
+        Err(
+            "call needs a returns or raises result after `=>` (returns <value> or raises <error>)"
+                .to_string(),
+        )
+    } else {
+        Err("call needs arrow `=>` and a result after its values".to_string())
+    }
 }
 
 struct ParsedRun {
@@ -877,13 +917,30 @@ struct ParsedRun {
 }
 
 fn parse_run_body(content: &str) -> Result<ParsedRun, String> {
-    let (command, tail) = content
-        .split_once(" with input ")
-        .ok_or("run needs `with input <JSON value>` after its command")?;
-    let command = command.trim();
-    if command.is_empty() {
-        return Err("run needs a non-empty command before `with input`".to_string());
+    let mut last_error = None;
+    for (index, _) in content.match_indices(" with input ") {
+        let command = content[..index].trim();
+        if command.is_empty() {
+            last_error = Some("run needs a non-empty command before `with input`".to_string());
+            continue;
+        }
+        let tail = &content[index + " with input ".len()..];
+        match parse_run_tail(tail) {
+            Ok((input, result)) => {
+                return Ok(ParsedRun {
+                    command: command.to_string(),
+                    input,
+                    result,
+                });
+            }
+            Err(error) => last_error = Some(error),
+        }
     }
+    Err(last_error
+        .unwrap_or_else(|| "run needs `with input <JSON value>` after its command".to_string()))
+}
+
+fn parse_run_tail(tail: &str) -> Result<(Value, RunResult), String> {
     let (input, rest) = json_prefix::<Value>(tail)
         .map_err(|error| format!("run needs a JSON input value after `with input`: {error}"))?;
     let rest = rest
@@ -894,20 +951,12 @@ fn parse_run_body(content: &str) -> Result<ParsedRun, String> {
     if let Some(after) = strip_word(rest, "prints") {
         let value = parse_json_exact::<Value>(after)
             .map_err(|error| format!("run needs a JSON value after `prints`: {error}"))?;
-        return Ok(ParsedRun {
-            command: command.to_string(),
-            input,
-            result: RunResult::Prints(value),
-        });
+        return Ok((input, RunResult::Prints(value)));
     }
     if let Some(after) = strip_word(rest, "exits") {
         let code = parse_json_exact::<i64>(after)
             .map_err(|error| format!("run needs a JSON integer after `exits`: {error}"))?;
-        return Ok(ParsedRun {
-            command: command.to_string(),
-            input,
-            result: RunResult::Exits(code),
-        });
+        return Ok((input, RunResult::Exits(code)));
     }
     Err(
         "run needs a prints or exits result after `=>` (prints <JSON value> or exits <integer>)"
@@ -1267,29 +1316,65 @@ fn limit_integer(value: &Value, key: &str, min: u32, max: Option<u32>) -> Result
     u32::try_from(number).map_err(|_| format!("limits: `{key}` is out of range"))
 }
 
+struct LimitsObject(Vec<(String, Value)>);
+
+impl<'de> Deserialize<'de> for LimitsObject {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct LimitsObjectVisitor;
+
+        impl<'de> Visitor<'de> for LimitsObjectVisitor {
+            type Value = LimitsObject;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a JSON object of limits (mem_limit_mb, timeout_s, max_calls)")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: MapAccess<'de>,
+            {
+                let mut entries = Vec::new();
+                while let Some((key, value)) = map.next_entry::<String, Value>()? {
+                    entries.push((key, value));
+                }
+                Ok(LimitsObject(entries))
+            }
+        }
+
+        deserializer.deserialize_map(LimitsObjectVisitor)
+    }
+}
+
 fn parse_limits(content: &str) -> Result<Limits, String> {
-    let value = parse_json_exact::<Value>(content)
+    let LimitsObject(entries) = parse_json_exact::<LimitsObject>(content)
         .map_err(|error| format!("limits: expected a JSON object of limits ({error})"))?;
-    let object = value
-        .as_object()
-        .ok_or("limits: expected a JSON object of limits (mem_limit_mb, timeout_s, max_calls)")?;
-    if object.is_empty() {
+    if entries.is_empty() {
         return Err(
             "limits: expected a JSON object with at least one of mem_limit_mb, timeout_s, max_calls"
                 .to_string(),
         );
+    }
+    let mut seen: Vec<&str> = Vec::new();
+    for (key, _) in &entries {
+        if seen.contains(&key.as_str()) {
+            return Err(format!("limits: duplicate key `{key}` is not allowed"));
+        }
+        seen.push(key.as_str());
     }
     let mut limits = Limits {
         mem_limit_mb: None,
         timeout_s: None,
         max_calls: None,
     };
-    for (key, value) in object {
+    for (key, value) in &entries {
         match key.as_str() {
             "mem_limit_mb" => {
                 limits.mem_limit_mb = Some(limit_integer(
                     value,
-                    key,
+                    key.as_str(),
                     MIN_MEM_LIMIT_MB,
                     Some(MAX_MEM_LIMIT_MB),
                 )?);
@@ -1297,13 +1382,13 @@ fn parse_limits(content: &str) -> Result<Limits, String> {
             "timeout_s" => {
                 limits.timeout_s = Some(limit_integer(
                     value,
-                    key,
+                    key.as_str(),
                     MIN_TIMEOUT_S,
                     Some(MAX_TIMEOUT_S),
                 )?);
             }
             "max_calls" => {
-                limits.max_calls = Some(limit_integer(value, key, MIN_MAX_CALLS, None)?);
+                limits.max_calls = Some(limit_integer(value, key.as_str(), MIN_MAX_CALLS, None)?);
             }
             other => {
                 return Err(format!(

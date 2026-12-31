@@ -303,11 +303,13 @@ example plain: call plain::plain with () => returns ()
     assert_eq!(reading.examples[1].kind, Kind::Unchanged);
 }
 
-/// Pass shows: fence failures (missing opening, missing closing, too-long backtick
-/// run, empty text, malformed header) become questions and never attach a test, and
-/// fence contents are never parsed as request directives.
-/// Planted fault: skipping fence validation, parsing inner lines as facts, or
-/// attaching a test whose fence is broken.
+/// Pass shows: fence failures (missing opening, short opening below three backticks,
+/// missing closing, too-long backtick run, empty text, malformed header) become
+/// questions and never attach a test; a short fence consumes through its closing
+/// fence, and fence contents are never parsed as request directives.
+/// Planted fault: skipping fence validation, parsing inner lines as facts, faults,
+/// examples or prose, resuming the outer scan inside a short fence, or attaching a
+/// test whose fence is broken.
 #[test]
 fn fence_errors_are_questions_and_inner_lines_are_data() {
     let cases: Vec<(&str, &str)> = vec![
@@ -316,7 +318,7 @@ fn fence_errors_are_questions_and_inner_lines_are_data() {
             "opening fence",
         ),
         (
-            "example add: call add with 1 => returns 2\nexample test add: \"a.rs\" \"t\"\n``\ncode\n``\n",
+            "example add: call add with 1 => returns 2\nexample test add: \"a.rs\" \"t\"\n``\nfact: a does not import b\nfault: src/a.rs: \"old\" => \"new\"\nexample: run cargo test with input null => prints 1\n``\n",
             "opening fence",
         ),
         (
@@ -362,7 +364,99 @@ fn fence_errors_are_questions_and_inner_lines_are_data() {
             reading.faults.is_empty(),
             "fence content leaked into faults: {text:?}"
         );
+        assert_eq!(
+            reading.examples.len(),
+            1,
+            "fence content leaked into examples: {text:?}"
+        );
+        assert!(
+            reading.prose.iter().all(|line| line.text == "not a fence"),
+            "fence content leaked into prose: {text:?}"
+        );
     }
+}
+
+/// Pass shows: opening fences may be tagged (```rust), may follow blank/whitespace
+/// lines after a header, and may be short (one or two backticks); a tagged or
+/// blank-separated valid fence parses normally, a short fence is an opening-fence
+/// question, and rejected headers or short fences consume through the matching closing
+/// fence so directive-looking inner lines never leak.
+/// Planted fault: requiring the opening fence on the immediately next line, rejecting
+/// info strings, resuming scanning inside a short or blank-separated fence, or leaking
+/// `fact:`, `fault:` or `example:` lines from fence data.
+#[test]
+fn fence_openings_with_tags_blanks_and_short_runs_never_leak() {
+    let inner = "fact: a does not import b\nfault: src/a.rs: \"old\" => \"new\"\nexample: run cargo test with input null => prints 1";
+
+    let tagged = format!(
+        "example add: call add with 1 => returns 2\nexample test add: \"src/add.rs\" \"adds\"\n```rust\n{inner}\n```\n"
+    );
+    let reading = read(&tagged);
+    assert!(reading.questions.is_empty(), "{:?}", reading.questions);
+    assert_eq!(reading.examples.len(), 1);
+    let test = reading.examples[0]
+        .test
+        .as_ref()
+        .expect("tagged fence test");
+    assert_eq!(test.file, "src/add.rs");
+    assert_eq!(test.test, "adds");
+    assert_eq!(test.text, inner);
+    assert!(reading.facts.is_empty());
+    assert!(reading.faults.is_empty());
+    assert!(reading.prose.is_empty());
+
+    let blank = format!(
+        "example add: call add with 1 => returns 2\nexample test add: \"src/add.rs\" \"adds\"\n\n   \n```\n{inner}\n```\n"
+    );
+    let reading = read(&blank);
+    assert!(reading.questions.is_empty(), "{:?}", reading.questions);
+    assert_eq!(reading.examples.len(), 1);
+    let test = reading.examples[0]
+        .test
+        .as_ref()
+        .expect("blank-line fence test");
+    assert_eq!(test.text, inner);
+    assert_eq!(test.line, 2);
+    assert!(reading.facts.is_empty());
+    assert!(reading.faults.is_empty());
+    assert!(reading.prose.is_empty());
+
+    let short = format!(
+        "example add: call add with 1 => returns 2\nexample test add: \"src/add.rs\" \"adds\"\n``\n{inner}\n``\n"
+    );
+    let reading = read(&short);
+    let q = one_question(&reading);
+    assert_eq!(q.line, 2);
+    assert!(
+        q.missing.contains("opening fence") && q.missing.contains("at least three backticks"),
+        "{:?}",
+        q.missing
+    );
+    assert_eq!(reading.examples.len(), 1);
+    assert!(reading.examples[0].test.is_none());
+    assert!(reading.facts.is_empty());
+    assert!(reading.faults.is_empty());
+    assert!(reading.prose.is_empty());
+
+    let malformed = format!("example test add: \"src/add.rs\"\n\n   \n```\n{inner}\n```\n");
+    let reading = read(&malformed);
+    let q = one_question(&reading);
+    assert_eq!(q.line, 1);
+    assert!(q.missing.contains("example test header"), "{:?}", q.missing);
+    assert!(reading.examples.is_empty());
+    assert!(reading.facts.is_empty());
+    assert!(reading.faults.is_empty());
+    assert!(reading.prose.is_empty());
+
+    let malformed_short = format!("example test add: \"src/add.rs\"\n\n``\n{inner}\n``\n");
+    let reading = read(&malformed_short);
+    let q = one_question(&reading);
+    assert_eq!(q.line, 1);
+    assert!(q.missing.contains("example test header"), "{:?}", q.missing);
+    assert!(reading.examples.is_empty());
+    assert!(reading.facts.is_empty());
+    assert!(reading.faults.is_empty());
+    assert!(reading.prose.is_empty());
 }
 
 /// Pass shows: when an example-test header or an example header is rejected before a
@@ -471,6 +565,37 @@ second text
     assert_eq!(attached.test, "first");
     assert_eq!(attached.text, "first text");
     assert!(reading.facts.is_empty());
+}
+
+/// Pass shows: questions are returned in source line order even when an orphan
+/// example-test header on an earlier line is resolved after a later malformed body.
+/// Planted fault: appending resolved example-test questions after parse-time
+/// questions instead of sorting stably by line.
+#[test]
+fn questions_are_returned_in_source_line_order() {
+    let text = "\
+example test ghost: \"a.rs\" \"ghost\"
+```
+x
+```
+example bad: run cargo test with input null => yells 1
+";
+    let reading = read(text);
+    assert_eq!(reading.questions.len(), 2, "{:?}", reading.questions);
+    let lines: Vec<usize> = reading.questions.iter().map(|q| q.line).collect();
+    assert_eq!(lines, vec![1, 5]);
+    assert!(
+        reading.questions[0].missing.contains("call example"),
+        "{:?}",
+        reading.questions[0].missing
+    );
+    assert!(
+        reading.questions[1].missing.contains("prints or exits"),
+        "{:?}",
+        reading.questions[1].missing
+    );
+    assert!(reading.examples.is_empty());
+    assert!(reading.prose.is_empty());
 }
 
 /// Pass shows: `fact:` reads two whitespace-free modules around the exact words and
@@ -678,10 +803,37 @@ fn invalid_limits_are_questions() {
     }
 }
 
+/// Pass shows: duplicate JSON keys in `limits:` are rejected as questions in any key
+/// order with limits left unset, while single-key and multi-key limits still parse.
+/// Planted fault: letting serde_json keep the last duplicate value and accepting the
+/// object.
+#[test]
+fn duplicate_limits_keys_are_questions_in_any_order() {
+    for body in [
+        "{\"max_calls\": 3, \"max_calls\": 5}",
+        "{\"max_calls\": 5, \"max_calls\": 3}",
+        "{\"timeout_s\": 120, \"max_calls\": 5, \"timeout_s\": 60}",
+    ] {
+        let line = format!("limits: {body}");
+        let reading = read(&line);
+        let q = one_question(&reading);
+        assert_eq!(q.line, 1);
+        assert_eq!(q.text, line);
+        assert!(reading.fields.limits.is_none(), "body: {body}");
+        assert!(
+            q.missing.contains("limits") && q.missing.contains("duplicate"),
+            "{:?}",
+            q.missing
+        );
+    }
+}
+
 /// Pass shows: malformed verify_cmd, scope (absolute or `..`), success, tests array
-/// and duplicate single-value fields become questions while keeping the first value.
+/// and duplicate single-value fields become questions; a duplicate later value is
+/// ignored and the first parsed value stays, if any.
 /// Planted fault: accepting `../x` or an absolute scope path, replacing the first
-/// field on a duplicate, or setting a field after invalid JSON.
+/// field on a duplicate, wording a duplicate as keeping a first value that was
+/// invalid, or setting a field after invalid JSON.
 #[test]
 fn invalid_and_duplicate_fields_are_questions() {
     let bad_verify = vec![
@@ -755,12 +907,24 @@ limits: {\"max_calls\": 6}
     );
     for q in &reading.questions {
         assert!(q.missing.contains("only one"), "{:?}", q.missing);
+        assert!(
+            !q.missing.contains("keeping the first"),
+            "duplicate wording claims keeping the first: {:?}",
+            q.missing
+        );
+        assert!(q.missing.contains("ignored"), "{:?}", q.missing);
     }
     // A second field after an invalid first is still a duplicate and leaves it unset.
     let reading = read("verify_cmd: nope\nverify_cmd: [\"ok\"]\n");
     assert_eq!(reading.questions.len(), 2, "{:?}", reading.questions);
     assert!(reading.questions[0].missing.contains("verify_cmd"));
     assert!(reading.questions[1].missing.contains("only one"));
+    assert!(reading.questions[1].missing.contains("ignored"));
+    assert!(
+        !reading.questions[1].missing.contains("keeping the first"),
+        "{:?}",
+        reading.questions[1].missing
+    );
     assert!(reading.fields.verify_cmd.is_none());
 }
 
@@ -822,6 +986,73 @@ example unchanged h: call h with 1 => returns 2
     assert!(reading.questions[2].missing.contains("unchanged"));
     assert!(reading.questions[3].missing.contains("name"));
     assert!(reading.questions[4].missing.contains("body form"));
+}
+
+/// Pass shows: call values and result/error text are split at the ` => returns ` or
+/// ` => raises ` clause, so arrow functions and strings containing ` => ` stay raw in
+/// both positions.
+/// Planted fault: splitting on the first ` => ` and misreading an arrow function or
+/// `"a => b"` string inside values or results as the result clause.
+#[test]
+fn call_values_and_results_may_contain_arrows() {
+    let text = "\
+example map: call map::map with ((x) => x + 1, [1, 2]) => returns [2, 3]
+example echo: call echo with \"a => b\" => returns \"a => b\"
+example inc: call inc::inc with (x) => returns (x) => x + 1
+example fail: call fail::fail with ((x) => x + 1) => raises Boom => bad
+example fail2: call fail2::fail2 with \"a => b\" => raises Err => boom
+";
+    let reading = read(text);
+    assert!(reading.questions.is_empty(), "{:?}", reading.questions);
+    assert_eq!(reading.examples.len(), 5);
+    let expected = [
+        (
+            "map",
+            "map::map",
+            "((x) => x + 1, [1, 2])",
+            CallResult::Returns("[2, 3]".to_string()),
+        ),
+        (
+            "echo",
+            "echo",
+            "\"a => b\"",
+            CallResult::Returns("\"a => b\"".to_string()),
+        ),
+        (
+            "inc",
+            "inc::inc",
+            "(x)",
+            CallResult::Returns("(x) => x + 1".to_string()),
+        ),
+        (
+            "fail",
+            "fail::fail",
+            "((x) => x + 1)",
+            CallResult::Raises("Boom => bad".to_string()),
+        ),
+        (
+            "fail2",
+            "fail2::fail2",
+            "\"a => b\"",
+            CallResult::Raises("Err => boom".to_string()),
+        ),
+    ];
+    for (index, (name, entry, values, result)) in expected.into_iter().enumerate() {
+        let example = &reading.examples[index];
+        assert_eq!(example.name.as_deref(), Some(name));
+        match &example.body {
+            ExampleBody::Call {
+                entry: got_entry,
+                values: got_values,
+                result: got_result,
+            } => {
+                assert_eq!(got_entry, entry);
+                assert_eq!(got_values, values);
+                assert_eq!(got_result, &result);
+            }
+            other => panic!("expected call, got {other:?}"),
+        }
+    }
 }
 
 /// Pass shows: every missing or malformed call/run/request/tests part produces one
@@ -953,6 +1184,100 @@ fn json_strings_with_delimiters_and_crlf_are_safe() {
     let test = reading.examples[0].test.as_ref().unwrap();
     assert_eq!(test.text, "line one\nline two");
     assert_eq!(test.line, 2);
+}
+
+/// Pass shows: a `run` command containing literal ` with input ` keeps its full
+/// command by choosing the delimiter candidate whose tail parses as JSON input plus a
+/// `prints` or `exits` clause, for both run examples and `then: run`; when no candidate
+/// parses, the question names the missing part.
+/// Planted fault: splitting on the first ` with input `, truncating the command, or
+/// stopping at a candidate whose input JSON or result clause is invalid.
+#[test]
+fn run_commands_may_contain_the_input_delimiter() {
+    let text = "\
+example: run sh -c \"echo with input null\" with input null => prints \"null\"
+example: run cargo test with input null => prints 1
+then: run sh -c \"printf with input \" with input 2 => exits 0
+example: run echo with input \"x\" => exits 0
+";
+    let reading = read(text);
+    assert!(reading.questions.is_empty(), "{:?}", reading.questions);
+    assert_eq!(reading.examples.len(), 3);
+    match &reading.examples[0].body {
+        ExampleBody::Run {
+            command,
+            input,
+            result,
+            ..
+        } => {
+            assert_eq!(command, "sh -c \"echo with input null\"");
+            assert_eq!(input, &Value::Null);
+            assert_eq!(
+                result,
+                &RunResult::Prints(Value::String("null".to_string()))
+            );
+        }
+        other => panic!("expected run, got {other:?}"),
+    }
+    match &reading.examples[1].body {
+        ExampleBody::Run {
+            command,
+            input,
+            result,
+            then,
+        } => {
+            assert_eq!(command, "cargo test");
+            assert_eq!(input, &Value::Null);
+            assert_eq!(result, &RunResult::Prints(json!(1)));
+            assert_eq!(
+                then,
+                &vec![Step::Run {
+                    command: "sh -c \"printf with input \"".to_string(),
+                    input: json!(2),
+                    result: RunResult::Exits(0),
+                }]
+            );
+        }
+        other => panic!("expected run with then, got {other:?}"),
+    }
+    match &reading.examples[2].body {
+        ExampleBody::Run {
+            command,
+            input,
+            result,
+            ..
+        } => {
+            assert_eq!(command, "echo");
+            assert_eq!(input, &json!("x"));
+            assert_eq!(result, &RunResult::Exits(0));
+        }
+        other => panic!("expected run, got {other:?}"),
+    }
+
+    for (line, needle) in [
+        (
+            "example: run echo \"with input \" => prints 1",
+            "with input",
+        ),
+        ("example: run echo \"a with input b\" => prints 1", "JSON"),
+        (
+            "example: run a with input b with input c => prints 1",
+            "JSON",
+        ),
+        (
+            "example: run a with input null with input null => yells 1",
+            "prints or exits",
+        ),
+    ] {
+        let reading = read(line);
+        let q = one_question(&reading);
+        assert!(
+            q.missing.contains(needle),
+            "line {line:?}: missing {:?} should contain {needle:?}",
+            q.missing
+        );
+        assert!(reading.examples.is_empty(), "line: {line}");
+    }
 }
 
 /// Pass shows: reading is deterministic and JSON round-trips without loss, with
