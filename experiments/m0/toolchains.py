@@ -80,7 +80,7 @@ import {double} from './calc.js';
         source += f"test('{NAME}', () => assert.equal(double(3), 6, '{FAULT}'));"
     (root / 'check.mjs').write_text(source)
     for flag in ('--test-isolation=none', '--experimental-test-isolation=none'):
-        if run(['node', flag, '--version'], timeout=10).returncode == 0:
+        if run(['node', flag, '--version'], cwd=root, timeout=10).returncode == 0:
             break
     else:
         raise RuntimeError('Node supports neither test isolation option')

@@ -62,6 +62,7 @@ class Controls(unittest.TestCase):
             wrapper = Path(tmp) / 'node'
             wrapper.write_text("""#!/bin/sh
 case "$1" in --test|--*test-isolation=none) ;; *) exec "$REAL_NODE" "$@" ;; esac
+pwd >> "$TRACE.cwd"
 echo "$1 $2" >> "$TRACE"
 if [ "$MODE" = stable ]; then
     if [ "$2" = --version ]; then exit 0; fi
@@ -83,6 +84,7 @@ exec "$REAL_NODE" "$@"
                 with self.assertRaises(ParseError):
                     typescript(root, 'correct')
             self.assertEqual(trace.read_text().splitlines(), [stable+' --version', '--test '+stable])
+            self.assertEqual(trace.with_suffix('.cwd').read_text().splitlines(), [str(root)] * 2)
             trace.write_text('')
             env['MODE'] = 'legacy'
             with patch.dict(os.environ, env):
