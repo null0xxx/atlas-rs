@@ -20,6 +20,12 @@ Everyone works with the programs and models they like, on their own computer and
 
 A task may limit your choice of tools only with the reason, with what ends the limit, and with the owner's yes. Its scope, tests and safety rules are not such limits. If a limit has no reason, ask on the ticket and keep to it until it is answered.
 
+## Which language to write in
+
+- **The program is written in Rust.** That is our own code in `src/`, together with its tests in `tests/`.
+- **One exception inside it:** a part that must run in the language of the project being checked, for example to start its tests, as [bootstrap.py](src/execution/bootstrap.py) does for Python. Keep it small. It reports what happened, and Rust decides what that means.
+- **Outside the program, use what suits the job:** checks and helpers in `tools/`, `experiments/`, and models in `docs/models/`. The program must build and work without them. `fixtures/` holds data and samples in any language, and some of the data is built into the program.
+
 ## At the start of a session
 
 1. Run `git fetch origin`.
