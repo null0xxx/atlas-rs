@@ -8,6 +8,7 @@ use serde::Deserialize;
 mod archive;
 mod live;
 pub mod old_tests;
+pub mod suite;
 pub use archive::{Audit, FILES, Outcome, audit};
 pub use live::{CaptureError, TestCapture, TestRequest};
 #[derive(Deserialize)]
