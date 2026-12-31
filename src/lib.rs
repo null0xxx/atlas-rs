@@ -19,6 +19,7 @@ pub mod hosts;
 pub mod protection;
 #[cfg(target_os = "linux")]
 pub mod recovery;
+pub mod request;
 #[cfg(target_os = "linux")]
 pub mod router;
 #[cfg(target_os = "linux")]
