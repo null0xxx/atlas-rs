@@ -69,4 +69,4 @@ Things that are easy to get wrong here:
 
 ## Finishing
 
-Record what was measured, what was only projected and which checks did not run. Update MEMORY.md and this file, and commit each milestone locally as `null0xxx <13431572+null0xxx@users.noreply.github.com>`. Then ask the owner before pushing.
+Record what was measured, what was only projected and which checks did not run. Update MEMORY.md and this file. Use the identity and GitHub noreply address required by [CONTRIBUTING.md](CONTRIBUTING.md). Codex and Claude working through the owner's account commit as `null0xxx <13431572+null0xxx@users.noreply.github.com>`. Other contributors use their own identities. Ask the owner before pushing.
