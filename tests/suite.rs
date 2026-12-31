@@ -247,6 +247,12 @@ fn a_red_original_runs_twice_and_unstable_tests_are_listed() {
         (vec![totals(3, 1)], vec![totals(2, 2)], count(Some(3), None)),
         (vec![totals(2, 2)], vec![totals(3, 1)], count(Some(3), None)),
         (vec![totals(2, 2)], vec![totals(4, 0)], count(Some(2), None)),
+        // Numbers too large to add stay a limit and do not start again at nothing.
+        (
+            vec![totals(0, u64::MAX)],
+            vec![totals(0, 2)],
+            count(Some(u64::MAX), None),
+        ),
         // Names in one run only. A named first run is kept for T4.
         (
             vec![r1.clone()],
