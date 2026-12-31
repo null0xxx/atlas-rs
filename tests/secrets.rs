@@ -744,6 +744,20 @@ fn a_line_break_inside_base64_is_known_in_every_form() {
         clean(&["??>>??>>"], &format!("key=Pz8\n+Pj8/Pj4={rest}")),
         format!("key={MARK}{rest}")
     );
+    // The shared letter itself is a plus sign: "k" before the value "\u{20ac}uro-geld", broken
+    // after the first letter. The letter before the break is no part of the place.
+    assert_eq!(
+        clean(
+            &["\u{20ac}uro-geld"],
+            &format!("key=a\n+KCrHVyby1nZWxk{rest}")
+        ),
+        format!("key=a\n{MARK}{rest}")
+    );
+    // The same behind the value "secret?", in a text that ends the Base64 there.
+    assert_eq!(
+        clean(&["secret?"], &format!("key=c2VjcmV0P%0A+\"{rest}")),
+        format!("key={MARK}\"{rest}")
+    );
     // The shared letter after, behind a line break and cut off inside its own form.
     assert_eq!(clean(&["okey-12?"], "b2tleS0xMj\n%2"), MARK);
     // The shared letter before as a numbered entity of nine bytes.
