@@ -42,6 +42,12 @@ exec "$REAL_NODE" "$@"
             self.assertEqual(trace.read_text().splitlines(),
                              [stable+' --version', legacy+' --version', '--test '+legacy])
 
+    def test_json_events_preserve_unicode_separators_in_names(self):
+        from programs import run
+        name = 'one\u2028two\u2029three'
+        source = "import {test} from 'node:test'; test('" + name + "', () => {});"
+        self.assertEqual(run('node', {'x.mjs': source}, 'x.mjs', name)[0], PASSED)
+
     def test_stale_reports_cannot_mask_a_failed_command(self):
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp) / 'python3'

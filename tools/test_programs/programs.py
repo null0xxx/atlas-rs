@@ -107,7 +107,10 @@ def run(prog, files, file, name, limit=90, env={}, more=()):
         code = p.wait(); text = pathlib.Path(d, "log").read_text(); own = root / "own"
         if prog == "cargo": ev = libtest(text); second = ev
         else:
-            ev = [json.loads(l) for l in out.read_text().splitlines()] if out.exists() else []
+            ev = []
+            if out.exists():
+                with out.open(encoding='utf-8') as events:
+                    ev = [json.loads(line) for line in events]
             for e in ev:
                 if e.get("file"): e["file"] = str(root / e["file"])
             second = verbose(text) if prog == "unittest" else jsonr(own) if prog in ("vitest", "jest") else junit(own)

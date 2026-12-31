@@ -167,8 +167,9 @@ So the module names `std::assert_eq!`, `std::format!` and also `std::vec!` in th
 
 ## Additional counterexamples after the original measurement
 
-The counts above describe the original scripts. Run `python3 -B tools/test_programs/test_boundaries.py` separately. Its eight checks cover the following cases.
+The counts above describe the original scripts. Run `python3 -B tools/test_programs/test_boundaries.py` separately. Its nine checks cover the following cases.
 
+- A named Node test containing U+2028 and U+2029 must still yield a single JSON event for that name. Splitting on Unicode line boundaries broke the record.
 - Node 22.24.0 rejected the stable isolation flag with a bad option error in the cloud review. The command probes the installed version with each flag and `--version`, preferring the stable spelling. Only the selected spelling reaches the test. A forwarding wrapper rejects the stable flag, then requires the experimental flag for a real named Node test. This checks selection and event delivery without emulating the Node 22 runtime.
 - A second executed test, including a non-strict xfail, in the same file invalidates isolation. With pytest 9.2.0, adding `addopts = test_x.py::test_other` selected both tests despite the explicit target. The exit status was zero and the revised listener decision was unclear.
 - A subclass named Array can have private fields. Its prototype fails the array test even though its constructor name matches. Ordinary arrays from another realm still compare equal. A class named Object with a null parent no longer qualifies by constructor name alone.
