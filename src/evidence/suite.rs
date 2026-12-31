@@ -132,17 +132,24 @@ fn failed(list: &TestList) -> BTreeSet<&Identity> {
         .collect()
 }
 
-/// Whether the failures of a named run can be counted: the list is complete and
-/// names no test twice. Otherwise the number of failed entries is neither the
-/// number of failed tests nor a limit for it.
-fn countable(list: &TestList) -> bool {
-    let names: BTreeSet<&Identity> = list.tests.iter().map(|test| &test.identity).collect();
-    list.complete && names.len() == list.tests.len()
+/// The tests that a named run lists.
+fn listed(list: &TestList) -> BTreeSet<&Identity> {
+    list.tests.iter().map(|test| &test.identity).collect()
 }
 
-/// How many tests failed at least in a run that reached its end. For a list
-/// that is incomplete or names a test twice this is a lower limit.
-fn failures(attempt: &Attempt) -> u64 {
+/// How many failed entries a named run has beyond its failed names. Two tests
+/// can share one name, so each such entry may be a further failed test.
+fn repeated(list: &TestList) -> u64 {
+    let entries = list
+        .tests
+        .iter()
+        .filter(|test| test.outcome == Outcome::Failed);
+    (entries.count() - failed(list).len()) as u64
+}
+
+/// How many tests failed at least in a run that reached its end: the failed
+/// names, or the number that the run printed.
+fn at_least(attempt: &Attempt) -> u64 {
     match attempt {
         Attempt::Named(list) => failed(list).len() as u64,
         Attempt::Totals { failed, .. } => *failed,
@@ -150,10 +157,13 @@ fn failures(attempt: &Attempt) -> u64 {
     }
 }
 
-/// How many tests failed at most, if that is known.
+/// How many tests failed at most. None for an incomplete list, which has no
+/// such limit, and for an attempt that did not reach its end.
 fn at_most(attempt: &Attempt) -> Option<u64> {
     match attempt {
-        Attempt::Named(list) => countable(list).then(|| failed(list).len() as u64),
+        Attempt::Named(list) => list
+            .complete
+            .then(|| failed(list).len() as u64 + repeated(list)),
         Attempt::Totals { failed, .. } => Some(*failed),
         Attempt::Time { .. } | Attempt::Memory { .. } => None,
     }
@@ -171,20 +181,17 @@ pub enum Check {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Original<'a> {
     /// Every run named its tests. `runs` holds one run, or two if the first
-    /// was red. `unstable` lists the tests that failed in only one of the two;
-    /// they count as red.
+    /// was red. `unstable` lists the tests that failed in one of the two and
+    /// are named without a failure in the other; they count as red.
     Named {
         runs: Vec<&'a TestList>,
         unstable: Vec<Identity>,
     },
-    /// Every run reached its end, and one of them printed only totals.
-    /// `at_most` is the largest number of tests that can be red on the
-    /// original, None if a named run cannot be counted. `first` is the first
-    /// run if it named its tests.
-    Totals {
-        at_most: Option<u64>,
-        first: Option<&'a TestList>,
-    },
+    /// Every run reached its end, and one of them printed only totals, so the
+    /// suite is compared by numbers (T3). `red` is how many tests count as
+    /// red: the larger number of the runs, None if one of them is an incomplete
+    /// list. `some` says that one run did name its tests.
+    Totals { red: Option<u64>, some: bool },
     /// The suite, or its stability run, is missing. `first` is the red first
     /// run if only the stability run is missing and the first named its tests.
     Missing {
@@ -212,6 +219,9 @@ pub enum OutOfReach {
     /// Without names there is never a pass (T3). `some` says that one run did
     /// name its tests.
     Totals { some: bool },
+    /// A list of the original is incomplete or names a test twice, or the two
+    /// runs do not name the same tests. T4 calls such an original missing.
+    Lists,
 }
 
 impl fmt::Display for OutOfReach {
@@ -232,44 +242,59 @@ impl fmt::Display for OutOfReach {
             OutOfReach::Totals { some: true } => {
                 write!(f, "not every run of the tests named its tests")
             }
+            OutOfReach::Lists => write!(
+                f,
+                "the lists of the tests of the original are incomplete, name a test twice or differ"
+            ),
         }
     }
 }
 
 impl<'a> Original<'a> {
-    /// Whether the approval must say that Ready is out of reach, and why.
+    /// Whether the approval must say that Ready is out of reach because of the
+    /// runs of the suite on the original, and why. What an original without a
+    /// passing test means is not decided here but by T9.
     pub fn out_of_reach(&self) -> Option<OutOfReach> {
-        match *self {
-            Original::Named { .. } => None,
-            Original::Totals { first, .. } => Some(OutOfReach::Totals {
-                some: first.is_some(),
+        match self {
+            Original::Named { runs, .. } => {
+                let whole = runs.iter().all(|run| {
+                    run.complete
+                        && listed(run).len() == run.tests.len()
+                        && listed(run) == listed(runs[0])
+                });
+                (!whole).then_some(OutOfReach::Lists)
+            }
+            Original::Totals { some, .. } => Some(OutOfReach::Totals { some: *some }),
+            Original::Missing { check, stop, .. } => Some(OutOfReach::Stopped {
+                check: *check,
+                stop: *stop,
             }),
-            Original::Missing { check, stop, .. } => Some(OutOfReach::Stopped { check, stop }),
         }
     }
 
-    /// The runs of the original that T4 gets together with a named run of the
-    /// candidate. If the original is not `Named`, this is nothing or one red
-    /// run, and for both T4 reports the faults it can see and calls the
-    /// evidence missing. A lone run without a failure is never among them,
+    /// The runs of the original that T4 gets together with the names of the
+    /// candidate. For a missing original this is nothing or the red first run.
+    /// For both T4 calls the evidence missing and still reports the faults
+    /// that it can see. A run without a failure is never handed over alone,
     /// because T4 would take it for a green original.
     pub fn runs(&self) -> Vec<&'a TestList> {
         match self {
             Original::Named { runs, .. } => runs.clone(),
-            Original::Totals { first, .. } | Original::Missing { first, .. } => {
-                first.iter().copied().collect()
-            }
+            Original::Totals { .. } => Vec::new(),
+            Original::Missing { first, .. } => first.iter().copied().collect(),
         }
     }
 
-    /// The largest number of tests that can be red on the original, if known.
-    fn at_most(&self) -> Option<u64> {
+    /// How many tests count as red on the original, if that can be said.
+    fn red(&self) -> Option<u64> {
         match self {
-            Original::Named { runs, .. } => runs.iter().all(|run| countable(run)).then(|| {
-                let red: BTreeSet<&Identity> = runs.iter().flat_map(|run| failed(run)).collect();
-                red.len() as u64
+            Original::Named { runs, .. } => runs.iter().all(|run| run.complete).then(|| {
+                // Unstable tests count as red: every test that failed in a run.
+                let names: BTreeSet<&Identity> = runs.iter().flat_map(|run| failed(run)).collect();
+                let more: u64 = runs.iter().map(|run| repeated(run)).sum();
+                names.len() as u64 + more
             }),
-            Original::Totals { at_most, .. } => *at_most,
+            Original::Totals { red, .. } => *red,
             Original::Missing { .. } => None,
         }
     }
@@ -295,15 +320,15 @@ pub fn original<'a>(suite: &'a [Attempt], stability: &'a [Attempt]) -> OriginalS
         }
         Step::Finished(first) => first,
     };
-    if failures(first) == 0 {
+    if at_least(first) == 0 {
         return OriginalStep::Settled(match first {
             Attempt::Named(list) => Original::Named {
                 runs: vec![list],
                 unstable: Vec::new(),
             },
             _ => Original::Totals {
-                at_most: Some(0),
-                first: None,
+                red: Some(0),
+                some: false,
             },
         });
     }
@@ -319,20 +344,26 @@ pub fn original<'a>(suite: &'a [Attempt], stability: &'a [Attempt]) -> OriginalS
         Step::Finished(second) => second,
     };
     OriginalStep::Settled(match (first, second) {
-        (Attempt::Named(one), Attempt::Named(two)) => Original::Named {
-            runs: vec![one, two],
-            unstable: failed(one)
-                .symmetric_difference(&failed(two))
+        (Attempt::Named(one), Attempt::Named(two)) => {
+            let calm = |list: &'a TestList| -> BTreeSet<&'a Identity> {
+                listed(list).difference(&failed(list)).copied().collect()
+            };
+            let mut unstable: Vec<Identity> = failed(one)
+                .intersection(&calm(two))
+                .chain(failed(two).intersection(&calm(one)))
                 .map(|identity| (*identity).clone())
-                .collect(),
-        },
-        // Which tests failed is not known for both runs, so the two runs may
-        // have failed in different tests: at most the sum is red.
+                .collect();
+            unstable.sort();
+            Original::Named {
+                runs: vec![one, two],
+                unstable,
+            }
+        }
         _ => Original::Totals {
-            at_most: at_most(first)
+            red: at_most(first)
                 .zip(at_most(second))
-                .map(|(one, two)| one.saturating_add(two)),
-            first: named(first),
+                .map(|(one, two)| one.max(two)),
+            some: named(first).or(named(second)).is_some(),
         },
     })
 }
@@ -340,30 +371,22 @@ pub fn original<'a>(suite: &'a [Attempt], stability: &'a [Attempt]) -> OriginalS
 /// What a count of failures shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Count {
-    /// More failures than the original can have had: measured, therefore a
-    /// fault. `original` is the most the original can have had, `candidate`
-    /// the least the candidate has.
+    /// More failures than on the original: a fault. `original` is how many
+    /// tests count as red there, `candidate` how many failed at least.
     Fault { original: u64, candidate: u64 },
-    /// Not more for certain: nothing is shown, and it is never a pass.
+    /// The same number or fewer: nothing is shown, and it is never a pass.
     Unverified,
 }
 
-/// Why nothing of the original can be compared with a count.
+/// Why the failures of the original cannot be counted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gap {
     Stopped {
         check: Check,
         stop: Stop,
     },
-    /// A list of the original is incomplete or names a test twice.
-    NotCountable,
-}
-
-/// Which side made the suite missing, and why.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Missing {
-    Candidate(Stop),
-    Original(Gap),
+    /// A list of the original is incomplete.
+    Incomplete,
 }
 
 /// What the suite on the candidate counts as.
@@ -371,41 +394,45 @@ pub enum Missing {
 pub enum Candidate<'a> {
     /// The suite needs an attempt on the candidate.
     Run,
-    /// The candidate named its tests. T4 decides the fate of every test from
-    /// [`Original::runs`] and this list.
-    Named(&'a TestList),
-    /// Only numbers can be compared (T3).
-    Counted(Count),
-    Missing(Missing),
+    /// No attempt reached its end and none is left.
+    Missing(Stop),
+    /// The suite ran to its end.
+    Finished {
+        /// The list of the candidate if T4 decides the fate of every test,
+        /// from [`Original::runs`] and this list. None if either side printed
+        /// only totals: then there is never a pass (T3).
+        names: Option<&'a TestList>,
+        /// What the numbers show (T3), or why the original has no number.
+        /// A fault here is a fault whatever T4 says.
+        count: Result<Count, Gap>,
+    },
 }
 
 /// T2 and T3 for the candidate, against a settled original.
 pub fn candidate<'a>(original: &Original<'_>, attempts: &'a [Attempt]) -> Candidate<'a> {
     let run = match settle(attempts) {
         Step::Run => return Candidate::Run,
-        Step::Missing(stop) => return Candidate::Missing(Missing::Candidate(stop)),
+        Step::Missing(stop) => return Candidate::Missing(stop),
         Step::Finished(run) => run,
     };
-    // Names of the candidate are compared by T4 unless the original began with
-    // totals. T4 itself calls the evidence missing where the original is not
-    // whole, and still reports each fault that it can see.
-    let totals_first = matches!(original, Original::Totals { first: None, .. });
-    if let (Attempt::Named(list), false) = (run, totals_first) {
-        return Candidate::Named(list);
-    }
-    let Some(before) = original.at_most() else {
-        return Candidate::Missing(Missing::Original(match *original {
-            Original::Missing { check, stop, .. } => Gap::Stopped { check, stop },
-            _ => Gap::NotCountable,
-        }));
+    let names = match (run, original) {
+        (_, Original::Totals { .. }) | (Attempt::Totals { .. }, _) => None,
+        (Attempt::Named(list), _) => Some(list),
+        _ => None,
     };
-    let after = failures(run);
-    Candidate::Counted(if after > before {
-        Count::Fault {
-            original: before,
-            candidate: after,
-        }
-    } else {
-        Count::Unverified
-    })
+    let count = match (original.red(), original) {
+        (Some(before), _) => Ok(match at_least(run) {
+            after if after > before => Count::Fault {
+                original: before,
+                candidate: after,
+            },
+            _ => Count::Unverified,
+        }),
+        (None, Original::Missing { check, stop, .. }) => Err(Gap::Stopped {
+            check: *check,
+            stop: *stop,
+        }),
+        (None, _) => Err(Gap::Incomplete),
+    };
+    Candidate::Finished { names, count }
 }

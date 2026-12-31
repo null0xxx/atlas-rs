@@ -74,6 +74,9 @@ fn time_is_repeated_once_and_memory_is_not() {
 fn one_fails() -> Attempt {
     named(&[("one", Outcome::Failed), ("two", Outcome::Passed)])
 }
+fn two_fails() -> Attempt {
+    named(&[("one", Outcome::Passed), ("two", Outcome::Failed)])
+}
 fn both_fail() -> Attempt {
     named(&[("one", Outcome::Failed), ("two", Outcome::Failed)])
 }
@@ -83,6 +86,13 @@ fn cut_list() -> Attempt {
         RecordedTest::new(id("one"), Outcome::Failed),
         RecordedTest::new(id("two"), Outcome::Passed),
     ]))
+}
+/// An incomplete list without a failure.
+fn cut_green() -> Attempt {
+    Attempt::Named(TestList::incomplete([RecordedTest::new(
+        id("two"),
+        Outcome::Passed,
+    )]))
 }
 /// A list that names the failed test twice.
 fn twice() -> Attempt {
@@ -103,11 +113,8 @@ fn names<'a>(runs: Vec<&'a Attempt>, unstable: &[&str]) -> OriginalStep<'a> {
         unstable: unstable.iter().map(|name| id(name)).collect(),
     })
 }
-fn count<'a>(at_most: Option<u64>, first: Option<&'a Attempt>) -> OriginalStep<'a> {
-    OriginalStep::Settled(Original::Totals {
-        at_most,
-        first: first.map(list),
-    })
+fn count<'a>(red: Option<u64>, some: bool) -> OriginalStep<'a> {
+    OriginalStep::Settled(Original::Totals { red, some })
 }
 fn missing<'a>(check: Check, stop: Stop, first: Option<&'a Attempt>) -> OriginalStep<'a> {
     OriginalStep::Settled(Original::Missing {
@@ -137,21 +144,21 @@ const PROBABLE: Attempt = Attempt::Memory {
 const CUT: Stop = Stop::Time { limit_seconds: 60 };
 
 /// Pass: an original without a failure runs once, a red one runs a second time, the
-/// tests that failed in only one of the two runs are listed as unstable, and the second
-/// run removes no failure of the first (T1). A suite that is cut off twice or stopped by
-/// memory is missing already on the original, and the record says which of the two
-/// checks it was (T2).
+/// tests that failed in one run and are named without a failure in the other are listed
+/// as unstable, and the second run removes no failure of the first (T1). A suite that
+/// is cut off twice or stopped by memory is missing already on the original, and the
+/// record says which of the two checks it was (T2).
 /// Refuses: a stability run after a suite without a failure, none after a red one, an
-/// unstable test that is not listed, a second run that replaces the first, a red first
-/// run that is thrown away when the second is missing, and a count that is too small.
+/// unstable test that is not listed, a test listed as unstable that the other run does
+/// not name, a second run that replaces the first, and a number that is too small.
 #[test]
 fn a_red_original_runs_twice_and_unstable_tests_are_listed() {
-    let (g, r1, r3) = (green(), one_fails(), both_fail());
+    let (g, r1, r2, r3) = (green(), one_fails(), two_fails(), both_fail());
     let skipped = named(&[("one", Outcome::Skipped), ("two", Outcome::Passed)]);
     let expected = named(&[("one", Outcome::ExpectedFailure), ("two", Outcome::Passed)]);
     let only_two = named(&[("two", Outcome::Passed)]);
     let empty = named(&[]);
-    let (cut, dup) = (cut_list(), twice());
+    let (cut, calm, dup) = (cut_list(), cut_green(), twice());
     let rows: Vec<(Vec<Attempt>, Vec<Attempt>, OriginalStep)> = vec![
         (vec![], vec![], OriginalStep::RunSuite),
         (vec![TIME], vec![], OriginalStep::RunSuite),
@@ -162,6 +169,7 @@ fn a_red_original_runs_twice_and_unstable_tests_are_listed() {
         (vec![g.clone()], vec![], names(vec![&g], &[])),
         (vec![g.clone()], vec![r1.clone()], names(vec![&g], &[])),
         (vec![g.clone()], vec![MEMORY], names(vec![&g], &[])),
+        (vec![calm.clone()], vec![], names(vec![&calm], &[])),
         // "If anything fails": a skipped or expected failure and an empty list are no
         // failure. What an original without a passing test means belongs to T9.
         (vec![skipped.clone()], vec![], names(vec![&skipped], &[])),
@@ -171,7 +179,7 @@ fn a_red_original_runs_twice_and_unstable_tests_are_listed() {
         (vec![r1.clone()], vec![], OriginalStep::RunStability),
         (vec![r1.clone()], vec![TIME], OriginalStep::RunStability),
         (vec![cut.clone()], vec![], OriginalStep::RunStability),
-        // If it is missing, the red first run is kept, so that T4 still sees faults.
+        // If it is missing, the red first run is kept for T4.
         (
             vec![r1.clone()],
             vec![LONGER, TIME],
@@ -219,14 +227,36 @@ fn a_red_original_runs_twice_and_unstable_tests_are_listed() {
             names(vec![&r1, &r3], &["two"]),
         ),
         (
+            vec![r3.clone()],
             vec![r1.clone()],
-            vec![only_two.clone()],
-            names(vec![&r1, &only_two], &["one"]),
+            names(vec![&r3, &r1], &["two"]),
+        ),
+        // Each run failed in another test: both fail only sometimes.
+        (
+            vec![r1.clone()],
+            vec![r2.clone()],
+            names(vec![&r1, &r2], &["one", "two"]),
+        ),
+        (
+            vec![r2.clone()],
+            vec![r1.clone()],
+            names(vec![&r2, &r1], &["one", "two"]),
         ),
         (
             vec![TIME, r1.clone()],
             vec![TIME, g.clone()],
             names(vec![&r1, &g], &["one"]),
+        ),
+        // A test that the other run does not name was not seen without a failure.
+        (
+            vec![r1.clone()],
+            vec![only_two.clone()],
+            names(vec![&r1, &only_two], &[]),
+        ),
+        (
+            vec![r1.clone()],
+            vec![calm.clone()],
+            names(vec![&r1, &calm], &[]),
         ),
         (
             vec![cut.clone()],
@@ -238,41 +268,45 @@ fn a_red_original_runs_twice_and_unstable_tests_are_listed() {
             vec![dup.clone()],
             names(vec![&dup, &dup], &[]),
         ),
-        // Only totals. Two runs may have failed in different tests, so at most the sum
-        // is red.
-        (vec![totals(3, 0)], vec![], count(Some(0), None)),
-        (vec![totals(3, 0)], vec![totals(0, 3)], count(Some(0), None)),
-        (vec![totals(0, 0)], vec![], count(Some(0), None)),
-        (vec![totals(3, 1)], vec![], OriginalStep::RunStability),
-        (vec![totals(3, 1)], vec![totals(2, 2)], count(Some(3), None)),
-        (vec![totals(2, 2)], vec![totals(3, 1)], count(Some(3), None)),
-        (vec![totals(2, 2)], vec![totals(4, 0)], count(Some(2), None)),
-        // Numbers too large to add stay a limit and do not start again at nothing.
+        // Only totals: the larger number of the two runs counts as red.
+        (vec![totals(3, 0)], vec![], count(Some(0), false)),
         (
-            vec![totals(0, u64::MAX)],
-            vec![totals(0, 2)],
-            count(Some(u64::MAX), None),
-        ),
-        // Names in one run only. A named first run is kept for T4.
-        (
-            vec![r1.clone()],
+            vec![totals(3, 0)],
             vec![totals(0, 3)],
-            count(Some(4), Some(&r1)),
+            count(Some(0), false),
         ),
+        (vec![totals(0, 0)], vec![], count(Some(0), false)),
+        (vec![totals(3, 1)], vec![], OriginalStep::RunStability),
         (
-            vec![r3.clone()],
-            vec![totals(4, 0)],
-            count(Some(2), Some(&r3)),
-        ),
-        (vec![totals(3, 1)], vec![r3.clone()], count(Some(3), None)),
-        (vec![totals(1, 3)], vec![r1.clone()], count(Some(4), None)),
-        // A list that is incomplete or names a test twice cannot be counted.
-        (
-            vec![cut.clone()],
             vec![totals(3, 1)],
-            count(None, Some(&cut)),
+            vec![totals(3, 1)],
+            count(Some(1), false),
         ),
-        (vec![totals(3, 1)], vec![dup.clone()], count(None, None)),
+        (
+            vec![totals(3, 1)],
+            vec![totals(2, 2)],
+            count(Some(2), false),
+        ),
+        (
+            vec![totals(2, 2)],
+            vec![totals(3, 1)],
+            count(Some(2), false),
+        ),
+        (
+            vec![totals(2, 2)],
+            vec![totals(4, 0)],
+            count(Some(2), false),
+        ),
+        // Names in one run only: compared by numbers.
+        (vec![r1.clone()], vec![totals(0, 3)], count(Some(3), true)),
+        (vec![r3.clone()], vec![totals(4, 0)], count(Some(2), true)),
+        (vec![totals(3, 1)], vec![r3.clone()], count(Some(2), true)),
+        (vec![totals(1, 3)], vec![r1.clone()], count(Some(3), true)),
+        // A test named twice may be two tests: both entries are counted.
+        (vec![totals(3, 1)], vec![dup.clone()], count(Some(2), true)),
+        // An incomplete list has no largest number.
+        (vec![cut.clone()], vec![totals(3, 1)], count(None, true)),
+        (vec![totals(3, 1)], vec![calm.clone()], count(None, true)),
     ];
     for (suite, stability, expected) in &rows {
         assert_eq!(
@@ -287,226 +321,260 @@ fn a_red_original_runs_twice_and_unstable_tests_are_listed() {
 /// what they count as.
 type CandidateRow<'a> = (Vec<Attempt>, Vec<Attempt>, Vec<Attempt>, Candidate<'a>);
 
-/// Pass: totals never pass, more failures than the original can have had are a fault,
-/// not more for certain leaves the check unverified, and tests that fail only sometimes
-/// count as red on the original (T1, T3). A named candidate goes on to T4, which
-/// reports each fault it can see.
-/// Refuses: a pass from totals, a fault that was not measured, no fault for one more
-/// failure, an unstable test that is not counted, and a count compared with an original
-/// that is missing or cannot be counted.
+/// Pass: totals never pass, more failures than on the original are a fault, the same
+/// number or fewer leaves the check unverified, and tests that fail only sometimes
+/// count as red on the original (T1, T3). Names on both sides go on to T4, and the
+/// numbers are compared as well.
+/// Refuses: names handed to T4 where one side printed totals, a fault for the same
+/// number, no fault for one more failure, an unstable test that is not counted, and a
+/// number compared with an original that is missing or incomplete.
 #[test]
 fn totals_never_pass_and_more_failures_are_a_fault() {
-    let (g, r1, r3) = (green(), one_fails(), both_fail());
+    let (g, r1, r2, r3) = (green(), one_fails(), two_fails(), both_fail());
     let three = named(&[
         ("one", Outcome::Failed),
         ("two", Outcome::Failed),
         ("new", Outcome::Failed),
     ]);
-    let (cut, dup) = (cut_list(), twice());
+    let grown = named(&[
+        ("one", Outcome::Failed),
+        ("two", Outcome::Passed),
+        ("new", Outcome::Failed),
+    ]);
+    let only_two = named(&[("two", Outcome::Passed)]);
+    let (cut, calm, dup) = (cut_list(), cut_green(), twice());
     let fault = |original, candidate| {
-        Candidate::Counted(Count::Fault {
+        Ok(Count::Fault {
             original,
             candidate,
         })
     };
-    let unverified = Candidate::Counted(Count::Unverified);
-    let lost = |gap| Candidate::Missing(Missing::Original(gap));
-    let gone = |stop| Candidate::Missing(Missing::Candidate(stop));
+    let same = Ok(Count::Unverified);
+    let t4 = |attempt, count| Candidate::Finished {
+        names: Some(list(attempt)),
+        count,
+    };
+    let number = |count| Candidate::Finished { names: None, count };
+    let stopped = |check, stop| Err(Gap::Stopped { check, stop });
     let v = |attempts: &[&Attempt]| attempts.iter().map(|a| (*a).clone()).collect::<Vec<_>>();
     let rows: Vec<CandidateRow> = vec![
-        // Names on both sides: T4 decides.
+        // Names on both sides: T4 decides, and the numbers are compared too.
         (v(&[&g]), v(&[]), v(&[]), Candidate::Run),
         (v(&[&g]), v(&[]), v(&[&TIME]), Candidate::Run),
-        (v(&[&g]), v(&[]), v(&[&r1]), Candidate::Named(list(&r1))),
-        (
-            v(&[&g]),
-            v(&[]),
-            v(&[&TIME, &g]),
-            Candidate::Named(list(&g)),
-        ),
-        (v(&[&r1]), v(&[&g]), v(&[&r3]), Candidate::Named(list(&r3))),
+        (v(&[&g]), v(&[]), v(&[&TIME, &g]), t4(&g, same)),
+        (v(&[&g]), v(&[]), v(&[&r1]), t4(&r1, fault(0, 1))),
+        (v(&[&r1]), v(&[&g]), v(&[&r1]), t4(&r1, same)),
+        (v(&[&r1]), v(&[&g]), v(&[&r3]), t4(&r3, fault(1, 2))),
         // The candidate is missing, with its reason.
-        (v(&[&g]), v(&[]), v(&[&MEMORY]), gone(STOPPED)),
-        (v(&[&g]), v(&[]), v(&[&PROBABLE]), gone(MAYBE)),
-        (v(&[&totals(3, 0)]), v(&[]), v(&[&LONGER, &TIME]), gone(CUT)),
-        (v(&[&MEMORY]), v(&[]), v(&[&LONGER, &TIME]), gone(CUT)),
+        (v(&[&g]), v(&[]), v(&[&MEMORY]), Candidate::Missing(STOPPED)),
+        (v(&[&g]), v(&[]), v(&[&PROBABLE]), Candidate::Missing(MAYBE)),
+        (
+            v(&[&totals(3, 0)]),
+            v(&[]),
+            v(&[&LONGER, &TIME]),
+            Candidate::Missing(CUT),
+        ),
+        (
+            v(&[&MEMORY]),
+            v(&[]),
+            v(&[&LONGER, &TIME]),
+            Candidate::Missing(CUT),
+        ),
         // A named original without a failure, a candidate with totals.
-        (v(&[&g]), v(&[]), v(&[&totals(2, 0)]), unverified.clone()),
-        (v(&[&g]), v(&[]), v(&[&totals(1, 1)]), fault(0, 1)),
+        (v(&[&g]), v(&[]), v(&[&totals(2, 0)]), number(same)),
+        (v(&[&g]), v(&[]), v(&[&totals(1, 1)]), number(fault(0, 1))),
         // One test failed in one of two named runs: it counts as red.
-        (v(&[&r1]), v(&[&g]), v(&[&totals(1, 1)]), unverified.clone()),
-        (v(&[&r1]), v(&[&g]), v(&[&totals(2, 0)]), unverified.clone()),
-        (v(&[&r1]), v(&[&g]), v(&[&totals(0, 2)]), fault(1, 2)),
-        // Two tests failed in at least one of two named runs.
+        (v(&[&r1]), v(&[&g]), v(&[&totals(1, 1)]), number(same)),
+        (v(&[&r1]), v(&[&g]), v(&[&totals(2, 0)]), number(same)),
+        (
+            v(&[&r1]),
+            v(&[&g]),
+            v(&[&totals(0, 2)]),
+            number(fault(1, 2)),
+        ),
+        // Two tests failed in at least one of two named runs, also in different runs.
+        (v(&[&r1]), v(&[&r3]), v(&[&totals(0, 2)]), number(same)),
         (
             v(&[&r1]),
             v(&[&r3]),
-            v(&[&totals(0, 2)]),
-            unverified.clone(),
-        ),
-        (v(&[&r1]), v(&[&r3]), v(&[&totals(0, 3)]), fault(2, 3)),
-        // Totals on the original, no failure: any failure is a fault.
-        (
-            v(&[&totals(3, 0)]),
-            v(&[]),
-            v(&[&totals(3, 0)]),
-            unverified.clone(),
-        ),
-        (
-            v(&[&totals(3, 0)]),
-            v(&[]),
-            v(&[&totals(2, 1)]),
-            fault(0, 1),
-        ),
-        (v(&[&totals(3, 0)]), v(&[]), v(&[&g]), unverified.clone()),
-        (v(&[&totals(3, 0)]), v(&[]), v(&[&r1]), fault(0, 1)),
-        // The same from a list that is a lower limit: one failure is there for certain.
-        (v(&[&totals(3, 0)]), v(&[]), v(&[&cut]), fault(0, 1)),
-        (v(&[&totals(3, 0)]), v(&[]), v(&[&dup]), fault(0, 1)),
-        // Totals in both runs of the original, 2 and 1: at most 3 are red.
-        (
-            v(&[&totals(1, 2)]),
-            v(&[&totals(2, 1)]),
-            v(&[&totals(1, 2)]),
-            unverified.clone(),
-        ),
-        (
-            v(&[&totals(1, 2)]),
-            v(&[&totals(2, 1)]),
             v(&[&totals(0, 3)]),
-            unverified.clone(),
+            number(fault(2, 3)),
+        ),
+        (v(&[&r1]), v(&[&r2]), v(&[&totals(0, 2)]), number(same)),
+        (
+            v(&[&r1]),
+            v(&[&r2]),
+            v(&[&totals(0, 3)]),
+            number(fault(2, 3)),
+        ),
+        // Totals on the original, no failure: any failure is a fault. Names of the
+        // candidate alone never go to T4.
+        (
+            v(&[&totals(3, 0)]),
+            v(&[]),
+            v(&[&totals(3, 0)]),
+            number(same),
         ),
         (
-            v(&[&totals(1, 2)]),
+            v(&[&totals(3, 0)]),
+            v(&[]),
             v(&[&totals(2, 1)]),
-            v(&[&totals(0, 4)]),
-            fault(3, 4),
+            number(fault(0, 1)),
         ),
-        (
-            v(&[&totals(1, 2)]),
-            v(&[&totals(2, 1)]),
-            v(&[&three]),
-            unverified.clone(),
-        ),
-        (
-            v(&[&totals(0, 1)]),
-            v(&[&totals(0, 1)]),
-            v(&[&three]),
-            fault(2, 3),
-        ),
-        // A test that the candidate lists twice is one failure for certain, not two.
+        (v(&[&totals(3, 0)]), v(&[]), v(&[&g]), number(same)),
+        (v(&[&totals(3, 0)]), v(&[]), v(&[&r1]), number(fault(0, 1))),
+        // An incomplete list, or one that names a test twice, shows at least one
+        // failure.
+        (v(&[&totals(3, 0)]), v(&[]), v(&[&cut]), number(fault(0, 1))),
+        (v(&[&totals(3, 0)]), v(&[]), v(&[&dup]), number(fault(0, 1))),
         (
             v(&[&totals(3, 1)]),
             v(&[&totals(4, 0)]),
             v(&[&dup]),
-            unverified.clone(),
+            number(same),
         ),
-        // The first run named its tests, the second did not. A named candidate goes to
-        // T4 with the first run. A count is compared with the sum.
+        // Totals in both runs: the same number of failures, one more failure.
         (
-            v(&[&r1]),
-            v(&[&totals(1, 1)]),
-            v(&[&r3]),
-            Candidate::Named(list(&r3)),
-        ),
-        (
-            v(&[&r1]),
-            v(&[&totals(1, 1)]),
-            v(&[&totals(0, 2)]),
-            unverified.clone(),
+            v(&[&totals(3, 1)]),
+            v(&[&totals(3, 1)]),
+            v(&[&totals(3, 1)]),
+            number(same),
         ),
         (
-            v(&[&r1]),
-            v(&[&totals(1, 1)]),
+            v(&[&totals(3, 1)]),
+            v(&[&totals(3, 1)]),
+            v(&[&totals(4, 0)]),
+            number(same),
+        ),
+        (
+            v(&[&totals(3, 1)]),
+            v(&[&totals(3, 1)]),
+            v(&[&totals(2, 2)]),
+            number(fault(1, 2)),
+        ),
+        // Two runs with different numbers: the larger counts.
+        (
+            v(&[&totals(1, 2)]),
+            v(&[&totals(2, 1)]),
+            v(&[&totals(1, 2)]),
+            number(same),
+        ),
+        (
+            v(&[&totals(2, 1)]),
+            v(&[&totals(1, 2)]),
             v(&[&totals(0, 3)]),
-            fault(2, 3),
+            number(fault(2, 3)),
         ),
-        // The second run named its tests, the first did not: only numbers.
+        (
+            v(&[&totals(1, 2)]),
+            v(&[&totals(2, 1)]),
+            v(&[&r3]),
+            number(same),
+        ),
+        (
+            v(&[&totals(1, 2)]),
+            v(&[&totals(2, 1)]),
+            v(&[&three]),
+            number(fault(2, 3)),
+        ),
+        // One run of the original named its tests, the other did not: only numbers.
+        (v(&[&r1]), v(&[&totals(1, 1)]), v(&[&r1]), number(same)),
+        (
+            v(&[&r1]),
+            v(&[&totals(1, 1)]),
+            v(&[&r3]),
+            number(fault(1, 2)),
+        ),
         (
             v(&[&totals(1, 1)]),
             v(&[&r1]),
+            v(&[&totals(0, 2)]),
+            number(fault(1, 2)),
+        ),
+        (
+            v(&[&totals(1, 1)]),
             v(&[&r3]),
-            unverified.clone(),
+            v(&[&totals(0, 2)]),
+            number(same),
         ),
-        (v(&[&totals(1, 1)]), v(&[&r1]), v(&[&three]), fault(2, 3)),
-        // An original that cannot be counted is never the measure of a fault.
+        // A test that the original names twice may be two tests in each run.
+        (v(&[&dup]), v(&[&dup]), v(&[&totals(0, 3)]), number(same)),
+        (
+            v(&[&dup]),
+            v(&[&dup]),
+            v(&[&totals(0, 4)]),
+            number(fault(3, 4)),
+        ),
+        // The two runs do not name the same tests. T4 calls that missing, and the
+        // numbers still show one more failure.
+        (
+            v(&[&r1]),
+            v(&[&only_two]),
+            v(&[&grown]),
+            t4(&grown, fault(1, 2)),
+        ),
+        // An incomplete original is never the measure of a fault.
         (
             v(&[&cut]),
             v(&[&cut]),
             v(&[&totals(0, 9)]),
-            lost(Gap::NotCountable),
+            number(Err(Gap::Incomplete)),
         ),
         (
-            v(&[&dup]),
-            v(&[&dup]),
-            v(&[&totals(0, 9)]),
-            lost(Gap::NotCountable),
+            v(&[&calm]),
+            v(&[]),
+            v(&[&totals(1, 1)]),
+            number(Err(Gap::Incomplete)),
         ),
         (
             v(&[&cut]),
             v(&[&totals(3, 1)]),
             v(&[&totals(0, 9)]),
-            lost(Gap::NotCountable),
+            number(Err(Gap::Incomplete)),
         ),
         (
             v(&[&totals(3, 1)]),
-            v(&[&dup]),
-            v(&[&totals(0, 9)]),
-            lost(Gap::NotCountable),
-        ),
-        (
-            v(&[&totals(3, 1)]),
-            v(&[&dup]),
+            v(&[&calm]),
             v(&[&three]),
-            lost(Gap::NotCountable),
+            number(Err(Gap::Incomplete)),
         ),
         (
             v(&[&cut]),
             v(&[&cut]),
             v(&[&three]),
-            Candidate::Named(list(&three)),
+            t4(&three, Err(Gap::Incomplete)),
         ),
-        // A missing original: a named candidate still goes to T4. A count has nothing
-        // to be compared with, also if the first run of the original counted.
+        // A missing original: names still go to T4, and no number can be compared.
         (v(&[&MEMORY]), v(&[]), v(&[]), Candidate::Run),
         (
             v(&[&MEMORY]),
             v(&[]),
             v(&[&r1]),
-            Candidate::Named(list(&r1)),
+            t4(&r1, stopped(Check::Suite, STOPPED)),
         ),
         (
             v(&[&r1]),
             v(&[&MEMORY]),
             v(&[&r3]),
-            Candidate::Named(list(&r3)),
+            t4(&r3, stopped(Check::Stability, STOPPED)),
         ),
         (
             v(&[&MEMORY]),
             v(&[]),
             v(&[&totals(0, 9)]),
-            lost(Gap::Stopped {
-                check: Check::Suite,
-                stop: STOPPED,
-            }),
+            number(stopped(Check::Suite, STOPPED)),
         ),
         (
             v(&[&r1]),
             v(&[&LONGER, &TIME]),
             v(&[&totals(3, 0)]),
-            lost(Gap::Stopped {
-                check: Check::Stability,
-                stop: CUT,
-            }),
+            number(stopped(Check::Stability, CUT)),
         ),
         (
             v(&[&totals(3, 1)]),
             v(&[&PROBABLE]),
             v(&[&totals(0, 9)]),
-            lost(Gap::Stopped {
-                check: Check::Stability,
-                stop: MAYBE,
-            }),
+            number(stopped(Check::Stability, MAYBE)),
         ),
     ];
     for (suite, stability, attempts, expected) in &rows {
@@ -519,20 +587,23 @@ fn totals_never_pass_and_more_failures_are_a_fault() {
     }
 }
 
-/// Pass: with the runs that go on to T4, a fault that was measured stays a fault and an
-/// original that is not whole stays missing evidence, never a pass.
-/// Refuses: a red first run that is thrown away with its faults, and a lone run without
-/// a failure handed to T4 as if it were the whole original.
+/// Pass: with the runs that go on to T4, an original whose stability run is missing
+/// stays missing evidence and never a pass, and T4 still reports what it can see.
+/// Refuses: a red first run that is thrown away with what it shows, and a run without
+/// a failure handed to T4 alone as if it were the whole original.
 #[test]
-fn what_goes_on_to_t4_keeps_faults_and_never_passes() {
+fn what_goes_on_to_t4_never_passes() {
     use atlas_kernel::evidence::old_tests::{Context, Fate, decide};
     let (g, r1, r3) = (green(), one_fails(), both_fail());
     let gone = named(&[("one", Outcome::Failed)]);
     let (red, whole) = ([r1.clone()], [g.clone()]);
     let fates = |suite: &[Attempt], stability: &[Attempt], attempt: &Attempt| {
         let original = settled(suite, stability);
-        let Candidate::Named(after) = candidate(&original, std::slice::from_ref(attempt)) else {
-            panic!("not named");
+        let Candidate::Finished {
+            names: Some(after), ..
+        } = candidate(&original, std::slice::from_ref(attempt))
+        else {
+            panic!("no names");
         };
         let runs: Vec<TestList> = original.runs().into_iter().cloned().collect();
         let report = decide(Some(&runs), Some(after), &Context::new());
@@ -540,22 +611,18 @@ fn what_goes_on_to_t4_keeps_faults_and_never_passes() {
     };
     // Whole original, for comparison: no evidence is missing.
     assert_eq!(fates(&whole, &[], &g), (false, Some(Fate::StillPassing)));
-    // The stability run is missing: the fault is still seen, and evidence is missing.
+    // The stability run is missing: evidence is missing, and T4 reports what it sees.
     assert_eq!(
         fates(&red, &[MEMORY], &r3),
         (true, Some(Fate::FailedAfterPass))
     );
     assert_eq!(fates(&red, &[MEMORY], &gone), (true, Some(Fate::Removed)));
-    // The second run printed only totals: the same.
-    assert_eq!(
-        fates(&red, &[totals(1, 1)], &r3),
-        (true, Some(Fate::FailedAfterPass))
-    );
-    // A candidate without a failure never passes against an original that is not whole.
+    // A candidate without a failure never passes against a missing original.
     assert!(fates(&red, &[MEMORY], &g).0);
-    assert!(fates(&red, &[totals(1, 1)], &g).0);
     assert!(fates(&[MEMORY], &[], &g).0);
-    // A second run without a failure is never handed over alone.
+    // Nothing goes to T4 from an original that is compared by numbers, and a second
+    // run is never handed over alone.
+    assert!(settled(&red, &[totals(1, 1)]).runs().is_empty());
     assert!(settled(&[totals(3, 1)], &whole).runs().is_empty());
     assert!(settled(&[totals(3, 1)], &[MEMORY]).runs().is_empty());
     assert!(settled(&[MEMORY], &[]).runs().is_empty());
@@ -565,12 +632,14 @@ fn what_goes_on_to_t4_keeps_faults_and_never_passes() {
 /// memory was the cause for certain. The approval says when Ready is out of reach, and
 /// which of the two checks on the original was stopped.
 /// Refuses: a red run without a reason, a limit that is not named, a probable cause
-/// reported as certain, and an original without names that promises Ready.
+/// reported as certain, and an original without whole lists of names that promises
+/// Ready.
 #[test]
 fn the_person_reads_why_a_run_was_stopped() {
     let only_skipped = named(&[("one", Outcome::Skipped)]);
     let only_expected = named(&[("one", Outcome::ExpectedFailure)]);
     let no_pass = named(&[("one", Outcome::Failed)]);
+    let only_two = named(&[("two", Outcome::Passed)]);
     let probable = "probably stopped at the memory limit of 8192 MiB, which could not be confirmed";
     let rows: Vec<(Attempt, Option<&str>)> = vec![
         (MEMORY, Some("stopped at the memory limit of 512 MiB")),
@@ -602,9 +671,15 @@ fn the_person_reads_why_a_run_was_stopped() {
             .map(|why| why.to_string())
     };
     let start = "Ready is out of reach: ";
+    let totals_only = "the tests print only totals and name no test";
+    let not_every = "not every run of the tests named its tests";
+    let lists =
+        "the lists of the tests of the original are incomplete, name a test twice or differ";
+    let second = "the second run of the tests of the original was";
     let rows: Vec<(Vec<Attempt>, Vec<Attempt>, Option<String>)> = vec![
         (vec![green()], vec![], None),
         (vec![one_fails()], vec![green()], None),
+        (vec![one_fails()], vec![two_fails()], None),
         (
             vec![TIME, LONGER],
             vec![],
@@ -618,31 +693,35 @@ fn the_person_reads_why_a_run_was_stopped() {
         (
             vec![one_fails()],
             vec![MEMORY],
-            Some(
-                "the second run of the tests of the original was stopped at the memory limit of 512 MiB"
-                    .into(),
-            ),
+            Some(format!("{second} stopped at the memory limit of 512 MiB")),
         ),
         (
             vec![one_fails()],
             vec![PROBABLE],
-            Some(format!("the second run of the tests of the original was {probable}")),
+            Some(format!("{second} {probable}")),
         ),
+        (vec![totals(4, 0)], vec![], Some(totals_only.into())),
         (
-            vec![totals(4, 0)],
-            vec![],
-            Some("the tests print only totals and name no test".into()),
+            vec![totals(3, 1)],
+            vec![totals(3, 1)],
+            Some(totals_only.into()),
         ),
         (
             vec![totals(3, 1)],
             vec![one_fails()],
-            Some("the tests print only totals and name no test".into()),
+            Some(not_every.into()),
         ),
         (
             vec![one_fails()],
             vec![totals(3, 1)],
-            Some("not every run of the tests named its tests".into()),
+            Some(not_every.into()),
         ),
+        // Lists that T4 does not take for a whole original.
+        (vec![cut_green()], vec![], Some(lists.into())),
+        (vec![cut_list()], vec![cut_list()], Some(lists.into())),
+        (vec![one_fails()], vec![cut_list()], Some(lists.into())),
+        (vec![twice()], vec![twice()], Some(lists.into())),
+        (vec![one_fails()], vec![only_two], Some(lists.into())),
     ];
     for (suite, stability, expected) in &rows {
         let expected = expected.as_ref().map(|rest| format!("{start}{rest}"));
@@ -651,12 +730,12 @@ fn the_person_reads_why_a_run_was_stopped() {
 }
 
 /// Pass: in every record of up to two attempts for each of the three checks, a count
-/// never becomes a pass, a fault is only what was counted as more for certain, a missing
-/// original is never compared, and what goes on to T4 without a whole original is
-/// nothing or one red run.
+/// never becomes a pass, a fault is only what the numbers of the records show, a missing
+/// or incomplete original is never compared, and what goes on to T4 without a whole
+/// original is nothing or one red run.
 /// Refuses: any combination of these attempts, also one that no table row names, in
-/// which totals reach T4 as if they were names or a fault is reported that was not
-/// measured.
+/// which totals reach T4 as if they were names or a fault is reported that the numbers
+/// do not show.
 #[test]
 fn no_record_turns_a_count_into_a_pass() {
     let alphabet = [
@@ -664,8 +743,10 @@ fn no_record_turns_a_count_into_a_pass() {
         MEMORY,
         green(),
         one_fails(),
+        two_fails(),
         both_fail(),
         cut_list(),
+        cut_green(),
         twice(),
         totals(3, 0),
         totals(2, 1),
@@ -679,18 +760,22 @@ fn no_record_turns_a_count_into_a_pass() {
         }
     }
     let counts = |step: &Step| matches!(step, Step::Finished(Attempt::Totals { .. }));
-    // The failed entries of a run, and whether that number is the number of red tests.
+    let cut = |step: &Step| matches!(step, Step::Finished(Attempt::Named(list)) if !list.complete);
+    // The failed entries of a run, and the names of its failed tests.
     let red = |step: &Step| match step {
         Step::Finished(Attempt::Named(list)) => {
             let failed = list
                 .tests
                 .iter()
                 .filter(|test| test.outcome == Outcome::Failed);
-            let twice = list.tests.len() == 2 && list.tests[0].identity == list.tests[1].identity;
-            (failed.count() as u64, list.complete && !twice)
+            let names: std::collections::BTreeSet<String> = failed
+                .clone()
+                .map(|test| test.identity.name.clone())
+                .collect();
+            (failed.count() as u64, names)
         }
-        Step::Finished(Attempt::Totals { failed, .. }) => (*failed, true),
-        _ => (0, false),
+        Step::Finished(Attempt::Totals { failed, .. }) => (*failed, Default::default()),
+        _ => (0, Default::default()),
     };
     let mut seen = 0;
     for suite in &records {
@@ -710,77 +795,95 @@ fn no_record_turns_a_count_into_a_pass() {
                     continue;
                 }
             };
-            let whole = matches!(original, Original::Named { .. });
+            // The smallest number that the original can count as red.
+            let union: std::collections::BTreeSet<String> = if twice {
+                red(&first).1.union(&red(&second).1).cloned().collect()
+            } else {
+                red(&first).1
+            };
+            let least = (union.len() as u64)
+                .max(if counts(&first) { red(&first).0 } else { 0 })
+                .max(if twice && counts(&second) {
+                    red(&second).0
+                } else {
+                    0
+                });
+            let incomplete = cut(&first) || (twice && cut(&second));
+            let by_names = matches!(original, Original::Named { .. });
             match &original {
                 Original::Named { runs, unstable } => {
                     assert!(!counts(&first) && !(twice && counts(&second)));
                     assert_eq!(runs.len(), if twice { 2 } else { 1 });
                     assert!(twice || unstable.is_empty());
+                    assert!(unstable.iter().all(|test| union.contains(&test.name)));
                 }
-                Original::Totals { at_most, .. } => {
+                Original::Totals { red, .. } => {
                     assert!(counts(&first) || (twice && counts(&second)));
-                    if let Some(at_most) = at_most {
-                        assert!(red(&first).1 && (!twice || red(&second).1));
-                        assert!(*at_most >= red(&first).0);
-                        assert!(!twice || *at_most >= red(&second).0);
-                    }
+                    assert_eq!(red.is_none(), incomplete);
+                    assert!(original.runs().is_empty());
                 }
-                Original::Missing { .. } => assert!(
-                    matches!(first, Step::Missing(_))
-                        || (twice && matches!(second, Step::Missing(_)))
-                ),
-            }
-            if !whole {
-                assert!(original.out_of_reach().is_some());
-                let runs = original.runs();
-                assert!(runs.len() <= 1);
-                assert!(
-                    runs.iter().all(|run| {
+                Original::Missing { .. } => {
+                    assert!(
+                        matches!(first, Step::Missing(_))
+                            || (twice && matches!(second, Step::Missing(_)))
+                    );
+                    let runs = original.runs();
+                    assert!(runs.len() <= 1);
+                    assert!(runs.iter().all(|run| {
                         run.tests.iter().any(|test| test.outcome == Outcome::Failed)
-                    })
-                );
+                    }));
+                }
             }
+            assert!(by_names || original.out_of_reach().is_some());
+            assert!(!incomplete || original.out_of_reach().is_some());
             for attempts in &records {
                 seen += 1;
                 let run = settle(attempts);
-                match candidate(&original, attempts) {
-                    Candidate::Run => assert_eq!(run, Step::Run),
-                    Candidate::Named(_) => {
-                        assert!(matches!(run, Step::Finished(Attempt::Named(_))));
-                        assert!(
-                            whole
-                                || original.runs().len() == 1
-                                || matches!(original, Original::Missing { .. })
-                        );
+                let (names, count) = match candidate(&original, attempts) {
+                    Candidate::Run => {
+                        assert_eq!(run, Step::Run);
+                        continue;
                     }
-                    Candidate::Counted(count) => {
-                        assert!(!matches!(original, Original::Missing { .. }));
-                        assert!(counts(&run) || !whole);
-                        if let Count::Fault {
-                            original: before,
-                            candidate: after,
-                        } = count
-                        {
-                            assert!(after > before);
-                            assert!(after <= red(&run).0);
-                            assert!(red(&first).1 && before >= red(&first).0);
-                            assert!(!twice || (red(&second).1 && before >= red(&second).0));
-                        }
+                    Candidate::Missing(stop) => {
+                        assert_eq!(run, Step::Missing(stop));
+                        continue;
                     }
-                    Candidate::Missing(Missing::Candidate(_)) => {
-                        assert!(matches!(run, Step::Missing(_)))
+                    Candidate::Finished { names, count } => (names, count),
+                };
+                assert!(matches!(run, Step::Finished(_)));
+                // Names go to T4 only if no finished run on either side printed totals.
+                let totals_somewhere = counts(&run) || matches!(original, Original::Totals { .. });
+                assert_eq!(names.is_some(), !totals_somewhere);
+                match count {
+                    Ok(Count::Fault {
+                        original: before,
+                        candidate: after,
+                    }) => {
+                        assert!(after > before);
+                        assert!(after <= red(&run).0);
+                        assert!(before >= least && !incomplete);
                     }
-                    Candidate::Missing(Missing::Original(Gap::Stopped { .. })) => {
-                        assert!(matches!(original, Original::Missing { .. }) && counts(&run))
+                    Ok(Count::Unverified) => {
+                        assert!(!incomplete);
+                        // Fewer than the least red number is never more.
+                        let certain = if counts(&run) {
+                            red(&run).0
+                        } else {
+                            red(&run).1.len() as u64
+                        };
+                        assert!(certain <= least || !counts(&first) || (twice && !counts(&second)));
                     }
-                    Candidate::Missing(Missing::Original(Gap::NotCountable)) => {
-                        assert!(!red(&first).1 || (twice && !red(&second).1))
+                    Err(Gap::Stopped { .. }) => {
+                        assert!(matches!(original, Original::Missing { .. }))
+                    }
+                    Err(Gap::Incomplete) => {
+                        assert!(incomplete && !matches!(original, Original::Missing { .. }))
                     }
                 }
             }
         }
     }
-    // 111 records for each check; the loop must really have visited the settled ones.
-    assert_eq!(records.len(), 111);
-    assert!(seen > 500_000, "{seen}");
+    // 157 records for each check; the loop must really have visited the settled ones.
+    assert_eq!(records.len(), 157);
+    assert!(seen > 1_000_000, "{seen}");
 }
