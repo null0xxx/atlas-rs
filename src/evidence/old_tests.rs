@@ -130,6 +130,7 @@ pub enum Fate {
     PassedAfterExpectedFailure,
     FailedAfterSkipped,
     FailedAfterExpectedFailure,
+    /// A new test that did not fail. T4 makes only a failing new test a fault.
     New,
     NewFailed,
     Duplicate,
@@ -187,6 +188,8 @@ pub struct TestFate {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Report {
+    /// Whether the recorded lists were complete enough to compare. Per-test
+    /// missing results are reported in `fates`; use [`Report::missing`] for both.
     pub evidence: Evidence,
     pub fates: Vec<TestFate>,
 }

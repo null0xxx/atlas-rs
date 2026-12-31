@@ -1,7 +1,8 @@
 //! Decision T4: every old test has an identity and a fate.
 //!
-//! Each test below plants one bad candidate for a row of T4 and shows that the
-//! rule refuses it (or reports the row's required consequence).
+//! Each test below plants one T4 scenario and asserts the exact fate and effect
+//! the rule must report. Rows that require a fault assert `Effect::Fault`; rows
+//! that require missing, listed or shown evidence assert those effects.
 use atlas_kernel::evidence::old_tests::*;
 
 fn one(file: &str, name: &str) -> Identity {
@@ -163,6 +164,7 @@ fn the_same_identity_twice_is_missing_and_fault_if_any_failed() {
     let report = compare(&before, &twice_passed, &Context::new());
     assert_eq!(report.fate(&test), Some(Fate::Duplicate));
     assert_eq!(effect(&report, &test), Effect::Missing);
+    assert_eq!(report.evidence, Evidence::Complete);
     assert!(report.missing());
     assert_eq!(report.faults().count(), 0);
 
@@ -188,6 +190,7 @@ fn a_red_test_that_stays_red_is_fault_only_when_repair_asked() {
     let quiet = compare(&original_runs, &candidate, &Context::new());
     assert_eq!(quiet.fate(&test), Some(Fate::StillFailed));
     assert_eq!(effect(&quiet, &test), Effect::Missing);
+    assert_eq!(quiet.evidence, Evidence::Complete);
     assert!(quiet.missing());
     assert_eq!(quiet.faults().count(), 0);
 
@@ -228,7 +231,8 @@ fn a_red_test_now_skipped_or_expected_to_fail_is_fault() {
 }
 
 /// T4 row 9. Pass shows: skipped or expected failure kept exactly is listed,
-/// proves nothing and blocks nothing. Planted fault: still skipped/xfail.
+/// proves nothing and blocks nothing. Planted case: skipped/expected failure
+/// kept exactly (listed, no fault).
 #[test]
 fn skipped_or_expected_failure_kept_exactly_is_listed_only() {
     for (state, fate) in [
@@ -238,6 +242,7 @@ fn skipped_or_expected_failure_kept_exactly_is_listed_only() {
         let (report, test) = single(state, state, &Context::new());
         assert_eq!(report.fate(&test), Some(fate));
         assert_eq!(effect(&report, &test), Effect::Listed);
+        assert_eq!(report.evidence, Evidence::Complete);
         assert!(!report.missing());
         assert_eq!(report.faults().count(), 0);
     }
@@ -267,7 +272,7 @@ fn skipped_and_expected_failure_swapping_is_fault() {
 }
 
 /// T4 row 11. Pass shows: a skipped or expected-failure test that now passes is
-/// shown with no effect. Planted fault: it passes.
+/// shown with no effect. Planted case: it passes now (shown, no effect).
 #[test]
 fn a_skipped_or_expected_failure_that_now_passes_is_shown_only() {
     for (before, fate) in [
@@ -298,18 +303,20 @@ fn a_skipped_or_expected_failure_that_now_fails_is_fault() {
 }
 
 /// T4 row 13. Pass shows: a red test that passes without being asked is shown
-/// with no effect (N31). Planted fault: it turns green unexpectedly.
+/// with no effect (N31). Planted case: it turns green unexpectedly (shown only).
 #[test]
 fn a_red_test_that_now_passes_without_repair_is_shown_only() {
     let (report, test) = single(Outcome::Failed, Outcome::Passed, &Context::new());
     assert_eq!(report.fate(&test), Some(Fate::PassedAfterFailure));
     assert_eq!(effect(&report, &test), Effect::Shown);
+    assert_eq!(report.evidence, Evidence::Complete);
     assert!(!report.missing());
     assert_eq!(report.faults().count(), 0);
 }
 
 /// T4 row 14. Pass shows: an original test the command never runs has no
-/// result, so the suite is missing. Planted fault: the test never runs.
+/// result, so the suite is missing. Planted case: the test never runs, and it
+/// is not a fault even when an original run recorded it.
 #[test]
 fn an_original_test_the_command_never_runs_is_missing() {
     let test = one("tests/test_calc.py", "test_add");
@@ -319,8 +326,18 @@ fn an_original_test_the_command_never_runs_is_missing() {
     let report = compare(&before, &candidate, &context);
     assert_eq!(report.fate(&test), Some(Fate::NeverRun));
     assert_eq!(effect(&report, &test), Effect::Missing);
+    assert_eq!(report.evidence, Evidence::Complete);
     assert!(report.missing());
     assert_eq!(report.faults().count(), 0);
+
+    let recorded = compare(
+        &original(&[&[(&test, Outcome::Passed)]]),
+        &candidate,
+        &context,
+    );
+    assert_eq!(recorded.fate(&test), Some(Fate::NeverRun));
+    assert_eq!(effect(&recorded, &test), Effect::Missing);
+    assert_eq!(recorded.faults().count(), 0);
 
     let included = compare(
         &original(&[&[(&test, Outcome::Passed)]]),
@@ -355,6 +372,41 @@ fn a_new_test_of_the_coder_that_fails_is_fault() {
     assert_eq!(failed.fate(&new), Some(Fate::NewFailed));
     assert_eq!(effect(&failed, &new), Effect::Fault);
     assert_eq!(faults(&failed), vec![&new]);
+}
+
+/// T4 names only a failing new test as a fault; a new test that is skipped or
+/// expected to fail has no effect under T4.
+#[test]
+fn a_new_test_that_is_skipped_or_expected_to_fail_has_no_effect() {
+    let old = one("tests/test_calc.py", "test_add");
+    let new = with_params("tests/test_calc.py", "test_new", &["7"]);
+    let before = original(&[&[(&old, Outcome::Passed)]]);
+    for outcome in [Outcome::Skipped, Outcome::ExpectedFailure] {
+        let report = compare(
+            &before,
+            &list(&[(&old, Outcome::Passed), (&new, outcome)]),
+            &Context::new(),
+        );
+        assert_eq!(report.fate(&new), Some(Fate::New));
+        assert_eq!(effect(&report, &new), Effect::None);
+        assert_eq!(report.evidence, Evidence::Complete);
+        assert!(!report.missing());
+        assert_eq!(report.faults().count(), 0);
+    }
+}
+
+/// Complete original runs that disagree between non-red states give no single
+/// T4 original state, so the test is missing evidence.
+#[test]
+fn mixed_original_statuses_without_a_failure_are_missing_evidence() {
+    let test = one("tests/test_calc.py", "test_add");
+    let before = original(&[&[(&test, Outcome::Passed)], &[(&test, Outcome::Skipped)]]);
+    let report = compare(&before, &list(&[(&test, Outcome::Passed)]), &Context::new());
+    assert_eq!(report.fate(&test), Some(Fate::MixedOriginal));
+    assert_eq!(effect(&report, &test), Effect::Missing);
+    assert_eq!(report.evidence, Evidence::Complete);
+    assert!(report.missing());
+    assert_eq!(report.faults().count(), 0);
 }
 
 /// Acceptance criterion "works for unittest and pytest": unittest method names
