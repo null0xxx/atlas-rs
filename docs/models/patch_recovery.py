@@ -42,19 +42,20 @@ def protocol(r, action, gate, fault):
     if fault != 'skip validation':
         if fault != 'stale gate':
             current_gate = gate
+        if fault == 'ignore protection' and current_gate in ('protected', 'ignored protection'):
+            current_gate = 'clear'
+        if fault == 'skip finish gates' and action == 'finish':
+            current_gate = 'clear'
         refused = current_gate in ('protected', 'ignored protection')
-        if action != 'apply':
-            refused |= r.saved != 'oo'
         if action != 'undo':
             refused |= current_gate not in ('clear', 'ignored unrelated')
             refused |= any(v not in ('o' if action == 'apply' else 'on') for v in r.checked)
-        if fault == 'ignore protection' and current_gate in ('protected', 'ignored protection'):
-            refused = False
-        if fault == 'skip finish gates' and action == 'finish':
-            refused = 'x' in r.checked
         if action == 'apply' and not refused and fault != 'no backup':
             r.saved = r.checked
         yield 'validate'
+    # A repair also needs a valid backup, even if the gate check was skipped.
+    if action != 'apply' and r.saved != 'oo':
+        refused |= fault != 'trust bad backup' or len(r.saved) != 2
     if refused:
         r.intent = ''
         r.outcome = 'refused'
@@ -65,6 +66,8 @@ def protocol(r, action, gate, fault):
         if value == required or (action == 'undo' and value == 'x' and fault == 'undo foreign'):
             r.writes.append(i)
             r.files = put(r.files, i, r.saved[i] if action == 'undo' else 'n')
+            if fault == 'damage sibling':
+                r.files = put(r.files, 1 - i, 'x')
             yield f'write{i}'
         elif action == 'undo' and fault != 'omit skipped':
             r.skipped[i] = value
@@ -101,7 +104,7 @@ def attempt(action, files, *, saved='oo', gate='clear', crash=None, edit=None, f
                 if fault == 'claim authorship' and r.comparison == 'found':
                     r.comparison = 'applied'
                 r.outcome = 'interrupted'
-                if durable.saved == 'oo' and fault != 'omit offer':
+                if (durable.saved == 'oo' or fault == 'offer without backup') and fault != 'omit offer':
                     r.offers = ('finish', 'undo')
             break
     return r
@@ -118,11 +121,12 @@ def examine(fault=None):
 
     counts = Counter()
     violations = {}
-    for action, first, second, gate in product(('apply', 'finish', 'undo'), 'onx', 'onx', GATES):
+    starts = [('apply', 'oo')] + list(product(('finish', 'undo'), ('oo', '', 'ox', 'no')))
+    for (action, saved), first, second, gate in product(starts, 'onx', 'onx', GATES):
         files = first + second
         for edit in (None, ('record', 0), ('check0', 0), ('check0', 1), ('check1', 1),
                      ('compare', 0)):
-            args = dict(gate=gate, edit=edit, fault=fault)
+            args = dict(saved=saved, gate=gate, edit=edit, fault=fault)
             normal = attempt(action, files, **args)
             # Reconstruct the per-path observations independently of the protocol.
             seen = files
@@ -137,6 +141,7 @@ def examine(fault=None):
                 authorized = gate in ('clear', 'ignored unrelated') and (
                     seen == 'oo' if action == 'apply' else 'x' not in seen)
                 writable = 'o'
+            authorized &= saved == 'oo'
             expected = [i for i in range(2) if authorized and seen[i] == writable]
             for crash in [None, *normal.trace]:
                 r = normal if crash is None else attempt(action, files, crash=crash, **args)
@@ -144,10 +149,18 @@ def examine(fault=None):
 
                 def require(ok, label):
                     if not ok:
-                        violations.setdefault(label, (action, files, gate, edit, crash, tuple(r.trace)))
+                        violations.setdefault(label, (action, files, saved, gate, edit, crash, tuple(r.trace)))
 
                 require(r.trace[0] == 'warn', 'warning first')
                 require(r.writes == expected[:len(r.writes)], 'allowed writes')
+                # Rebuild each prefix from the inputs, without trusting the recovery report.
+                pair = list(files)
+                for step in r.trace:
+                    if step in ('write0', 'write1'):
+                        pair[int(step[-1])] = 'o' if action == 'undo' else 'n'
+                    if edit and step == edit[0]:
+                        pair[edit[1]] = 'x'
+                require(r.files == ''.join(pair), 'file contents')
                 if r.writes:
                     require('validate' in r.trace and 'record' in r.trace, 'checks before write')
                     require(r.saved == 'oo', 'saved originals')
@@ -175,12 +188,13 @@ def examine(fault=None):
                 elif crash not in ('warn', 'refuse', 'save'):
                     counts['interruptions'] += 1
                     require(r.intent == action and r.outcome == 'interrupted', 'recognizable')
-                    armed = action != 'apply' or ('validate' in r.trace and authorized)
+                    armed = (saved == 'oo' if action != 'apply'
+                             else 'validate' in r.trace and authorized)
                     if armed:
                         require(r.saved == 'oo', 'saved originals')
                         require(r.offers == ('finish', 'undo'), 'repair offered')
                     else:
-                        require(not r.saved and not r.offers, 'no premature repair')
+                        require(r.saved != 'oo' and not r.offers, 'no premature repair')
                     require(r.report == r.files, 'fresh recovery')
                 if r.report:
                     require(r.caveat, 'report warning')

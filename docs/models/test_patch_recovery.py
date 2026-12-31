@@ -57,6 +57,9 @@ class PatchRecovery(unittest.TestCase):
             'early backup': 'no premature repair',
             'stale gate': 'fresh gates',
             'false success': 'terminal outcome',
+            'damage sibling': 'file contents',
+            'trust bad backup': 'fresh gates',
+            'offer without backup': 'no premature repair',
             'silent': 'warning first',
             'no backup': 'saved originals',
             'replace backup': 'saved originals',
@@ -103,10 +106,26 @@ class PatchRecovery(unittest.TestCase):
             self.assertTrue(r.caveat)
             self.assertEqual(r.intent, action)
 
-    def test_missing_backup_cannot_authorize_undo(self):
-        r = attempt('undo', 'nn', saved='')
-        self.assertEqual(r.outcome, 'refused')
-        self.assertEqual(r.writes, [])
+    def test_missing_or_corrupt_backup_cannot_authorize_either_repair(self):
+        for action in ('finish', 'undo'):
+            for saved in ('', 'ox', 'no'):
+                with self.subTest(action=action, saved=saved):
+                    r = attempt(action, 'no', saved=saved)
+                    self.assertEqual(r.outcome, 'refused')
+                    self.assertEqual(r.files, 'no')
+                    self.assertEqual(r.writes, [])
+                    interrupted = attempt(action, 'no', saved=saved, crash='record')
+                    self.assertEqual(interrupted.outcome, 'interrupted')
+                    self.assertEqual(interrupted.offers, ())
+                    self.assertEqual(interrupted.report, 'no')
+
+    def test_interrupted_write_preserves_the_other_path(self):
+        for action, initial, after in (('apply', 'oo', 'no'), ('finish', 'on', 'nn'),
+                                       ('undo', 'nx', 'ox')):
+            with self.subTest(action=action):
+                r = attempt(action, initial, crash='write0')
+                self.assertEqual(r.files, after)
+                self.assertEqual(r.report, after)
 
 
 if __name__ == '__main__':

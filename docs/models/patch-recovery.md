@@ -12,7 +12,7 @@ python3 -B -c 'from patch_recovery import examine; print(examine())'
 
 ## Interpretation
 
-The two positions name distinct files. Each position is original (`o`), candidate (`n`) or neither (`x`). Both original contents are assumed known from the task. Applying records the intended action before checking the paths. The first application saves the checked originals only after validation succeeds, before the first write. A crash before that point interrupts preparation. It can report the files but offers no repair, because no patch was authorized. This is a model assumption about where application starts. Finish and undo must keep the backup through further interruptions. A missing backup refuses repair.
+The two positions name distinct files. Each position is original (`o`), candidate (`n`) or neither (`x`). Both original contents are assumed known from the task. Applying records the intended action before checking the paths. The first application saves the checked originals only after validation succeeds, before the first write. A crash before that point interrupts preparation. It can report the files but offers no repair, because no patch was authorized. This is a model assumption about where application starts. Finish and undo must keep the backup through further interruptions. A missing or mismatched backup refuses repair. The matrix covers a missing backup and two mismatches for both repair actions.
 
 | Action | Required observations before writing | Paths selected |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ The two positions name distinct files. Each position is original (`o`), candidat
 
 ## Evidence and limits
 
-The run exercised 12,100 scenarios, including 7,240 interruptions with an open intention. These count executions, including repeated prefixes, not distinct states or empirical probabilities. For all nine file pairs the oracle reconstructs which path values were present at their respective checks. A write outside that selection fails the test. The 18 planted variants must each produce a witness, including an intentionally stronger rule that forbids all late loss. The tests also chain an interrupted apply to another action and inject protection before repair.
+The run exercised 34,780 scenarios, including 20,200 interruptions with an open intention. These count executions, including repeated prefixes, not distinct states or empirical probabilities. For all nine file pairs the oracle reconstructs which path values were present at their respective checks. A write outside that selection fails the test. At every interruption the oracle also reconstructs both file contents from the inputs, sequence of writes and injected edit, independently of the recovery report. A planted write to the other file must fail even when the report accurately describes the damaged pair. The 21 planted variants must each produce a witness, including an intentionally stronger rule that forbids all late loss. The tests also chain an interrupted apply to another action and inject protection before repair.
 
 The first version incorrectly offered undo if the initial file pair was `no` and application stopped immediately after the intention. It could overwrite the pre-existing first file, even though no patch had run. The regression checks the same pair at four interruption points. It also checks that an interrupted repair retains the previously authorized backup. Recovery reconstructs the action from the durable intention. Separate faults omit validation, consult stale protection and save a false success.
 
