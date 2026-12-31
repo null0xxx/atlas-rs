@@ -4,12 +4,13 @@ Updated 2026-12-31. Published PRs are separate from merged work. Check Git, issu
 
 ## Opening instruction
 
-You maintain Atlas RS across versions. Read this file, then [AGENTS.md](AGENTS.md), [MEMORY.md](MEMORY.md) and [LAW.md](LAW.md). Reply to the owner in their language. Keep everything in the repository in English.
+You maintain Atlas RS across versions. Read this file, then [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), [MEMORY.md](MEMORY.md) and [LAW.md](LAW.md). Reply to the owner in their language. Keep everything in the repository in English.
 
-A request to continue authorizes offline work on the next step below. A request for status or a handoff authorizes reading only. Three things always need the owner's explicit yes, each time:
+A request to continue authorizes offline work on the next step below. A request for status or a handoff authorizes reading only. Ask the owner for explicit permission before each of the following actions.
 
 - **Live calls.** Name the model, the number of calls and the spending ceiling first. Every earlier approval is used up.
-- **Anything on GitHub.** Pushes, issues, tags and releases.
+- **GitHub changes.** Ask before pushes, merges, issue changes, tags and releases. Claim and status comments, replies to other workers and assignments under CONTRIBUTING.md need no further permission.
+- **Approved text.** Ask before changing LAW.md, the approved architecture, specification or collaboration rules.
 - **Replacing installed binaries or applying a generated candidate** to a real project.
 
 ## Where things stand
@@ -42,7 +43,11 @@ At a5e84c2 the baseline was 157 Rust tests and 26 harness tests. Count each bran
 
 The [architecture, version 2](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2.md) returns the project to the owner's original goal: Atlas v5 rebuilt in Rust, with nothing lost, better results, lower usage, all top languages and LENREK. The owner approved it on 2026-12-30 with all choices in its [decisions](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2-decisions.md). It replaces the first architecture of the same day. The [plan for milestone 0](docs/superpowers/plans/2026-12-30-milestone-0-facts.md) was written for the first one and answers the open questions by experiment. The previous session ended. Read the merged evidence from #87 and #88 and the updated D4 through D6 from #94 before repeating any experiments. The Git measurement, recorded usage split and bounded kernel comparison have run. Confinement, offline suites and LENREK remain open. Its consequences now go into version 2 and not into the first architecture, delivery follows rule 14 there, and section 4 of the [notes](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2-notes.md) holds requests to it. The [specification of milestone 1](docs/superpowers/specs/2026-12-30-milestone-1-one-real-change.md) was approved by the owner on 2026-12-30. Its section 7.6 lists what may start in the cloud before milestone 0 ends. Every part still needs an approved ticket before code.
 
-Check issue comments and open pull requests before starting. With the owner's permission, keep one coordination comment per issue current with the branch, files, blockers and handoff. At f8ebf9b, #87, #88, #89 and #94 had merged. See [MEMORY.md](MEMORY.md) for remaining work. Read #86 for test programs, #87 and #88 for milestone 0 and acceptance, and #89 for v5 usage. For #12, #84 alone can delete a record-shaped directory. Review it with #91 before integration. #92 builds on #91. Compare the overlapping #95 before combining any cleanup or downgrade work. Refresh #90 last.
+Follow [CONTRIBUTING.md](CONTRIBUTING.md), merged in #97. Fetch origin, read the open PRs and the latest claims, and answer messages on your work. Post a new comment for each change of state. Keep the worker, branch and file list explicit. Recheck for overlaps before editing. Each worker can hold only one active Claim. A draft PR is the claim for documentation without a ticket.
+
+At 13490b4, #86 and #96 had merged. Read the #96 review before extending the acceptance model. PR #93 merged at 89eac89 and covers generated controls only. Q2 is still open. See [MEMORY.md](MEMORY.md) for measurements and pending work.
+
+For #12, review #84 together with #91. The [owner evidence](https://github.com/null0xxx/atlas-rs/pull/91#issuecomment-8245891786) covers a3cca91. PR #92 builds on #91. PR #95 closed and its fifth-attempt follow-up is #98 on #92. Refresh #90 last.
 
 Earlier proposals wait on the list of ideas: repairing the three Atlas v5 defects, where `_changed_paths` still needs a bound for huge hunk counts, and refilling critic slots.
 
