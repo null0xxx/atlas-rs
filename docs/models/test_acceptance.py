@@ -23,6 +23,7 @@ class Acceptance(unittest.TestCase):
             'forget': 'D5 durable intention',
             'drop refusal': '5.4 durable refusal',
             'skip path': '5.4 checked files',
+            'skip validation': 'D4 validation before write',
             'skip branch': 'D4 branch binding',
             'skip base': 'D4 original commit',
             'ignore files': 'D5 fresh comparison',
@@ -37,6 +38,9 @@ class Acceptance(unittest.TestCase):
                 witnesses = explore(fault).violations
                 self.assertIn(rule, witnesses)
                 self.assertTrue(witnesses[rule])
+                if fault == 'skip validation':
+                    self.assertEqual(witnesses[rule][-2:], ('check1', 'write0'))
+                    self.assertNotIn('validate', witnesses[rule])
 
 
 if __name__ == '__main__':

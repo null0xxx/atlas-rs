@@ -10,7 +10,11 @@ The warning precedes the intention. The two file checks are separate. A failed c
 
 **Bounds and assumptions.** One serialized terminal attempt, one optional external action (file edit, branch switch or commit move), at most one crash, atomic durable intention and result, and one atomic observation. The observation can go stale before saving. Git writes are abstract effects, not a simulation of the index. Two ordinary files begin at their original contents. There is no crash before the intention because no acceptance effect needs recovery then. The experiment below supplies the measured late-write ordering. The model permits additional orderings, including branch changes. Other D4 gates are assumed satisfied. Patch, protected project, finish and undo cases, repeated crashes and torn storage remain outside this model. No acceptance command is authorized by these results.
 
-A pass requires both kinds of recovery, a refusal and an unseen late loss to be reachable. Each of thirteen deliberately wrong variants must violate its named property. The variants omit warnings, lose the intention, leave a refusal open, bypass a path, branch or base check, ignore a comparison component, claim attribution, reuse a stale observation or forbid all late loss. Failure traces are available from `explore(fault).violations`.
+A pass requires both kinds of recovery, a refusal and an unseen late loss to be reachable. Each of fourteen deliberately wrong variants must violate its named property. The variants omit warnings, lose the intention, leave a refusal open, bypass a path, branch or base check, omit validation entirely, ignore a comparison component, claim attribution, reuse a stale observation or forbid all late loss. Failure traces are available from `explore(fault).violations`.
+
+The [review of #96](https://github.com/null0xxx/atlas-rs/pull/96#issuecomment-8245796385) found that checking only the validation transition missed a jump from the second path check directly to the first write. The observer now remembers successful validation and requires it at each write. The flag records a past check. It does not require the branch to stay unchanged after that check.
+
+Measured with this observer, the valid model explores 223 states, up from 206 because histories with and without prior validation remain distinct. The new planted fault produced no violation before the repair. It now fails on `warn → record → check0 → check1 → write0`. The permitted late-loss trace remains reachable.
 
 ## Reproduce
 
