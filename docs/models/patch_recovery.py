@@ -24,26 +24,36 @@ def put(files, i, value):
 
 def protocol(r, action, gate, fault):
     initial = r.files
+    current_gate = 'clear'
     if fault != 'silent':
         yield 'warn'
     if action == 'apply':
-        r.saved = '' if fault == 'no backup' else 'oo'
+        if fault == 'early backup':
+            r.saved = 'oo'
     elif fault == 'replace backup':
         r.saved = initial
-    r.intent = action
+    r.intent = '' if fault == 'no intent' else action
     yield 'record'
     for i in range(2):
         r.checked += initial[i] if fault == 'stale path' else r.files[i]
         yield f'check{i}'
-    refused = gate in ('protected', 'ignored protection') or r.saved != 'oo'
-    if action != 'undo':
-        refused |= gate not in ('clear', 'ignored unrelated')
-        refused |= any(v not in ('o' if action == 'apply' else 'on') for v in r.checked)
-    if fault == 'ignore protection' and gate in ('protected', 'ignored protection'):
-        refused = False
-    if fault == 'skip finish gates' and action == 'finish':
-        refused = 'x' in r.checked
+    # The gate input is the latest state, revealed only after checking both paths.
+    refused = False
     if fault != 'skip validation':
+        if fault != 'stale gate':
+            current_gate = gate
+        refused = current_gate in ('protected', 'ignored protection')
+        if action != 'apply':
+            refused |= r.saved != 'oo'
+        if action != 'undo':
+            refused |= current_gate not in ('clear', 'ignored unrelated')
+            refused |= any(v not in ('o' if action == 'apply' else 'on') for v in r.checked)
+        if fault == 'ignore protection' and current_gate in ('protected', 'ignored protection'):
+            refused = False
+        if fault == 'skip finish gates' and action == 'finish':
+            refused = 'x' in r.checked
+        if action == 'apply' and not refused and fault != 'no backup':
+            r.saved = r.checked
         yield 'validate'
     if refused:
         r.intent = ''
@@ -61,7 +71,7 @@ def protocol(r, action, gate, fault):
     compare(r, action)
     yield 'compare'
     r.intent = ''
-    r.outcome = r.comparison
+    r.outcome = 'found' if fault == 'false success' else r.comparison
     yield 'save'
 
 
@@ -81,16 +91,17 @@ def attempt(action, files, *, saved='oo', gate='clear', crash=None, edit=None, f
             r.files = put(r.files, edit[1], 'x')
         if crash == event:
             if r.intent:
-                if fault == 'no intent':
-                    r.intent = ''
+                # Only the durable action, backup and current files survive restart.
+                durable = Run(r.files, r.saved, intent=r.intent)
+                compare(durable, durable.intent)
                 if not (fault == 'stale report' and r.report):
-                    compare(r, action)
-                if fault == 'no caveat':
-                    r.caveat = False
+                    r.report = durable.report
+                    r.comparison = durable.comparison
+                r.caveat = durable.caveat and fault != 'no caveat'
                 if fault == 'claim authorship' and r.comparison == 'found':
                     r.comparison = 'applied'
                 r.outcome = 'interrupted'
-                if fault != 'omit offer':
+                if durable.saved == 'oo' and fault != 'omit offer':
                     r.offers = ('finish', 'undo')
             break
     return r
@@ -140,7 +151,9 @@ def examine(fault=None):
                 if r.writes:
                     require('validate' in r.trace and 'record' in r.trace, 'checks before write')
                     require(r.saved == 'oo', 'saved originals')
-                if crash is None:
+                if crash in (None, 'refuse', 'save'):
+                    terminal = r.comparison if authorized else 'refused'
+                    require(r.outcome == terminal and bool(terminal), 'terminal outcome')
                     require(r.writes == expected, 'complete writes')
                     require((r.outcome != 'refused') == authorized, 'fresh gates')
                     require(not r.intent, 'closed intention')
@@ -162,9 +175,13 @@ def examine(fault=None):
                 elif crash not in ('warn', 'refuse', 'save'):
                     counts['interruptions'] += 1
                     require(r.intent == action and r.outcome == 'interrupted', 'recognizable')
-                    require(r.saved == 'oo', 'saved originals')
+                    armed = action != 'apply' or ('validate' in r.trace and authorized)
+                    if armed:
+                        require(r.saved == 'oo', 'saved originals')
+                        require(r.offers == ('finish', 'undo'), 'repair offered')
+                    else:
+                        require(not r.saved and not r.offers, 'no premature repair')
                     require(r.report == r.files, 'fresh recovery')
-                    require(r.offers == ('finish', 'undo'), 'repair offered')
                 if r.report:
                     require(r.caveat, 'report warning')
                     equal = r.report == ('oo' if action == 'undo' else 'nn')

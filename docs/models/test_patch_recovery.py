@@ -8,6 +8,24 @@ from patch_recovery import attempt, examine
 
 
 class PatchRecovery(unittest.TestCase):
+    def test_no_repair_for_an_unvalidated_first_attempt(self):
+        # Path 0 already happens to match the candidate before Atlas writes.
+        for step in ('record', 'check0', 'check1', 'validate'):
+            r = attempt('apply', 'no', crash=step)
+            self.assertEqual(r.outcome, 'interrupted')
+            self.assertEqual(r.report, 'no')
+            self.assertEqual(r.offers, ())
+            self.assertEqual(r.saved, '')
+            undo = attempt('undo', r.files, saved=r.saved)
+            self.assertEqual(undo.files, 'no')
+            self.assertEqual(undo.writes, [])
+
+    def test_interruption_before_repair_preserves_prior_authorization(self):
+        for action in ('finish', 'undo'):
+            r = attempt(action, 'no', crash='record', saved='oo')
+            self.assertEqual(r.offers, ('finish', 'undo'))
+            self.assertEqual(r.saved, 'oo')
+
     def test_recover_then_recheck_protection(self):
         r = attempt('apply', 'oo', crash='write0')
         self.assertEqual(r.offers, ('finish', 'undo'))
@@ -36,6 +54,9 @@ class PatchRecovery(unittest.TestCase):
         for fault, rule in {
             'omit skipped': 'named skipped paths',
             'omit offer': 'repair offered',
+            'early backup': 'no premature repair',
+            'stale gate': 'fresh gates',
+            'false success': 'terminal outcome',
             'silent': 'warning first',
             'no backup': 'saved originals',
             'replace backup': 'saved originals',
