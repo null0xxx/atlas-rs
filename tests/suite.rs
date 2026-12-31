@@ -258,6 +258,12 @@ fn a_red_original_runs_twice_and_unstable_tests_are_listed() {
             vec![calm.clone()],
             names(vec![&r1, &calm], &[]),
         ),
+        // An incomplete list that names the test without a failure is enough.
+        (
+            vec![r2.clone()],
+            vec![calm.clone()],
+            names(vec![&r2, &calm], &["two"]),
+        ),
         (
             vec![cut.clone()],
             vec![cut.clone()],
@@ -302,9 +308,8 @@ fn a_red_original_runs_twice_and_unstable_tests_are_listed() {
         (vec![r3.clone()], vec![totals(4, 0)], count(Some(2), true)),
         (vec![totals(3, 1)], vec![r3.clone()], count(Some(2), true)),
         (vec![totals(1, 3)], vec![r1.clone()], count(Some(3), true)),
-        // A test named twice may be two tests: both entries are counted.
-        (vec![totals(3, 1)], vec![dup.clone()], count(Some(2), true)),
-        // An incomplete list has no largest number.
+        // A list that is incomplete or names a test twice has no number.
+        (vec![totals(3, 1)], vec![dup.clone()], count(None, true)),
         (vec![cut.clone()], vec![totals(3, 1)], count(None, true)),
         (vec![totals(3, 1)], vec![calm.clone()], count(None, true)),
     ];
@@ -343,6 +348,15 @@ fn totals_never_pass_and_more_failures_are_a_fault() {
     ]);
     let only_two = named(&[("two", Outcome::Passed)]);
     let (cut, calm, dup) = (cut_list(), cut_green(), twice());
+    let mixed = named(&[("one", Outcome::Failed), ("one", Outcome::Passed)]);
+    let files = Attempt::Named(TestList::complete([
+        RecordedTest::new(Identity::new("a.py", "one"), Outcome::Failed),
+        RecordedTest::new(Identity::new("b.py", "one"), Outcome::Failed),
+    ]));
+    let params = Attempt::Named(TestList::complete([
+        RecordedTest::new(id("one").with_parameters(["1"]), Outcome::Failed),
+        RecordedTest::new(id("one").with_parameters(["2"]), Outcome::Failed),
+    ]));
     let fault = |original, candidate| {
         Ok(Count::Fault {
             original,
@@ -497,13 +511,38 @@ fn totals_never_pass_and_more_failures_are_a_fault() {
             v(&[&totals(0, 2)]),
             number(same),
         ),
-        // A test that the original names twice may be two tests in each run.
-        (v(&[&dup]), v(&[&dup]), v(&[&totals(0, 3)]), number(same)),
+        // A test that the original names twice may be two tests: no number.
         (
             v(&[&dup]),
             v(&[&dup]),
-            v(&[&totals(0, 4)]),
-            number(fault(3, 4)),
+            v(&[&totals(0, 9)]),
+            number(Err(Gap::NotCountable)),
+        ),
+        (
+            v(&[&mixed]),
+            v(&[&mixed]),
+            v(&[&totals(0, 2)]),
+            number(Err(Gap::NotCountable)),
+        ),
+        (
+            v(&[&totals(3, 1)]),
+            v(&[&dup]),
+            v(&[&totals(0, 9)]),
+            number(Err(Gap::NotCountable)),
+        ),
+        // The whole identity counts: the same name in two files, or with two
+        // parameters, is two tests.
+        (
+            v(&[&totals(3, 0)]),
+            v(&[]),
+            v(&[&files]),
+            number(fault(0, 2)),
+        ),
+        (
+            v(&[&totals(3, 0)]),
+            v(&[]),
+            v(&[&params]),
+            number(fault(0, 2)),
         ),
         // The two runs do not name the same tests. T4 calls that missing, and the
         // numbers still show one more failure.
@@ -518,31 +557,31 @@ fn totals_never_pass_and_more_failures_are_a_fault() {
             v(&[&cut]),
             v(&[&cut]),
             v(&[&totals(0, 9)]),
-            number(Err(Gap::Incomplete)),
+            number(Err(Gap::NotCountable)),
         ),
         (
             v(&[&calm]),
             v(&[]),
             v(&[&totals(1, 1)]),
-            number(Err(Gap::Incomplete)),
+            number(Err(Gap::NotCountable)),
         ),
         (
             v(&[&cut]),
             v(&[&totals(3, 1)]),
             v(&[&totals(0, 9)]),
-            number(Err(Gap::Incomplete)),
+            number(Err(Gap::NotCountable)),
         ),
         (
             v(&[&totals(3, 1)]),
             v(&[&calm]),
             v(&[&three]),
-            number(Err(Gap::Incomplete)),
+            number(Err(Gap::NotCountable)),
         ),
         (
             v(&[&cut]),
             v(&[&cut]),
             v(&[&three]),
-            t4(&three, Err(Gap::Incomplete)),
+            t4(&three, Err(Gap::NotCountable)),
         ),
         // A missing original: names still go to T4, and no number can be compared.
         (v(&[&MEMORY]), v(&[]), v(&[]), Candidate::Run),
@@ -640,6 +679,8 @@ fn the_person_reads_why_a_run_was_stopped() {
     let only_expected = named(&[("one", Outcome::ExpectedFailure)]);
     let no_pass = named(&[("one", Outcome::Failed)]);
     let only_two = named(&[("two", Outcome::Passed)]);
+    let other = named(&[("one", Outcome::Failed), ("three", Outcome::Passed)]);
+    let same_twice = named(&[("one", Outcome::Passed), ("one", Outcome::Passed)]);
     let probable = "probably stopped at the memory limit of 8192 MiB, which could not be confirmed";
     let rows: Vec<(Attempt, Option<&str>)> = vec![
         (MEMORY, Some("stopped at the memory limit of 512 MiB")),
@@ -656,6 +697,16 @@ fn the_person_reads_why_a_run_was_stopped() {
         (totals(5, 1), Some("ended with failed tests")),
         (green(), None),
         (totals(5, 0), None),
+        // An incomplete list without a failure does not show that no test passed, nor
+        // that all did.
+        (
+            cut_green(),
+            Some("ended with an incomplete list of its tests"),
+        ),
+        (
+            Attempt::Named(TestList::incomplete([])),
+            Some("ended with an incomplete list of its tests"),
+        ),
     ];
     for (attempt, expected) in &rows {
         let sentence = attempt.stop().map(|stop| stop.to_string());
@@ -722,6 +773,10 @@ fn the_person_reads_why_a_run_was_stopped() {
         (vec![one_fails()], vec![cut_list()], Some(lists.into())),
         (vec![twice()], vec![twice()], Some(lists.into())),
         (vec![one_fails()], vec![only_two], Some(lists.into())),
+        // The same number of tests under other names, and a test named twice without
+        // a failure.
+        (vec![one_fails()], vec![other], Some(lists.into())),
+        (vec![same_twice], vec![], Some(lists.into())),
     ];
     for (suite, stability, expected) in &rows {
         let expected = expected.as_ref().map(|rest| format!("{start}{rest}"));
@@ -760,7 +815,13 @@ fn no_record_turns_a_count_into_a_pass() {
         }
     }
     let counts = |step: &Step| matches!(step, Step::Finished(Attempt::Totals { .. }));
-    let cut = |step: &Step| matches!(step, Step::Finished(Attempt::Named(list)) if !list.complete);
+    let cut = |step: &Step| match step {
+        Step::Finished(Attempt::Named(list)) => {
+            let twice = list.tests.len() == 2 && list.tests[0].identity == list.tests[1].identity;
+            !list.complete || twice
+        }
+        _ => false,
+    };
     // The failed entries of a run, and the names of its failed tests.
     let red = |step: &Step| match step {
         Step::Finished(Attempt::Named(list)) => {
@@ -876,7 +937,7 @@ fn no_record_turns_a_count_into_a_pass() {
                     Err(Gap::Stopped { .. }) => {
                         assert!(matches!(original, Original::Missing { .. }))
                     }
-                    Err(Gap::Incomplete) => {
+                    Err(Gap::NotCountable) => {
                         assert!(incomplete && !matches!(original, Original::Missing { .. }))
                     }
                 }

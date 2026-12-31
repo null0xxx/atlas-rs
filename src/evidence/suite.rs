@@ -37,6 +37,8 @@ pub enum Stop {
     },
     /// The run ended, and no test passed or failed.
     NoTestPassed,
+    /// The run ended without a failure in its list, and the list is incomplete.
+    IncompleteList,
     /// The run ended with failed tests.
     Failure,
 }
@@ -59,6 +61,7 @@ impl fmt::Display for Stop {
                 write!(f, "cut off at the time limit of {limit_seconds} seconds")
             }
             Stop::NoTestPassed => write!(f, "ended without a test that passed"),
+            Stop::IncompleteList => write!(f, "ended with an incomplete list of its tests"),
             Stop::Failure => write!(f, "ended with failed tests"),
         }
     }
@@ -95,7 +98,7 @@ pub fn settle(attempts: &[Attempt]) -> Step<'_> {
 
 impl Attempt {
     /// Why this run was stopped or is red. None for a run in which a test passed
-    /// and none failed.
+    /// and none failed, unless its list is incomplete.
     pub fn stop(&self) -> Option<Stop> {
         let (passed, failed) = match self {
             Attempt::Time { limit_seconds } => {
@@ -110,10 +113,16 @@ impl Attempt {
                 });
             }
             Attempt::Totals { passed, failed } => (*passed > 0, *failed > 0),
-            Attempt::Named(list) => (
-                list.tests.iter().any(|t| t.outcome == Outcome::Passed),
-                list.tests.iter().any(|t| t.outcome == Outcome::Failed),
-            ),
+            Attempt::Named(list) => {
+                let failed = list.tests.iter().any(|t| t.outcome == Outcome::Failed);
+                if !list.complete && !failed {
+                    return Some(Stop::IncompleteList);
+                }
+                (
+                    list.tests.iter().any(|t| t.outcome == Outcome::Passed),
+                    failed,
+                )
+            }
         };
         match (passed, failed) {
             (_, true) => Some(Stop::Failure),
@@ -137,14 +146,11 @@ fn listed(list: &TestList) -> BTreeSet<&Identity> {
     list.tests.iter().map(|test| &test.identity).collect()
 }
 
-/// How many failed entries a named run has beyond its failed names. Two tests
-/// can share one name, so each such entry may be a further failed test.
-fn repeated(list: &TestList) -> u64 {
-    let entries = list
-        .tests
-        .iter()
-        .filter(|test| test.outcome == Outcome::Failed);
-    (entries.count() - failed(list).len()) as u64
+/// Whether the failed tests of a named run can be counted: the list is
+/// complete and names no test twice. Two tests can share one name, and an
+/// incomplete list can lack any number of failures.
+fn countable(list: &TestList) -> bool {
+    list.complete && listed(list).len() == list.tests.len()
 }
 
 /// How many tests failed at least in a run that reached its end: the failed
@@ -157,13 +163,11 @@ fn at_least(attempt: &Attempt) -> u64 {
     }
 }
 
-/// How many tests failed at most. None for an incomplete list, which has no
-/// such limit, and for an attempt that did not reach its end.
+/// How many tests failed, if the run says so. None for a list that cannot be
+/// counted and for an attempt that did not reach its end.
 fn at_most(attempt: &Attempt) -> Option<u64> {
     match attempt {
-        Attempt::Named(list) => list
-            .complete
-            .then(|| failed(list).len() as u64 + repeated(list)),
+        Attempt::Named(list) => countable(list).then(|| failed(list).len() as u64),
         Attempt::Totals { failed, .. } => Some(*failed),
         Attempt::Time { .. } | Attempt::Memory { .. } => None,
     }
@@ -189,8 +193,9 @@ pub enum Original<'a> {
     },
     /// Every run reached its end, and one of them printed only totals, so the
     /// suite is compared by numbers (T3). `red` is how many tests count as
-    /// red: the larger number of the runs, None if one of them is an incomplete
-    /// list. `some` says that one run did name its tests.
+    /// red: the larger number of the runs, None if one of them is a list that
+    /// is incomplete or names a test twice. `some` says that one run did name
+    /// its tests.
     Totals { red: Option<u64>, some: bool },
     /// The suite, or its stability run, is missing. `first` is the red first
     /// run if only the stability run is missing and the first named its tests.
@@ -257,11 +262,9 @@ impl<'a> Original<'a> {
     pub fn out_of_reach(&self) -> Option<OutOfReach> {
         match self {
             Original::Named { runs, .. } => {
-                let whole = runs.iter().all(|run| {
-                    run.complete
-                        && listed(run).len() == run.tests.len()
-                        && listed(run) == listed(runs[0])
-                });
+                let whole = runs
+                    .iter()
+                    .all(|run| countable(run) && listed(run) == listed(runs[0]));
                 (!whole).then_some(OutOfReach::Lists)
             }
             Original::Totals { some, .. } => Some(OutOfReach::Totals { some: *some }),
@@ -275,8 +278,8 @@ impl<'a> Original<'a> {
     /// The runs of the original that T4 gets together with the names of the
     /// candidate. For a missing original this is nothing or the red first run.
     /// For both T4 calls the evidence missing and still reports the faults
-    /// that it can see. A run without a failure is never handed over alone,
-    /// because T4 would take it for a green original.
+    /// that it can see. From a missing original a run without a failure is
+    /// never handed over, because T4 would take it for a green original.
     pub fn runs(&self) -> Vec<&'a TestList> {
         match self {
             Original::Named { runs, .. } => runs.clone(),
@@ -288,11 +291,10 @@ impl<'a> Original<'a> {
     /// How many tests count as red on the original, if that can be said.
     fn red(&self) -> Option<u64> {
         match self {
-            Original::Named { runs, .. } => runs.iter().all(|run| run.complete).then(|| {
+            Original::Named { runs, .. } => runs.iter().all(|run| countable(run)).then(|| {
                 // Unstable tests count as red: every test that failed in a run.
                 let names: BTreeSet<&Identity> = runs.iter().flat_map(|run| failed(run)).collect();
-                let more: u64 = runs.iter().map(|run| repeated(run)).sum();
-                names.len() as u64 + more
+                names.len() as u64
             }),
             Original::Totals { red, .. } => *red,
             Original::Missing { .. } => None,
@@ -385,8 +387,8 @@ pub enum Gap {
         check: Check,
         stop: Stop,
     },
-    /// A list of the original is incomplete.
-    Incomplete,
+    /// A list of the original is incomplete or names a test twice.
+    NotCountable,
 }
 
 /// What the suite on the candidate counts as.
@@ -432,7 +434,7 @@ pub fn candidate<'a>(original: &Original<'_>, attempts: &'a [Attempt]) -> Candid
             check: *check,
             stop: *stop,
         }),
-        (None, _) => Err(Gap::Incomplete),
+        (None, _) => Err(Gap::NotCountable),
     };
     Candidate::Finished { names, count }
 }
