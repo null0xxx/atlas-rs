@@ -8,7 +8,7 @@ Status: **approved by the owner on 2026-12-30, together with starting group B of
 | --- | --- |
 | **UNKNOWN Q1** | Whether writes and reads of each role can be confined on Claude Code. Milestone 0 |
 | **UNKNOWN Q2** | Whether real suites run offline in the sandbox in Python, TypeScript and Rust. Milestone 0 |
-| **UNKNOWN Q3** | What Git can exclude between a check and a merge. Milestone 0 |
+| Q3, **answered: no** | Whether Git can exclude every other writer between a check and the end of a merge. Milestone 0 |
 | **UNKNOWN K** | Whether today's kernel agrees with an independent model of LAW.md. Milestone 0 |
 | **UNKNOWN X1 to X9** | Questions of the notes that milestone 0 does not measure |
 | **UNKNOWN X10 to X12** | Questions about example tests, added here. Section 7.1 names the ticket that answers each |
@@ -74,7 +74,7 @@ Milestone 1 does this for one part, with one coder call and **no refinement**: a
 30. As the owner, I want Ready only when every required check passed, so that I can rely on the word.
 31. As the owner, I want a Blocked report to name each fault and an Unverified report to name what is missing, so that I know what to look at.
 32. As the owner, I want the result on a new branch, or as a patch where a branch is impossible, so that my working files, index and branches stay as they are.
-33. As the owner, I want one command that checks everything again and then changes my project, so that I do not overwrite newer work.
+33. As the owner, I want one command that checks everything again and then changes my project, so that newer work which is there at the check is not overwritten.
 34. As the owner, I want to accept an Unverified result by naming it so, so that work on looks or style is still usable.
 35. As the owner, I want to undo an accepted patch and to repair an interrupted one, so that a crash does not leave my project half changed.
 36. As the owner, I want a new run to take over a finished change when my project moved on, so that I do not pay for the same code twice.
@@ -337,7 +337,7 @@ Directly before a branch or patch is made, Atlas looks for a `lenrek.toml` again
 
 **D3. Handing over fails or is interrupted (N56).** A verdict that was not handed over is not reported as a verdict. The report says "judged, not handed over", names the known faults and the cause, and the next command tries again, at most three times **[policy]**. After that the run ends, and the report keeps saying what was found and that nothing was handed over. A crash after the branch was created is recognized by the recorded identity.
 
-**D4. `atlas accept <run>` (N10, N11, N36, N47).** One lock admits one acceptance at a time. Directly before the change it checks:
+**D4. `atlas accept <run>` (N10, N11, N36, N47).** One lock admits one acceptance at a time. The command first prints that a file which another program saves during the acceptance can be overwritten without Atlas noticing it, and that editors and other tools should not write to the project until it ends. Directly before the change it checks:
 
 | Check | Refuses when |
 | --- | --- |
@@ -348,11 +348,11 @@ Directly before a branch or patch is made, Atlas looks for a `lenrek.toml` again
 | Ignored files | One would be overwritten. New ignored files are otherwise no difference |
 | Protection | A `lenrek.toml` exists now, also an ignored one |
 
-Then Git runs `merge --ff-only --no-overwrite-ignore`, or applies the patch. What can change between the check and the end is **UNKNOWN Q3**. The command says that this short moment stays open. A yes inside the host comes only if Q3 and X6 allow it.
+Then Git runs `merge --ff-only --no-overwrite-ignore`, or applies the patch. Another program can still change something between the check and the end, and Git does not exclude that (Q3, answered: no). A file saved in this short moment can be overwritten without Atlas noticing it. This was measured for the merge. For a patch it is assumed. So no yes inside the host accepts.
 
-**D5. After Git (N22, N38).** Atlas compares the project with the checked files and reports a difference. The intention is recorded before Git starts. After a crash the next command looks at the project: if it is exactly the candidate, this is recorded as found, without a claim about who did it.
+**D5. After Git (N22, N38).** Atlas compares the project's files, and for a merge also the commit, with the candidate, and the checked-out branch with the one seen in D4, and reports a difference. If all are equal, this does not show that nothing was overwritten in the short moment of D4. The report says so, also after a crash. The intention, with the checked-out branch seen in D4, is recorded before Git starts. After a crash the next command makes the same comparison: if all are equal, this is recorded as found, without a claim about who did it.
 
-**D6. Undo and interruption (N10).** Before a patch is applied, the previous contents are saved. After an interruption the command names each file as old, new or neither, and offers to finish or to undo. Directly before either, protection is looked for again, and in a protected project both are refused. Finishing also needs every check of D4, with one difference: each file of the project is exactly as in the original or exactly as in the candidate. Undo touches only files that are new and names the others.
+**D6. Undo and interruption (N10).** Before a patch is applied, the previous contents are saved. After an interruption the command names each file as old, new or neither, and offers to finish or to undo. Directly before either, protection is looked for again, and in a protected project both are refused. The short moment of D4 exists here too, and the same warning is printed first. Finishing also needs every check of D4, with one difference: each file of the project is exactly as in the original or exactly as in the candidate. Undo touches only files that are new and names the others.
 
 **D7. After a no (N36).** Branch or patch stays until the person deletes it.
 
@@ -443,7 +443,7 @@ Section 7.3 names the decision for each of the 59 cases. **Each case gets its ow
 | Model | Must hold | State |
 | --- | --- | --- |
 | Call record: reserve, flush, send, settle, replace, give up | A sent call is in the record. No duty has two answers that count | A trial without replacement passed for three calls and three faults. Replacing and giving up are missing |
-| Acceptance: record the intention, check, Git, compare, record | No other change is lost unseen, and every interruption can be recognized | Not written. What Git excludes is **UNKNOWN Q3** |
+| Acceptance: record the intention, check, Git, compare, record | A change that belongs neither to the original nor to the candidate and is there when its file is checked is never overwritten, and every interruption can be recognized. A change saved after that and before the end can be lost unseen (D4), so a variant that forbids this loss must fail | An experiment with Git reproduces the loss, and a first part of the model shows it. The rest is not written |
 
 Accepted when each model passes and each deliberately wrong variant fails. A pass covers only its bounds and the model, not the Rust code.
 
@@ -496,7 +496,7 @@ Twelve tasks cannot show that Atlas RS is better, only that something is wrong. 
 | --- | --- | --- |
 | Q1 confinement | R1 stands | A role that cannot be confined to reading gets a packet and no tools. If the coder cannot be confined, there is no safe coder with the host's own tools, and the owner decides again |
 | Q2 suites offline | Stand as written | That language or kind of project leaves milestone 1, and "one correct Ready in each language" cannot be reached. The owner decides again |
-| Q3 Git | A yes in the host may accept, if X6 allows it | `atlas accept` in the terminal, with the sentence about the short moment |
+| Q3 Git | A yes in the host may accept, if X6 allows it | **Answered: no.** `atlas accept` in the terminal, with the warning of D4 |
 | K kernel | The old reducer keeps its use, and the method is known to work | Its fault is repaired first. K1 is checked by itself in both cases |
 | X1 missing interface | New behavior and only-tests can become Ready | **Answered: no safe rule names the cause.** The owner chose to name none, so functions and only-tests can become Ready with the smaller claim of E5 and T6. Missing commands and web addresses that a probe checks were not measured and stay Unverified |
 | X2 documentation tests | Rust projects with them are supported | **Answered: no safe rule found.** They stay Unverified (T5) |
@@ -514,7 +514,7 @@ Twelve tasks cannot show that Atlas RS is better, only that something is wrong. 
 
 They follow from no rule, or a reader may not expect them.
 
-1. **Approving and accepting happen in the terminal** until X6 is answered, although the run starts with `/atlas`.
+1. **Accepting happens in the terminal** (Q3). **Approving happens there** until X6 is answered, although the run starts with `/atlas`.
 2. **A crash or a used-up limit ends a run in milestone 1.** What was finished is reported. Going on comes in milestone 2.
 3. **Tests that the command never runs keep a result from being Ready.** Rule 7 asks for a result of every kept test. The way out is a command that includes them.
 4. **Git hooks do not run** when Atlas creates the branch or merges, because a hook can have effects outside the computer.
@@ -626,7 +626,7 @@ The tickets belong to the plan and not to this file. These dependencies must hol
 
 1. X5 and X7 come first and need the owner's yes for the projects that X7 reads.
 2. The file layer with its power-loss test, and the model of the call record, are finished before the store gets new kinds of calls.
-3. The model of the acceptance is finished before `atlas accept`, and it needs Q3.
+3. The model of the acceptance is finished before `atlas accept`, and it uses the answer to Q3.
 4. The kernel rules and their table (V1) come before any check that reports to them.
 5. The coder with tools needs Q1. Each language needs Q2.
 6. Each check comes together with its claim and its planted fault.
@@ -652,7 +652,7 @@ Two groups differ. **Group A** may start as soon as its tickets are approved, be
 | B | Fate of tests (T4) | Cloud | Works on lists of results |
 | B | Copies, sealing, rebuilding (C1, L9), branch and patch (D1, D2) | Cloud first | Files and Git, nothing is merged |
 
-**Must wait:** the coder and every role with tools (Q1), running suites and probes in the sandbox (Q2), `atlas accept` and its model (Q3). X7 needs the owner's projects, the scan needs the v5 checkout, and the pool needs the owner's computer.
+**Must wait:** the coder and every role with tools (Q1), running suites and probes in the sandbox (Q2), `atlas accept` (its model, D4). X7 needs the owner's projects, the scan needs the v5 checkout, and the pool needs the owner's computer.
 
 ### 7.7 How this text was made
 
