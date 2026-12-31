@@ -171,13 +171,17 @@ fn the_same_identity_twice_is_missing_and_fault_if_any_failed() {
     let mixed = list(&[(&test, Outcome::Passed), (&test, Outcome::Failed)]);
     let report = compare(&before, &mixed, &Context::new());
     assert_eq!(report.fate(&test), Some(Fate::DuplicateFailed));
-    assert_eq!(effect(&report, &test), Effect::Fault);
+    assert_eq!(effect(&report, &test), Effect::FaultAndMissing);
+    assert_eq!(report.evidence, Evidence::Complete);
+    assert!(report.missing());
     assert_eq!(faults(&report), vec![&test]);
 
     let failed = list(&[(&test, Outcome::Failed), (&test, Outcome::Failed)]);
     let report = compare(&before, &failed, &Context::new());
     assert_eq!(report.fate(&test), Some(Fate::DuplicateFailed));
-    assert_eq!(effect(&report, &test), Effect::Fault);
+    assert_eq!(effect(&report, &test), Effect::FaultAndMissing);
+    assert!(report.missing());
+    assert_eq!(faults(&report), vec![&test]);
 }
 
 /// T4 row 7. Pass shows: a red test that stays red is missing unless the request
@@ -345,6 +349,58 @@ fn an_original_test_the_command_never_runs_is_missing() {
         &Context::new(),
     );
     assert_eq!(included.fate(&test), Some(Fate::StillPassing));
+}
+
+/// A measured candidate failure is never hidden by a contradictory never-run
+/// context; the fault remains reported.
+#[test]
+fn never_run_does_not_hide_a_candidate_failure() {
+    let test = one("tests/test_calc.py", "test_add");
+    let before = original(&[&[(&test, Outcome::Passed)]]);
+    let context = Context::new().with_never_run(test.clone());
+    let report = compare(&before, &list(&[(&test, Outcome::Failed)]), &context);
+    assert_eq!(report.fate(&test), Some(Fate::FailedAfterPass));
+    assert_eq!(effect(&report, &test), Effect::Fault);
+    assert_eq!(faults(&report), vec![&test]);
+
+    let duplicate = list(&[(&test, Outcome::Passed), (&test, Outcome::Failed)]);
+    let report = compare(&before, &duplicate, &context);
+    assert_eq!(report.fate(&test), Some(Fate::DuplicateFailed));
+    assert_eq!(effect(&report, &test), Effect::FaultAndMissing);
+    assert!(report.missing());
+    assert_eq!(faults(&report), vec![&test]);
+}
+
+/// Identity equality includes the test name independently of file and
+/// parameters. Planted fault: same file and parameters, another name.
+#[test]
+fn identity_name_is_part_of_equality() {
+    let add = one("tests/test_calc.py", "test_add");
+    let sub = one("tests/test_calc.py", "test_sub");
+    let before = original(&[&[(&add, Outcome::Passed)]]);
+    let report = compare(&before, &list(&[(&sub, Outcome::Passed)]), &Context::new());
+    assert_eq!(report.fate(&add), Some(Fate::Removed));
+    assert_eq!(report.fate(&sub), Some(Fate::New));
+    assert_eq!(effect(&report, &add), Effect::Fault);
+}
+
+/// A parameter set is unordered: the same parameters in another order are the
+/// same identity.
+#[test]
+fn parameter_sets_ignore_order() {
+    let first = with_params("tests/test_calc.py", "test_add", &["1", "2"]);
+    let second = with_params("tests/test_calc.py", "test_add", &["2", "1"]);
+    assert_eq!(first, second);
+    let before = original(&[&[(&first, Outcome::Passed)]]);
+    let report = compare(
+        &before,
+        &list(&[(&second, Outcome::Passed)]),
+        &Context::new(),
+    );
+    assert_eq!(report.fates.len(), 1);
+    assert_eq!(report.fate(&first), Some(Fate::StillPassing));
+    assert!(!report.missing());
+    assert_eq!(report.faults().count(), 0);
 }
 
 /// T4 row 15. Pass shows: a new test of the coder that fails is a fault, while a

@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct Identity {
     pub file: String,
     pub name: String,
-    pub parameters: Vec<String>,
+    pub parameters: BTreeSet<String>,
 }
 
 impl Identity {
@@ -23,7 +23,7 @@ impl Identity {
         Self {
             file: file.into(),
             name: name.into(),
-            parameters: Vec::new(),
+            parameters: BTreeSet::new(),
         }
     }
 
@@ -144,9 +144,22 @@ pub enum Fate {
 pub enum Effect {
     Fault,
     Missing,
+    /// The same identity appeared twice and one of its reports failed: T4
+    /// requires both missing evidence and a fault.
+    FaultAndMissing,
     Listed,
     Shown,
     None,
+}
+
+impl Effect {
+    pub fn is_fault(self) -> bool {
+        matches!(self, Self::Fault | Self::FaultAndMissing)
+    }
+
+    pub fn is_missing(self) -> bool {
+        matches!(self, Self::Missing | Self::FaultAndMissing)
+    }
 }
 
 impl Fate {
@@ -165,9 +178,9 @@ impl Fate {
             | ExpectedFailureToSkipped
             | FailedAfterSkipped
             | FailedAfterExpectedFailure
-            | NewFailed
-            | DuplicateFailed => Effect::Fault,
+            | NewFailed => Effect::Fault,
             StillFailed | Duplicate | NeverRun | MixedOriginal => Effect::Missing,
+            DuplicateFailed => Effect::FaultAndMissing,
             ListedSkipped | ListedExpectedFailure => Effect::Listed,
             PassedAfterFailure | PassedAfterSkipped | PassedAfterExpectedFailure => Effect::Shown,
         }
@@ -207,13 +220,13 @@ impl Report {
             || self
                 .fates
                 .iter()
-                .any(|test| test.fate.effect() == Effect::Missing)
+                .any(|test| test.fate.effect().is_missing())
     }
 
     pub fn faults(&self) -> impl Iterator<Item = &Identity> {
         self.fates
             .iter()
-            .filter(|test| test.fate.effect() == Effect::Fault)
+            .filter(|test| test.fate.effect().is_fault())
             .map(|test| &test.identity)
     }
 
@@ -311,11 +324,10 @@ fn classify(
     after: Option<&[Outcome]>,
     context: &Context,
 ) -> Fate {
-    if context.never_run.contains(identity) {
-        return Fate::NeverRun;
-    }
     let Some(values) = after else {
-        return if before.is_some() {
+        return if context.never_run.contains(identity) {
+            Fate::NeverRun
+        } else if before.is_some() {
             Fate::Removed
         } else {
             Fate::NeverRun
@@ -329,6 +341,11 @@ fn classify(
         };
     }
     let outcome = values[0];
+    // A measured candidate failure is never hidden by a contradictory
+    // never-run context.
+    if outcome != Outcome::Failed && context.never_run.contains(identity) {
+        return Fate::NeverRun;
+    }
     match before {
         Some(Original::Passed) => match outcome {
             Outcome::Passed => Fate::StillPassing,
