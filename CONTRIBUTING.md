@@ -23,16 +23,17 @@ The owner decides who joins this table. A claim, or any later change of its stat
    gh api 'repos/null0xxx/atlas-rs/issues/comments?sort=created&direction=desc&per_page=100' \
      --jq '[.[] | ((.body // "") | gsub("\r"; "") | split("\n")) as $b
        | {t: .created_at, n: (.issue_url | split("/") | last), a: .user.login, l: ($b[0] // ""),
-          b: ([$b[] | select(startswith("Branch: "))][0] // "no branch named")}
+          b: ([$b[] | select(startswith("Branch: "))][0] // "no branch named"),
+          f: ([$b[] | select(startswith("Files: "))][0] // "no files named")}
        | select(.l | test("^(Claim|Review|Blocked|Release): "))]
-       | group_by([.n, .a, .b]) | map(max_by(.t))[] | "#\(.n) \(.l) | \(.b) (\(.a), \(.t))"'
+       | group_by([.n, .a, .b]) | map(max_by(.t))[] | "#\(.n) \(.l) | \(.b) | \(.f) (\(.a), \(.t))"'
    ```
 
 3. If you were asked to work and not only to report, answer what is addressed to you on your own tickets and pull requests before starting anything new.
 
 ## Taking a ticket
 
-1. Choose an open ticket whose blockers are closed, or a part of it that needs none of them. Read all its comments, and check that no active claim, open pull request or unmerged branch covers it. What a lapsed claim left behind does not stop you.
+1. Choose an open ticket whose blockers are closed, or a part of it that needs none of them. Read all its comments, and check that no active claim, open pull request or unmerged branch covers it. These do not stop you: what a lapsed claim left behind, a branch or pull request without a claim that had no push or comment for three days, and a pull request from someone outside the table.
 2. Post a new comment on the ticket. The first line has exactly this form:
 
    ```text
@@ -42,14 +43,14 @@ The owner decides who joins this table. A claim, or any later change of its stat
    Part: the pure rule of decision T4, not connected to the program
    ```
 
-3. Read the comments again. The earliest active claim holds the ticket, or only the part it names. News on a claim keeps its first time, while claiming again after a release or a lapse starts a new one. If another claim on the same part is earlier than yours, post `Release:` and choose something else.
+3. Read the comments again and rerun the claim list. A file named in an earlier active claim on any ticket belongs to that claim. The earliest active claim holds the ticket, or only the part it names. News on a claim keeps its first time, while claiming again after a release or a lapse starts a new one. If another claim on the same part is earlier than yours, post `Release:` and choose something else.
 4. Assign the account to the ticket. Without write access, leave this to a worker who has it. The comment is the claim, and the assignee only makes it visible. Correct the assignee after a release or a takeover.
 
 Work without a ticket is allowed for documents only. Its draft pull request is the claim.
 
 ## While you hold it
 
-Each change of state is a new comment with one of these first lines and the same `Branch:` line as the claim. An edited old comment notifies nobody.
+Each change of state is a new comment with one of these first lines and the same `Branch:` and `Files:` lines as the claim. An edited old comment notifies nobody.
 
 | First line | Meaning |
 | --- | --- |
@@ -59,7 +60,7 @@ Each change of state is a new comment with one of these first lines and the same
 | `Release: NAME` | Free again. Say what exists and on which branch |
 
 - **One at a time.** Each worker has one ticket in `Claim`. `Review` and `Blocked` do not count.
-- **Three days.** A `Claim` or `Blocked` with no new comment and no push for three days has lapsed, together with its files. The next worker says in the new claim whose work they take over, and builds on what exists. `Review` does not lapse while its pull request is open.
+- **Three days.** A `Claim` or `Blocked` with no new comment and no push for three days has lapsed, together with its files. The next worker says in the new claim whose work they take over, and builds on what exists. `Review` does not lapse while its pull request is open, and ends when that is merged or closed.
 - **One writer for each file.** Files in a claim or an open pull request belong to its worker. If you need one of them, ask there and agree to wait or to build on that branch. Without an answer in three days, build on that branch, or ask the owner if you cannot. A file missing from your claim is added by a new comment before you edit it.
 - **An overlap** is settled by the two workers on the ticket with the earlier claim. If they do not agree, the owner decides.
 
