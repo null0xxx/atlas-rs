@@ -204,9 +204,29 @@ impl Store {
         Ok(result)
     }
     pub fn open(dir: &Path, owner: &str) -> Result<Self, String> {
-        Self::open_on(Box::new(Linux), dir, owner)
+        Self::open_pinned(dir, owner, None)
     }
+    /// Validate an independently stored head under the lock before rewriting the record.
+    pub fn open_pinned(dir: &Path, owner: &str, expected: Option<&str>) -> Result<Self, String> {
+        let mut store = Self::open_on_pinned(Box::new(Linux), dir, owner, expected)?;
+        // A pre-#70 reader accepts only version 1. Publish the new format when an older
+        // build has already settled a fourth non-execution proof.
+        if store.frame.state.version == 1 && store.frame.state.entries.iter().any(Entry::exhausted)
+        {
+            store.sync()?;
+        }
+        Ok(store)
+    }
+    #[cfg(test)]
     fn open_on(disk: Box<dyn Disk>, dir: &Path, owner: &str) -> Result<Self, String> {
+        Self::open_on_pinned(disk, dir, owner, None)
+    }
+    fn open_on_pinned(
+        disk: Box<dyn Disk>,
+        dir: &Path,
+        owner: &str,
+        expected: Option<&str>,
+    ) -> Result<Self, String> {
         let lock = lock(dir)?;
         let file = dir.join("checkpoint.json");
         let m = file.symlink_metadata().map_err(io)?;
@@ -225,7 +245,7 @@ impl Store {
         check(bytes.len() <= MAX as usize, "oversized checkpoint")?;
         let frame: Frame = serde_json::from_slice(&bytes).map_err(|_| "unreadable checkpoint")?;
         check(
-            frame.state.version == 1
+            matches!(frame.state.version, 1 | 2)
                 && frame.state.entries.len() <= 12
                 && hash(&frame.state)? == frame.head,
             "damaged checkpoint",
@@ -239,6 +259,15 @@ impl Store {
             "contradictory checkpoint",
         )?;
         check(frame.state.owner == owner_id(owner)?, "owner mismatch")?;
+        if let Some(pin) = expected {
+            let head = frame
+                .head
+                .0
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>();
+            check(pin == head, "checkpoint head mismatch")?;
+        }
         // A writer that was killed or could not flush may have left a record that a power cut
         // still takes back. Only saving it anew is certain to help, see ADR 0005.
         disk::save(&*disk, dir, &lock.0, "checkpoint.json", &bytes).map_err(io)?;
@@ -257,6 +286,10 @@ impl Store {
         self.healthy()?;
         self.poisoned = true;
         let s = &mut self.frame.state;
+        // Publish the format fence and the fourth proof in the same durable write.
+        if s.entries.iter().any(Entry::exhausted) {
+            s.version = 2;
+        }
         if s.generation != 0 {
             s.previous = Some(self.frame.head)
         }
