@@ -17,6 +17,7 @@ class State:
     external: bool = False
     # Observer facts below must never guide the protocol.
     checked: str = ''
+    validated: bool = False
     lost: bool = False
 
 
@@ -59,10 +60,12 @@ def steps(s, fault):
         i = int(phase[-1])
         ok = s.files[i] == 'o' or fault == 'skip path'
         successor = ('check1' if i == 0 else 'validate') if ok else 'refuse'
+        if successor == 'validate' and fault == 'skip validation':
+            successor = 'write0'
         yield phase, replace(s, phase=successor, checked=s.checked + s.files[i])
     elif phase == 'validate':
         ok = (s.branch == s.intent or fault == 'skip branch') and (s.commit == 'base' or fault == 'skip base')
-        yield phase, replace(s, phase='write0' if ok else 'refuse')
+        yield phase, replace(s, phase='write0' if ok else 'refuse', validated=ok)
     elif phase == 'refuse':
         yield 'save refusal', replace(s, phase='refused', intent=s.intent if fault == 'drop refusal' else '')
     elif phase.startswith('write'):
@@ -105,6 +108,7 @@ def explore(fault=None):
                 require(s.intent == s.branch, 'D4 branch binding')
                 require(s.commit == 'base', 'D4 original commit')
             if action.startswith('write'):
+                require(s.validated, 'D4 validation before write')
                 require(s.checked == 'oo', '5.4 checked files')
             if action == 'compare':
                 expected = 'found' if (s.files, s.branch, s.commit) == ('nn', s.intent, 'candidate') else 'inspect'
