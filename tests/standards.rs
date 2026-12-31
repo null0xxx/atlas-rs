@@ -7,7 +7,9 @@ use atlas_kernel::standards::{
 };
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
+use std::ffi::OsString;
 use std::fs;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 
@@ -528,6 +530,47 @@ fn docs_standards_only_project_uses_repo_plus_baseline() {
     );
 }
 
+/// Pass shows: a docs/standards entry whose name is not valid UTF-8 but ends in the raw
+/// bytes `.md` is reported in skipped with a valid UTF-8 repo-relative path and reason
+/// invalid_name, valid sibling sources are still collected, and a non-markdown non-UTF-8
+/// entry is ignored.
+/// Planted fault: silently dropping a non-UTF-8 `*.md` name, which would make a project with
+/// rules look like a project without any.
+#[test]
+fn non_utf8_markdown_name_is_reported_invalid_name() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let dir = root.join("docs/standards");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("ok.md"), "valid rule").unwrap();
+    let bad_md = OsString::from_vec(b"\xff.md".to_vec());
+    fs::write(dir.join(&bad_md), "unreadable name rule").unwrap();
+    let bad_other = OsString::from_vec(b"\xfe.txt".to_vec());
+    fs::write(dir.join(&bad_other), "not markdown").unwrap();
+    let context = collect(root).unwrap();
+    assert_eq!(context.mode, Mode::RepoPlusBaseline);
+    let paths: Vec<_> = context.sources.iter().map(|s| s.path.as_str()).collect();
+    assert_eq!(paths, ["docs/standards/ok.md"]);
+    assert_eq!(context.sources[0].text, "valid rule");
+    let expected = format!(
+        "{}/{}",
+        "docs/standards",
+        String::from_utf8_lossy(bad_md.as_bytes())
+    );
+    assert_eq!(
+        skipped(&context),
+        [(expected.as_str(), SkipReason::InvalidName)]
+    );
+    assert!(std::str::from_utf8(context.skipped[0].path.as_bytes()).is_ok());
+    let value = serde_json::to_value(&context).unwrap();
+    assert_eq!(
+        value["skipped"],
+        json!([{"path": expected, "reason": "invalid_name"}])
+    );
+    let serialized = serde_json::to_string(&context).unwrap();
+    assert!(!serialized.contains("unreadable name rule"));
+}
+
 /// Pass shows: each source text is capped at 32 KiB, an ASCII tail past the cap is dropped and
 /// marked truncated, a multibyte UTF-8 character cut by the cap is trimmed instead of corrupted
 /// and still marked truncated, and a file exactly at the cap is read whole and marked not
@@ -620,6 +663,60 @@ fn total_limit_caps_returned_bytes_and_reports_left_out_sources() {
         [
             ("docs/standards/f6.md", SkipReason::TotalLimit),
             ("docs/standards/f7.md", SkipReason::TotalLimit),
+        ]
+    );
+    assert_eq!(context, collect(root).unwrap());
+}
+
+/// Pass shows: a source that would overflow the remaining total budget is refused whole as
+/// total_limit both when its metadata size shows it cannot fit and when an oversized file is
+/// only known to overflow after the per-file cap is applied, while a later smaller source still
+/// fits; no partial source is ever returned.
+/// Planted fault: accepting a truncated or partial source past the remaining budget, or
+/// dropping the refused source without a total_limit entry.
+#[test]
+fn total_limit_refuses_oversized_source_after_read_and_keeps_later_small_source() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let dir = root.join("docs/standards");
+    fs::create_dir_all(&dir).unwrap();
+    let cap = MAX_SOURCE_BYTES;
+    for i in 0..7u8 {
+        fs::write(
+            dir.join(format!("{}.md", (b'a' + i) as char)),
+            "a".repeat(cap),
+        )
+        .unwrap();
+    }
+    fs::write(dir.join("h.md"), "h".repeat(100)).unwrap();
+    fs::write(dir.join("i.md"), "i".repeat(cap + 10_000)).unwrap();
+    fs::write(dir.join("j.md"), "tail").unwrap();
+    fs::write(dir.join("k.md"), "k".repeat(cap)).unwrap();
+    fs::write(dir.join("l.md"), "z").unwrap();
+    let context = collect(root).unwrap();
+    let total: usize = context.sources.iter().map(|s| s.text.len()).sum();
+    assert_eq!(total, 7 * cap + 100 + 4 + 1);
+    let paths: Vec<_> = context.sources.iter().map(|s| s.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "docs/standards/a.md",
+            "docs/standards/b.md",
+            "docs/standards/c.md",
+            "docs/standards/d.md",
+            "docs/standards/e.md",
+            "docs/standards/f.md",
+            "docs/standards/g.md",
+            "docs/standards/h.md",
+            "docs/standards/j.md",
+            "docs/standards/l.md",
+        ]
+    );
+    assert_eq!(
+        skipped(&context),
+        [
+            ("docs/standards/i.md", SkipReason::TotalLimit),
+            ("docs/standards/k.md", SkipReason::TotalLimit),
         ]
     );
     assert_eq!(context, collect(root).unwrap());

@@ -10,9 +10,10 @@
 //!
 //! Loss is reported, never silent. Each source carries [`Source::truncated`], and each
 //! refused path appears in [`Context::skipped`] with a stable [`SkipReason`] such as
-//! `symlink`, `not_regular_file`, `unreadable`, `invalid_utf8`, `binary`,
-//! `not_directory` or `total_limit`. Missing names are not reported. Each source is
-//! returned as data, not instructions.
+//! `symlink`, `not_regular_file`, `unreadable`, `invalid_name`, `invalid_utf8`, `binary`,
+//! `not_directory` or `total_limit`. A non-UTF-8 `*.md` entry name is reported under a
+//! lossy UTF-8 path with `invalid_name` rather than dropped. Missing names are not
+//! reported. Each source is returned as data, not instructions.
 use rustix::{
     fs::{AtFlags, CWD, Dir, FileType, Mode as OpenMode, OFlags, ResolveFlags, openat2, statat},
     io::Errno,
@@ -43,6 +44,8 @@ pub const FIXED_CANDIDATES: [&str; 7] = [
 
 /// Directory whose direct regular `*.md` files are collected as standards.
 pub const STANDARDS_DIR: &str = "docs/standards";
+const STANDARDS_PARENT: &str = "docs";
+const STANDARDS_NAME: &str = "standards";
 
 /// The precedence statement sent with every quality-critic context.
 pub const RULES_WIN: &str = "The project's own rules win over the general smells.";
@@ -127,6 +130,8 @@ pub enum SkipReason {
     Unreadable,
     /// `docs/standards` exists but is not a directory.
     NotDirectory,
+    /// A `docs/standards` entry name is not valid UTF-8; its path is reported lossily.
+    InvalidName,
     InvalidUtf8,
     Binary,
     TotalLimit,
@@ -219,10 +224,17 @@ fn read_text<R: Read>(reader: R) -> Result<(String, bool), SkipReason> {
 }
 
 /// Load one source given the remaining total budget: `Ok(None)` means the name does not
-/// exist; `Err(reason)` means the name exists but was refused for that reason. A source
-/// whose size already shows it cannot fit the remaining budget is refused as `total_limit`
-/// without reading its content.
+/// exist; `Err(reason)` means the name exists but was refused for that reason. This
+/// function owns the total-budget decision: a source that would not fit the remaining
+/// budget as a whole is refused as `total_limit`. The metadata size check is an early
+/// refusal for a source already known to be too large, returning that same reason without
+/// reading it; the post-read length check is the final gate. The caller guarantees
+/// `remaining > 0`.
 fn source(root: &File, path: &str, remaining: usize) -> Result<Option<Source>, SkipReason> {
+    debug_assert!(
+        remaining > 0,
+        "caller checks the budget before opening a source"
+    );
     let file = match open_file(root, path) {
         Ok(file) => file,
         Err(Errno::NOENT) | Err(Errno::NOTDIR) => return Ok(None),
@@ -233,14 +245,14 @@ fn source(root: &File, path: &str, remaining: usize) -> Result<Option<Source>, S
     if !metadata.is_file() {
         return Err(SkipReason::NotRegularFile);
     }
-    if remaining == 0 {
-        return Err(SkipReason::TotalLimit);
-    }
     let size = metadata.len();
     if size > remaining as u64 && size <= MAX_SOURCE_BYTES as u64 {
         return Err(SkipReason::TotalLimit);
     }
     let (text, truncated) = read_text(file)?;
+    if text.len() > remaining {
+        return Err(SkipReason::TotalLimit);
+    }
     Ok(Some(Source {
         path: path.to_owned(),
         text,
@@ -274,14 +286,10 @@ fn standards_directory_files(root: &File, skipped: &mut Vec<Skipped>) -> Vec<Str
             // docs/standards is a non-directory only if its parent exists as a directory;
             // otherwise the path simply does not exist. A symlink final component also
             // lands here because OFlags::DIRECTORY takes precedence.
-            let Some((parent, name)) = STANDARDS_DIR.rsplit_once('/') else {
-                skip(skipped, SkipReason::Unreadable);
+            let Ok(docs) = open_directory(root, STANDARDS_PARENT) else {
                 return Vec::new();
             };
-            let Ok(docs) = open_directory(root, parent) else {
-                return Vec::new();
-            };
-            let reason = match statat(&docs, name, AtFlags::SYMLINK_NOFOLLOW) {
+            let reason = match statat(&docs, STANDARDS_NAME, AtFlags::SYMLINK_NOFOLLOW) {
                 Ok(stat) if FileType::from_raw_mode(stat.st_mode as _).is_symlink() => {
                     SkipReason::Symlink
                 }
@@ -315,11 +323,16 @@ fn standards_directory_files(root: &File, skipped: &mut Vec<Skipped>) -> Vec<Str
                 break;
             }
         };
-        let Ok(name) = entry.file_name().to_str() else {
-            continue;
-        };
-        if name != "." && name != ".." && name.ends_with(".md") {
-            names.push(name.to_owned());
+        let raw = entry.file_name();
+        let bytes = raw.to_bytes();
+        if bytes != b"." && bytes != b".." && bytes.ends_with(b".md") {
+            match raw.to_str() {
+                Ok(name) => names.push(name.to_owned()),
+                Err(_) => skipped.push(Skipped {
+                    path: format!("{STANDARDS_DIR}/{}", String::from_utf8_lossy(bytes)),
+                    reason: SkipReason::InvalidName,
+                }),
+            }
         }
     }
     names.sort();
@@ -345,14 +358,10 @@ fn add_source(
     }
     let remaining = MAX_TOTAL_BYTES - *total;
     match source(root, path, remaining) {
-        Ok(Some(found)) if found.text.len() <= remaining => {
+        Ok(Some(found)) => {
             *total += found.text.len();
             sources.push(found);
         }
-        Ok(Some(found)) => skipped.push(Skipped {
-            path: found.path,
-            reason: SkipReason::TotalLimit,
-        }),
         Ok(None) => {}
         Err(reason) => skipped.push(Skipped {
             path: path.to_owned(),
@@ -373,7 +382,8 @@ fn add_source(
 /// returned text is capped at [`MAX_TOTAL_BYTES`], with a source that would overflow
 /// reported in [`Context::skipped`] as `total_limit`. Symlinked, non-regular,
 /// unreadable, binary or invalid UTF-8 sources are reported in `skipped` with their
-/// path and reason; missing names are not. A project without collected standards still
+/// path and reason, as are non-UTF-8 `*.md` entry names under a lossy UTF-8 path with
+/// `invalid_name`; missing names are not. A project without collected standards still
 /// yields [`Mode::BaselineOnly`] with the twelve general smells. An absent or
 /// non-directory root is refused.
 pub fn collect(root: &Path) -> Result<Context, String> {
@@ -405,7 +415,10 @@ pub fn collect(root: &Path) -> Result<Context, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_SOURCE_BYTES, SkipReason, directory_open_reason, read_text};
+    use super::{
+        MAX_SOURCE_BYTES, STANDARDS_DIR, STANDARDS_NAME, STANDARDS_PARENT, SkipReason,
+        directory_open_reason, read_text,
+    };
     use rustix::io::Errno;
     use std::{
         cell::Cell,
@@ -446,6 +459,19 @@ mod tests {
         assert!(truncated);
         assert_eq!(text.len(), MAX_SOURCE_BYTES);
         assert_eq!(count.get(), MAX_SOURCE_BYTES + 1);
+    }
+
+    /// Pass shows: the public STANDARDS_DIR equals the parent and name constants used to
+    /// inspect its NOTDIR branch, so the two cannot name different paths.
+    /// Planted fault: changing one constant so the parent/name check inspects a different
+    /// directory than the one that is opened and reported.
+    #[test]
+    fn standards_dir_matches_parent_and_name() {
+        assert_eq!(
+            STANDARDS_DIR,
+            format!("{STANDARDS_PARENT}/{STANDARDS_NAME}")
+        );
+        assert_eq!(STANDARDS_DIR, "docs/standards");
     }
 
     /// Pass shows: directory-open errors map to a missing directory for ENOENT, symlink for
