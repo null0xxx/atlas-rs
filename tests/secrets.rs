@@ -31,7 +31,7 @@ fn a_known_value_is_removed_from_text_paths_and_errors() {
 /// Refuses a remover that marks text it did not need to touch.
 #[test]
 fn a_text_without_the_value_is_unchanged() {
-    let text = "3 passed, 0 failed in 0.12s (hunter2 is only a part)";
+    let text = "hunter2 is only a part, and 3 passed, 0 failed in 0.12s";
     let cleaned = Secrets::new([PASSWORD]).unwrap().remove(text);
     assert_eq!(cleaned.text, text);
     assert_eq!(cleaned.removed, 0);
@@ -49,6 +49,11 @@ fn a_value_that_is_too_short_is_refused() {
         Some(TooShort(vec![0, 2]))
     );
     assert!(Secrets::new([enough.as_str()]).is_ok());
+    // A line break counts once, however it is written.
+    assert_eq!(
+        Secrets::new(["\r\n\r\n\r\n"]).err(),
+        Some(TooShort(vec![0]))
+    );
     // Bytes count, not letters: three letters of two bytes each are long enough.
     assert!(Secrets::new(["\u{f6}\u{f6}\u{f6}"]).is_ok());
 }
@@ -148,7 +153,8 @@ fn the_url_form_is_removed() {
         clean(&["hunter2 Pa55"], "x hunter2+Pa55 y"),
         format!("x {MARK} y")
     );
-    assert_eq!(clean(&[PASSWORD], "x hunter2+Pa55 y"), "x hunter2+Pa55 y");
+    let other = "x hunter2+Pa55 is another text than the value";
+    assert_eq!(clean(&[PASSWORD], other), other);
 }
 
 /// Pass: the Base64 form is removed where the value stands alone, and where it stands
@@ -212,8 +218,8 @@ fn both_base64_alphabets_are_removed_also_inside_a_url_or_json() {
 /// text away.
 #[test]
 fn base64_of_another_text_is_kept() {
-    // "user:" and "hunter2-Pa56"
-    let text = "a dXNlcjo= b aHVudGVyMi1QYTU2 c";
+    // "user:" and "hola mundo"
+    let text = "a dXNlcjo= b aG9sYSBtdW5kbw== c";
     assert_eq!(clean(&[PASSWORD], text), text);
 }
 
@@ -249,9 +255,10 @@ fn the_value_is_removed_as_an_error_message_writes_it_down() {
 #[test]
 fn many_ways_to_read_a_text_do_not_slow_the_answer() {
     let value = format!("{}!", "\\".repeat(80));
-    let text = format!("a {} b {}! c", "\\".repeat(120), "\\".repeat(120));
+    let rest = "and a rest of more than 24 bytes";
+    let text = format!("a {} b {}! {rest}", "\\".repeat(120), "\\".repeat(120));
     let cleaned = clean(&[&value], &text);
-    assert_eq!(cleaned, format!("a {} b {MARK} c", "\\".repeat(120)));
+    assert_eq!(cleaned, format!("a {} b {MARK} {rest}", "\\".repeat(120)));
 }
 
 /// Pass: the letter that the value shares with its neighbour is removed also where it is
@@ -396,7 +403,8 @@ fn the_ends_of_a_text_are_handled() {
     assert_eq!(secrets.remove("").removed, 0);
     assert_eq!(secrets.remove(PASSWORD).text, MARK);
     assert_eq!(secrets.remove("pw=hunter2-Pa55").text, format!("pw={MARK}"));
-    assert_eq!(secrets.remove("hunter2-Pa5 ").text, "hunter2-Pa5 ");
+    let other = "hunter2-Pa5 is not the value, as the rest shows";
+    assert_eq!(secrets.remove(other).text, other);
     assert_eq!(secrets.remove("hunter2-Pa55é").text, format!("{MARK}é"));
 }
 
@@ -457,7 +465,8 @@ fn the_html_form_is_removed() {
         format!("a {MARK} b")
     );
     // A number of another letter is no form of this one.
-    assert_eq!(clean(&[PASSWORD], "hunter2&#46;Pa55"), "hunter2&#46;Pa55");
+    let other = "hunter2&#46;Pa55 is another text than the value";
+    assert_eq!(clean(&[PASSWORD], other), other);
 }
 
 /// Pass: the value is found with a backslash before its signs, as a pattern or a shell
@@ -493,10 +502,14 @@ fn a_value_cut_off_by_the_end_of_the_text_is_removed() {
     );
     assert_eq!(clean(&[value], "key=sk-liv"), format!("key={MARK}"));
     assert_eq!(clean(&[value], "key=sk-li"), "key=sk-li");
+    // A beginning that breaks off close to the end goes with the rest, whatever that is.
     assert_eq!(
         clean(&[value], "key=sk-live-0123 and more"),
-        "key=sk-live-0123 and more"
+        format!("key={MARK}")
     );
+    // Further from the end it is another text.
+    let other = "key=sk-live-0123 and then a rest of more than 24 bytes";
+    assert_eq!(clean(&[value], other), other);
 }
 
 /// Pass: the second alphabet is known also for the first letter that is searched for.
@@ -582,10 +595,28 @@ fn a_value_cut_off_inside_an_escaped_letter_is_removed() {
     // Three bytes of the value are not enough.
     assert_eq!(clean(&[AWKWARD], "pw=p%22a%5"), "pw=p%22a%5");
     // The value goes on in the middle of the text, so nothing was cut off.
+    let other = "pw=p%22a%5Css%2Zw and much more text after it";
+    assert_eq!(clean(&[AWKWARD], other), other);
+    // The sign that begins the unfinished form is itself the next letter of the value.
+    for (value, text) in [
+        ("secret&xyz", "pw=secret&am"),
+        ("passwd%xyz", "pw=passwd%2"),
+        (r"passwd\xyz", r"pw=passwd\u005"),
+        // A letter of four bytes as Python writes the bytes of a text.
+        ("secret-\u{1F511}-key", r"pw=secret-\xf0\x9f\x94"),
+        ("secret-\u{1F511}-key", r"pw=secret-\xf0\x9f\x94\x9"),
+        // The text ends between a carriage return and its line feed.
+        ("secret1\r\nline2", "pw=secret1\r"),
+        ("secret1\nline2", "pw=secret1&#13;"),
+    ] {
+        assert_eq!(clean(&[value], text), format!("pw={MARK}"), "{text:?}");
+    }
+    // Base64 before a carriage return, and a shared letter cut off inside its own form.
     assert_eq!(
-        clean(&[AWKWARD], "pw=p%22a%5Css%2Zw and much more text"),
-        "pw=p%22a%5Css%2Zw and much more text"
+        clean(&[PASSWORD], "key: aHVudGVyMi\r"),
+        format!("key: {MARK}")
     );
+    assert_eq!(clean(&["secretc"], "a c2VjcmV0Y%2"), format!("a {MARK}"));
 }
 
 /// Pass: a line break of a value is found in either way of writing it, as written, as an

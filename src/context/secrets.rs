@@ -8,9 +8,11 @@
 /// A shorter value cannot be told from ordinary text, and its Base64 form is only a few
 /// letters. The caller must then withhold the whole output.
 pub const MIN_BYTES: usize = 6;
-/// Stands where a value was, between the texts on both sides, so that they never join to
-/// a value.
+/// Stands where a value was.
 pub const MARK: &str = "[removed]";
+/// A value that breaks off this close to the end of a text counts as cut off by the end.
+/// No letter, and no line break, is longer in any form.
+const NEAR_END: usize = 24;
 
 /// The positions, in the order given, of the values shorter than `MIN_BYTES`.
 #[derive(Debug, PartialEq, Eq)]
@@ -65,12 +67,13 @@ impl Secrets {
         let mut short = vec![];
         for (at, value) in values.into_iter().enumerate() {
             let value = value.as_ref();
-            if value.len() < MIN_BYTES {
+            // A line break is searched for in either way of writing it, see `forms`, so
+            // the shorter way counts.
+            let unix = value.replace("\r\n", "\n");
+            if unix.len() < MIN_BYTES {
                 short.push(at);
                 continue;
             }
-            // A line break is searched for in either way of writing it, see `forms`.
-            let unix = value.replace("\r\n", "\n");
             needles.push(Needle::new(unix.chars().collect(), None));
             // Inside a longer encoded text the value begins at one of three byte positions,
             // and each gives other letters. Only letters that the value alone fills are
@@ -103,9 +106,12 @@ impl Secrets {
     /// HTML and Base64 forms, with a backslash before a sign as a pattern or a shell
     /// writes it, and as Python, Rust, Go or C write a text down in an error. Base64 may
     /// be broken into lines and indented, and a line break in a value may be written in
-    /// either way. A
-    /// value that the end of the text cuts off is removed if at least `MIN_BYTES` of it
-    /// are left.
+    /// either way.
+    ///
+    /// A value that the end of the text cuts off is removed if at least `MIN_BYTES` of it
+    /// are left, a line break counted as one. For this, such a beginning of a value is
+    /// removed together with the rest of the text wherever it breaks off fewer than 24
+    /// bytes before the end, also if the rest is something else.
     ///
     /// Not found:
     /// - a value split over two texts, cut off anywhere but at the end, or shortened with
@@ -113,6 +119,8 @@ impl Secrets {
     /// - a value of several lines that is printed with something before each line. Give
     ///   each of its lines as a value of its own
     /// - a letter written as an HTML name other than amp, lt, gt, quot and apos
+    /// - an apostrophe as a shell writes it between apostrophes, and a backslash before a
+    ///   tab or a line break
     /// - a value encoded twice, in other upper and lower case, as UTF-16, as hex digits or
     ///   as a list of byte numbers, with octal escapes, with colour codes inside it,
     ///   compressed or encrypted
@@ -188,12 +196,6 @@ impl Needle {
                     }
                 }
             }
-            // The end of the text cut the value off, between two letters or inside one
-            // that is written with several signs.
-            if held >= MIN_BYTES && at.contains(&text.len()) {
-                cut = true;
-                break;
-            }
             next.clear();
             for &from in at.iter() {
                 forms(text, from, c, next);
@@ -209,7 +211,10 @@ impl Needle {
             next.sort_unstable();
             next.dedup();
             if next.is_empty() {
-                if held >= MIN_BYTES && at.iter().any(|&from| cut_escape(&text[from..])) {
+                // The end of the text may have cut the value off, also inside a letter
+                // that is written with several signs. Which letter that was is not asked:
+                // enough of the value stands there, and the text ends soon after.
+                if held >= MIN_BYTES && at.iter().any(|&from| text.len() - from < NEAR_END) {
                     cut = true;
                     break;
                 }
@@ -241,6 +246,13 @@ impl Needle {
                 same if same == end && one_of(text, line, LETTERS, next) > line => {
                     one_of(text, line, LETTERS, next)
                 }
+                // The end of the text cut the shared letter off inside its own form.
+                same if same == end
+                    && text.len() - end < NEAR_END
+                    && matches!(text[end..], [b'%' | b'\\' | b'&', ..]) =>
+                {
+                    text.len()
+                }
                 other => other,
             };
             // Padding follows only a letter that was not filled.
@@ -255,20 +267,6 @@ impl Needle {
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 /// The letters of both Base64 alphabets.
 const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/-_";
-
-/// Whether a text ends inside a letter that is written with several signs: it begins like
-/// one, is too short to be whole and has nothing that could end it or follow it.
-fn cut_escape(rest: &[u8]) -> bool {
-    rest.len() < 12
-        && match rest {
-            [b'%', ..] => rest.iter().all(|b| *b == b'%' || b.is_ascii_hexdigit()),
-            [b'&', ..] => !rest.contains(&b';'),
-            [b'\\', tail @ ..] => tail
-                .iter()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'\\' | b'{')),
-            _ => false,
-        }
-}
 
 /// The position after a line break that begins at `at`, in any form, and after the spaces
 /// and tabs that indent the next line. `at` itself if there is none.
