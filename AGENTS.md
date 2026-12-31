@@ -38,7 +38,7 @@ Instructions are part of the product and are repaired like code. Do this when th
 3. Test the new wording against the case that failed: would it have prevented it?
 4. Commit it separately with the reason, and tell the owner in one sentence.
 
-An agent may make such corrections itself. Three kinds need the owner's yes first: anything that weakens an approval, a check or a safety rule, changes to [LAW.md](LAW.md), and changes to the approved design. The text for the Claude Project is [kept here](docs/agents/project-instructions.md). It only points to this file, so it rarely changes.
+An agent may make such corrections itself. Four kinds need the owner's yes first: anything that weakens an approval, a check or a safety rule, changes to [LAW.md](LAW.md), changes to [CONTRIBUTING.md](CONTRIBUTING.md), and changes to the approved design. The text for the Claude Project is [kept here](docs/agents/project-instructions.md). It only points to this file, so it rarely changes.
 
 ## Agent skills
 
