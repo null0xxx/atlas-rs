@@ -39,6 +39,9 @@ enum Planted {
     ConflictTakesMaxOnly,
     StepsCountsAllFailed,
     RefusalStaysCharged,
+    StoredRepliesFilteredToUsable,
+    SameIdConflictDropped,
+    SettleBlockedOverAnySaved,
 }
 
 #[derive(Clone, Debug)]
@@ -195,6 +198,47 @@ impl Model {
     fn waiting_any(&self) -> bool {
         self.duties.iter().any(|duty| self.waiting(*duty))
     }
+    fn has_unsettled_saved(&self) -> bool {
+        self.saved.iter().any(|((call, receipt), _)| {
+            self.calls
+                .get(call)
+                .is_some_and(|record| !record.receipts.contains_key(receipt))
+        })
+    }
+    fn replace_saved_blocked(&self, duty: DutyId) -> bool {
+        match self.fault {
+            Planted::SavedReplyOverlooked => false,
+            Planted::SiblingOverlooked => self.waiting(duty),
+            Planted::StoredRepliesFilteredToUsable => self.waiting_any(),
+            _ => self.has_unsettled_saved(),
+        }
+    }
+    fn duty_saved_blocked(&self, duty: DutyId) -> bool {
+        match self.fault {
+            Planted::SavedReplyOverlooked => false,
+            Planted::SiblingOverlooked | Planted::StoredRepliesFilteredToUsable => {
+                self.waiting(duty)
+            }
+            _ => self.has_unsettled_saved(),
+        }
+    }
+    fn close_saved_blocked(&self) -> bool {
+        match self.fault {
+            Planted::SavedReplyOverlooked
+            | Planted::SiblingOverlooked
+            | Planted::StoredRepliesFilteredToUsable => self.waiting_any(),
+            _ => self.has_unsettled_saved(),
+        }
+    }
+    fn give_up_saved_blocked(&self) -> bool {
+        match self.fault {
+            Planted::SavedReplyOverlooked => false,
+            Planted::SiblingOverlooked | Planted::StoredRepliesFilteredToUsable => {
+                self.waiting_any()
+            }
+            _ => self.has_unsettled_saved(),
+        }
+    }
     fn close_spent(&mut self) {
         if self.replaced() < self.replacements {
             return;
@@ -248,7 +292,11 @@ impl Model {
         );
         next.current.insert(duty, id);
         next.ready.insert(id);
+        let before_given = next.given.clone();
         next.close_spent();
+        if next.given.len() > before_given.len() && next.give_up_saved_blocked() {
+            return Err(());
+        }
         if !next.still_covered() {
             return Err(());
         }
@@ -269,12 +317,7 @@ impl Model {
         {
             return Err(());
         }
-        let waiting_blocked = match self.fault {
-            Planted::SavedReplyOverlooked => false,
-            Planted::SiblingOverlooked => self.waiting(duty),
-            _ => self.waiting_any(),
-        };
-        if waiting_blocked {
+        if self.replace_saved_blocked(duty) {
             return Err(());
         }
         let mut next = self.clone();
@@ -290,7 +333,11 @@ impl Model {
         );
         next.current.insert(duty, id);
         next.ready.insert(id);
+        let before_given = next.given.clone();
         next.close_spent();
+        if next.given.len() > before_given.len() && next.give_up_saved_blocked() {
+            return Err(());
+        }
         if !next.still_covered() {
             return Err(());
         }
@@ -336,8 +383,11 @@ impl Model {
         if !call.sent {
             return Err(());
         }
-        if self.saved.contains_key(&(id, receipt.id)) {
-            return Ok(());
+        if let Some(existing) = self.saved.get(&(id, receipt.id)) {
+            if *existing == receipt || self.fault == Planted::SameIdConflictDropped {
+                return Ok(());
+            }
+            return Err(());
         }
         self.saved.insert((id, receipt.id), receipt);
         Ok(())
@@ -358,7 +408,7 @@ impl Model {
             .duties
             .iter()
             .copied()
-            .filter(|d| self.waiting(*d))
+            .filter(|duty| self.waiting(*duty))
             .collect();
         let mut next = self.clone();
         let usable = receipt.kind == ReceiptKind::Answer || next.fault == Planted::DamagedCounts;
@@ -386,8 +436,16 @@ impl Model {
         let closes_waiting = next
             .given
             .difference(&before)
-            .any(|d| waiting_before.contains(d));
-        if closes_waiting && next.fault != Planted::SavedReplyOverlooked {
+            .any(|duty| waiting_before.contains(duty));
+        let blocked = match next.fault {
+            Planted::SavedReplyOverlooked => false,
+            Planted::SiblingOverlooked | Planted::StoredRepliesFilteredToUsable => {
+                next.waiting_any()
+            }
+            Planted::SettleBlockedOverAnySaved => next.has_unsettled_saved(),
+            _ => closes_waiting,
+        };
+        if next.given.len() > before.len() && blocked {
             return Err(());
         }
         *self = next;
@@ -409,21 +467,18 @@ impl Model {
         {
             return Err(());
         }
-        let waiting_before: BTreeSet<DutyId> = self
-            .duties
-            .iter()
-            .copied()
-            .filter(|d| self.waiting(*d))
-            .collect();
         let mut next = self.clone();
         next.calls.get_mut(&id).unwrap().over = true;
         let before = next.given.clone();
         next.close_spent();
-        let closes_waiting = next
-            .given
-            .difference(&before)
-            .any(|d| waiting_before.contains(d));
-        if closes_waiting {
+        let blocked = match next.fault {
+            Planted::SavedReplyOverlooked => false,
+            Planted::SiblingOverlooked | Planted::StoredRepliesFilteredToUsable => {
+                next.waiting_any()
+            }
+            _ => next.has_unsettled_saved(),
+        };
+        if next.given.len() > before.len() && blocked {
             return Err(());
         }
         *self = next;
@@ -434,7 +489,7 @@ impl Model {
         if self.ended
             || !self.duties.contains(&duty)
             || !self.needed(duty)
-            || (self.fault != Planted::SavedReplyOverlooked && self.waiting(duty))
+            || self.duty_saved_blocked(duty)
         {
             return Err(());
         }
@@ -443,7 +498,7 @@ impl Model {
     }
 
     fn close_after_crash(&mut self) -> Result<(), ()> {
-        if self.ended || (self.fault != Planted::SavedReplyOverlooked && self.waiting_any()) {
+        if self.ended || self.close_saved_blocked() {
             return Err(());
         }
         self.ended = true;
@@ -869,6 +924,167 @@ fn every_order_of_damaged_then_sound_answer_and_giving_up_matches_the_model() {
     all_orders_match_model(&[d1, d2], 0, 2, 12, &setup, &events);
 }
 
+/// A pass shows: every order of saving a damaged reply with a High finding,
+/// repeating it identically, attempting a conflicting receipt under the same
+/// call and ReceiptId, settling it, replacing, giving up and closing agrees
+/// with the model. The identical repeat is kept once, the conflicting receipt
+/// is refused with no change while the first is saved or already settled, and
+/// the unsettled damaged reply blocks replacing, giving up and closing.
+/// It does not show: histories with several duties, several replacements or
+/// several conflicting receipts.
+/// Planted faults: `StoredRepliesFilteredToUsable` and
+/// `SameIdConflictDropped` are refused by the model comparison in
+/// `planted_faults_are_refused`.
+#[test]
+fn every_order_of_stored_replies_conflicts_and_settling_matches_the_model() {
+    let d1 = duty(1);
+    let setup = [
+        Event::Begin(d1),
+        Event::Send(call(d1, 0)),
+        Event::Save {
+            call: call(d1, 0),
+            receipt: Receipt::damaged(rid(1), 1).with_high_finding(),
+        },
+    ];
+    let events = [
+        Event::Save {
+            call: call(d1, 0),
+            receipt: Receipt::damaged(rid(1), 1).with_high_finding(),
+        },
+        Event::Save {
+            call: call(d1, 0),
+            receipt: Receipt::answer(rid(1), 5).with_high_finding(),
+        },
+        Event::Settle {
+            call: call(d1, 0),
+            receipt: rid(1),
+        },
+        Event::Replace(d1),
+        Event::GiveUp(d1),
+        Event::Close,
+    ];
+    all_orders_match_model(&[d1], 1, 2, 12, &setup, &events);
+}
+
+/// A pass shows: for two duties with replacements exhausted and a damaged
+/// reply saved for each, every order of saving, settling and closing agrees
+/// with the model. Settling either damaged reply makes progress and gives its
+/// duty up even while the other saved reply remains; closing waits for both.
+/// It does not show: a usable saved answer; that is covered by
+/// `every_order_of_the_narrow_settle_guard_matches_the_model`.
+/// Planted fault: refusing a settle while any other saved reply remains
+/// (`SettleBlockedOverAnySaved`) is refused by the model comparison.
+#[test]
+fn every_order_of_settling_two_duties_with_replacements_exhausted_matches_the_model() {
+    let d1 = duty(1);
+    let d2 = duty(2);
+    let setup = [
+        Event::Begin(d1),
+        Event::Begin(d2),
+        Event::Send(call(d1, 0)),
+        Event::Send(call(d2, 0)),
+    ];
+    let events = [
+        Event::Save {
+            call: call(d1, 0),
+            receipt: Receipt::damaged(rid(1), 3).with_high_finding(),
+        },
+        Event::Save {
+            call: call(d2, 0),
+            receipt: Receipt::damaged(rid(2), 4).with_high_finding(),
+        },
+        Event::Settle {
+            call: call(d1, 0),
+            receipt: rid(1),
+        },
+        Event::Settle {
+            call: call(d2, 0),
+            receipt: rid(2),
+        },
+        Event::Close,
+    ];
+    all_orders_match_model(&[d1, d2], 0, 2, 20, &setup, &events);
+}
+
+/// A pass shows: for one duty with replacements exhausted and two damaged
+/// receipts saved on its spent call, every order of saving and settling both
+/// agrees with the model. The first settle gives the duty up while the second
+/// receipt remains saved, and the second still settles as a late reply with
+/// its usage and High finding.
+/// It does not show: several duties or replacements; those are covered by the
+/// sibling all-order tests.
+/// Planted fault: refusing a settle while any other saved reply remains
+/// (`SettleBlockedOverAnySaved`) is refused by the model comparison.
+#[test]
+fn every_order_of_two_damaged_receipts_on_one_spent_call_matches_the_model() {
+    let d1 = duty(1);
+    let setup = [Event::Begin(d1), Event::Send(call(d1, 0))];
+    let events = [
+        Event::Save {
+            call: call(d1, 0),
+            receipt: Receipt::damaged(rid(1), 1).with_high_finding(),
+        },
+        Event::Save {
+            call: call(d1, 0),
+            receipt: Receipt::damaged(rid(2), 3).with_high_finding(),
+        },
+        Event::Settle {
+            call: call(d1, 0),
+            receipt: rid(1),
+        },
+        Event::Settle {
+            call: call(d1, 0),
+            receipt: rid(2),
+        },
+    ];
+    all_orders_match_model(&[d1], 0, 2, 20, &setup, &events);
+}
+
+/// A pass shows: every order of saving a damaged reply and a usable answer on
+/// the current call of a duty with no replacements left, settling them and
+/// closing agrees with the model. The narrow settle guard refuses to give the
+/// duty up over the saved usable answer, but settling that answer first lets
+/// it count and then lets the damaged reply settle late.
+/// It does not show: the broader stored-reply refusal for replace, give up,
+/// expire and close; those are covered by their own all-order tests.
+/// Planted fault: letting a settle abandon a saved usable answer
+/// (`SavedReplyOverlooked`) is refused by the model comparison.
+#[test]
+fn every_order_of_the_narrow_settle_guard_matches_the_model() {
+    let d1 = duty(1);
+    let d2 = duty(2);
+    let setup = [
+        Event::Begin(d1),
+        Event::Begin(d2),
+        Event::Send(call(d1, 0)),
+        Event::Send(call(d2, 0)),
+        Event::Expire(call(d1, 0)),
+        Event::Expire(call(d2, 0)),
+        Event::Replace(d1),
+        Event::Send(call(d1, 1)),
+    ];
+    let events = [
+        Event::Save {
+            call: call(d1, 1),
+            receipt: Receipt::damaged(rid(1), 1).with_high_finding(),
+        },
+        Event::Save {
+            call: call(d1, 1),
+            receipt: Receipt::answer(rid(2), 2),
+        },
+        Event::Settle {
+            call: call(d1, 1),
+            receipt: rid(1),
+        },
+        Event::Settle {
+            call: call(d1, 1),
+            receipt: rid(2),
+        },
+        Event::Close,
+    ];
+    all_orders_match_model(&[d1, d2], 1, 2, 20, &setup, &events);
+}
+
 /// A pass shows: the coder starts only if the limit covers its call and every
 /// first call and required replacement still to be paid, and the limit is
 /// checked again directly before sending after another reply used more than
@@ -1244,12 +1460,363 @@ fn a_refused_proof_costs_nothing_and_is_always_accepted() {
     assert_eq!(account.charge(first), Some(0));
 }
 
+/// A pass shows: one duty, two replacements, a reserve of 2 and a limit of 6;
+/// after the first call expires and is replaced, a late saved answer of usage
+/// 5 blocks the second replacement. The record never admits a call at total 6
+/// once usage still lies in the store. Settling the saved reply first makes
+/// the total 7 and leaves the limit uncovered, so no further call starts and
+/// the account never admits another call beyond the limit. The late usage
+/// itself may settle above the limit because the reply is truthful.
+/// It does not show: what happens when a host lets a reply use more than its
+/// reservation; only that no call is admitted once that usage is known or
+/// still stored.
+/// Planted fault: checking only usable answers of the current call
+/// (`StoredRepliesFilteredToUsable`) would accept the replacement at total 6
+/// and is refused by the model comparison.
+#[test]
+fn a_late_saved_reply_blocks_replacement_at_the_limit() {
+    let d1 = duty(1);
+    let mut account = Account::new([d1], 2, 2, 6);
+    let first = account.begin(d1).unwrap();
+    account.send(first).unwrap();
+    account.expire(first).unwrap();
+    let second = account.replace(d1).unwrap();
+    assert_eq!(second, call(d1, 1));
+    account.send(second).unwrap();
+    account
+        .save_receipt(first, Receipt::answer(rid(1), 5))
+        .unwrap();
+    account.expire(second).unwrap();
+    assert!(
+        account.total() <= account.limit(),
+        "no admitted call has pushed the total over the limit"
+    );
+    let before = account.clone();
+    assert_eq!(
+        account.replace(d1),
+        Err(Refusal::UnsettledUsable),
+        "a late saved answer blocks the next replacement"
+    );
+    assert_eq!(account, before);
+    assert_eq!(account.send(call(d1, 2)), Err(Refusal::UnknownCall));
+    assert_eq!(account.total(), 4);
+
+    account.settle_receipt(first, rid(1)).unwrap();
+    assert_eq!(account.charge(first), Some(5));
+    assert_eq!(account.total(), 7);
+    assert!(!account.still_covered(), "total 7 is over limit 6");
+    let before = account.clone();
+    assert_eq!(
+        account.replace(d1),
+        Err(Refusal::LimitUncovered),
+        "a settled late reply first leaves the limit uncovered"
+    );
+    assert_eq!(account, before);
+    assert_eq!(account.call_ids(), vec![first, second]);
+}
+
+/// A pass shows: a damaged saved reply with a High finding blocks replacing,
+/// giving up and closing over it, even when it belongs to another duty, until
+/// it is settled. Settling it keeps its usage and High finding, and only then
+/// are replacing, giving up and closing allowed.
+/// It does not show: whether a damaged reply can answer; it never can.
+/// Planted fault: overlooking a damaged or sibling stored reply
+/// (`StoredRepliesFilteredToUsable`, `SiblingOverlooked`) is refused by the
+/// model comparison.
+#[test]
+fn a_saved_damaged_high_finding_blocks_replace_give_up_and_close_until_settled() {
+    let d1 = duty(1);
+    let d2 = duty(2);
+    let mut account = Account::new([d1, d2], 1, 2, 12);
+    let first = account.begin(d1).unwrap();
+    let damaged_call = account.begin(d2).unwrap();
+    account.send(first).unwrap();
+    account.send(damaged_call).unwrap();
+    account
+        .save_receipt(
+            damaged_call,
+            Receipt::damaged(rid(1), 1).with_high_finding(),
+        )
+        .unwrap();
+    let before = account.clone();
+    assert_eq!(account.replace(d1), Err(Refusal::UnsettledUsable));
+    assert_eq!(account, before);
+    assert_eq!(account.give_up(d1), Err(Refusal::UnsettledUsable));
+    assert_eq!(account, before);
+    assert_eq!(account.close_after_crash(), Err(Refusal::UnsettledUsable));
+    assert_eq!(account, before);
+    assert_eq!(account.high_findings(), Vec::new(), "not settled yet");
+    assert!(!account.given_up(d1));
+    assert!(!account.ended());
+
+    account.settle_receipt(damaged_call, rid(1)).unwrap();
+    assert_eq!(account.high_findings(), vec![(damaged_call, rid(1))]);
+    assert_eq!(account.charge(damaged_call), Some(1));
+    let mut replaced = account.clone();
+    assert_eq!(
+        replaced.replace(d1),
+        Ok(call(d1, 1)),
+        "a settled reply no longer blocks"
+    );
+    let mut given_up = account.clone();
+    assert_eq!(given_up.give_up(d1), Ok(()));
+    assert!(given_up.given_up(d1));
+    account.close_after_crash().unwrap();
+    assert!(account.ended());
+    assert!(account.given_up(d1));
+    assert!(account.given_up(d2));
+    assert_eq!(
+        account.high_findings(),
+        vec![(damaged_call, rid(1))],
+        "closing keeps the High finding"
+    );
+}
+
+/// A pass shows: an expire that would give the duty up is refused while any
+/// saved reply is unsettled, with no state change. Expiring without giving up
+/// is still allowed, and after the stored reply is settled the expire gives
+/// the duty up as before.
+/// It does not show: that an expire which leaves a replacement allowed must
+/// wait for stored replies; it need not.
+/// Planted fault: letting an expire give up over a saved reply
+/// (`StoredRepliesFilteredToUsable`) is refused by the model comparison.
+#[test]
+fn an_expire_that_would_give_up_a_duty_is_refused_over_any_saved_reply() {
+    let d1 = duty(1);
+    let mut not_giving_up = Account::new([d1], 2, 2, 12);
+    let old = not_giving_up.begin(d1).unwrap();
+    not_giving_up.send(old).unwrap();
+    not_giving_up.expire(old).unwrap();
+    let running = not_giving_up.replace(d1).unwrap();
+    not_giving_up.send(running).unwrap();
+    not_giving_up
+        .save_receipt(old, Receipt::answer(rid(9), 2))
+        .unwrap();
+    not_giving_up.expire(running).unwrap();
+    assert!(
+        !not_giving_up.given_up(d1),
+        "an expire that leaves a replacement does not give up"
+    );
+    assert!(not_giving_up.is_over(running));
+
+    let mut account = Account::new([d1], 1, 2, 12);
+    let first = account.begin(d1).unwrap();
+    account.send(first).unwrap();
+    account.expire(first).unwrap();
+    let second = account.replace(d1).unwrap();
+    account.send(second).unwrap();
+    account
+        .save_receipt(first, Receipt::damaged(rid(1), 1).with_high_finding())
+        .unwrap();
+    let before = account.clone();
+    assert_eq!(
+        account.expire(second),
+        Err(Refusal::UnsettledUsable),
+        "an expire must not give the duty up over a saved reply"
+    );
+    assert_eq!(account, before);
+    assert!(!account.given_up(d1));
+    assert!(!account.is_over(second));
+
+    account.settle_receipt(first, rid(1)).unwrap();
+    account.expire(second).unwrap();
+    assert!(account.given_up(d1));
+    assert!(account.is_over(second));
+}
+
+/// A pass shows: with replacements exhausted, settlements of saved damaged
+/// replies on two duties still make progress. Settling either duty's reply
+/// records its usage and High finding and gives that duty up, and the other
+/// duty's saved reply remains settleable; settling both never deadlocks.
+/// It does not show: that a saved usable answer may be abandoned by a settle;
+/// that is covered by `settling_a_damaged_reply_does_not_give_up_over_a_saved_usable_answer`.
+/// Planted fault: refusing a settle while any other saved reply remains
+/// (`SettleBlockedOverAnySaved`) is refused by the model comparison.
+#[test]
+fn two_duties_with_no_replacements_settle_both_damaged_replies() {
+    let d1 = duty(1);
+    let d2 = duty(2);
+    let mut account = Account::new([d1, d2], 0, 2, 20);
+    let first = account.begin(d1).unwrap();
+    let second = account.begin(d2).unwrap();
+    account.send(first).unwrap();
+    account.send(second).unwrap();
+    account
+        .save_receipt(first, Receipt::damaged(rid(1), 3).with_high_finding())
+        .unwrap();
+    account
+        .save_receipt(second, Receipt::damaged(rid(2), 4).with_high_finding())
+        .unwrap();
+
+    account.settle_receipt(first, rid(1)).unwrap();
+    assert_eq!(account.charge(first), Some(3));
+    assert_eq!(account.high_findings(), vec![(first, rid(1))]);
+    assert!(account.given_up(d1), "the settled spent duty is given up");
+    assert!(!account.given_up(d2), "the sibling duty is still pending");
+
+    account.settle_receipt(second, rid(2)).unwrap();
+    assert_eq!(account.charge(second), Some(4));
+    assert_eq!(
+        account.high_findings(),
+        vec![(first, rid(1)), (second, rid(2))]
+    );
+    assert!(account.given_up(d2), "the second spent duty is given up");
+    assert_eq!(account.total(), 7);
+    account.close_after_crash().unwrap();
+    assert!(account.ended(), "the run can still close after settling");
+}
+
+/// A pass shows: with replacements exhausted, two non-counting receipts saved
+/// on the same spent call both settle. The first settle gives the duty up and
+/// the second settles as a late reply, and neither is blocked by the other.
+/// It does not show: a saved usable answer that could still count; that is
+/// covered by `settling_a_damaged_reply_does_not_give_up_over_a_saved_usable_answer`.
+/// Planted fault: refusing a settle while any other saved reply remains
+/// (`SettleBlockedOverAnySaved`) is refused by the model comparison.
+#[test]
+fn two_damaged_receipts_on_one_spent_call_both_settle() {
+    let d1 = duty(1);
+    let mut account = Account::new([d1], 0, 2, 20);
+    let first = account.begin(d1).unwrap();
+    account.send(first).unwrap();
+    account
+        .save_receipt(first, Receipt::damaged(rid(1), 1).with_high_finding())
+        .unwrap();
+    account
+        .save_receipt(first, Receipt::damaged(rid(2), 3).with_high_finding())
+        .unwrap();
+
+    account.settle_receipt(first, rid(1)).unwrap();
+    assert_eq!(account.charge(first), Some(1));
+    assert_eq!(account.high_findings(), vec![(first, rid(1))]);
+    assert!(account.given_up(d1), "the spent duty is given up");
+
+    account.settle_receipt(first, rid(2)).unwrap();
+    assert_eq!(account.charge(first), Some(3));
+    assert_eq!(
+        account.high_findings(),
+        vec![(first, rid(1)), (first, rid(2))],
+        "the late second receipt keeps its High finding"
+    );
+    assert_eq!(account.receipts(first).len(), 2);
+}
+
+/// A pass shows: the settle guard is narrow. Settling a damaged reply that
+/// would give a duty up is refused only while a usable answer saved for that
+/// same duty could still count; settling that usable answer first counts it,
+/// and then the damaged reply settles as a late reply with its usage kept.
+/// It does not show: the broader stored-reply refusal for replace, give up,
+/// expire and close; those are covered by their own tests.
+/// Planted fault: letting a settle abandon a saved usable answer
+/// (`SavedReplyOverlooked`) is refused by the model comparison.
+#[test]
+fn settling_a_damaged_reply_does_not_give_up_over_a_saved_usable_answer() {
+    let d1 = duty(1);
+    let d2 = duty(2);
+    let mut account = Account::new([d1, d2], 1, 2, 20);
+    let first = account.begin(d1).unwrap();
+    let sibling = account.begin(d2).unwrap();
+    account.send(first).unwrap();
+    account.send(sibling).unwrap();
+    account.expire(first).unwrap();
+    account.expire(sibling).unwrap();
+    let replacement = account.replace(d1).unwrap();
+    assert_eq!(replacement, call(d1, 1));
+    account.send(replacement).unwrap();
+    assert!(account.given_up(d2), "the expired sibling is spent");
+    account
+        .save_receipt(replacement, Receipt::damaged(rid(1), 1))
+        .unwrap();
+    account
+        .save_receipt(replacement, Receipt::answer(rid(2), 2))
+        .unwrap();
+    assert!(account.waiting_usable(d1));
+    let before = account.clone();
+    assert_eq!(
+        account.settle_receipt(replacement, rid(1)),
+        Err(Refusal::UnsettledUsable),
+        "settling the damaged reply must not give the duty up over its saved answer"
+    );
+    assert_eq!(account, before);
+
+    account.settle_receipt(replacement, rid(2)).unwrap();
+    assert_eq!(account.counted_answer(d1), Some((replacement, rid(2))));
+    assert!(!account.given_up(d1));
+    account.settle_receipt(replacement, rid(1)).unwrap();
+    assert_eq!(account.receipts(replacement).len(), 2);
+}
+
+/// A pass shows: saving the same receipt again with the same call and
+/// ReceiptId is accepted and kept once, both while it is saved and after it
+/// has settled. A different receipt under the same call and ReceiptId is
+/// refused with no change when any of kind, usage or High finding differs,
+/// both while saved and after it has settled. A different ReceiptId is still
+/// accepted.
+/// It does not show: whether a receipt id is a content digest; it is not, so
+/// equal ids must carry equal content.
+/// Planted fault: silently dropping a conflicting same-id receipt
+/// (`SameIdConflictDropped`) is refused by the model comparison.
+#[test]
+fn same_id_receipt_must_match_content_when_saved_or_settled() {
+    let d1 = duty(1);
+    let mut account = Account::new([d1], 0, 2, 20);
+    let id = account.begin(d1).unwrap();
+    account.send(id).unwrap();
+    let original = Receipt::answer(rid(1), 3);
+    let conflicts = [
+        Receipt::answer(rid(1), 4),
+        Receipt::damaged(rid(1), 3),
+        Receipt::answer(rid(1), 3).with_high_finding(),
+        Receipt::refused(rid(1)),
+    ];
+    assert_eq!(account.save_receipt(id, original), Ok(()));
+    let before = account.clone();
+    for other in conflicts {
+        assert_eq!(
+            account.save_receipt(id, other),
+            Err(Refusal::Conflict),
+            "a different saved receipt under the same id is refused: {other:?}"
+        );
+        assert_eq!(account, before);
+    }
+    assert_eq!(
+        account.save_receipt(id, original),
+        Ok(()),
+        "the identical saved receipt is kept once"
+    );
+    assert_eq!(account, before);
+    let other_id = Receipt::damaged(rid(2), 1).with_high_finding();
+    assert_eq!(
+        account.save_receipt(id, other_id),
+        Ok(()),
+        "a different ReceiptId is still accepted"
+    );
+
+    account.settle_receipt(id, rid(1)).unwrap();
+    let settled = account.clone();
+    assert_eq!(account.receipts(id), vec![original]);
+    for other in conflicts {
+        assert_eq!(
+            account.save_receipt(id, other),
+            Err(Refusal::Conflict),
+            "a different settled receipt under the same id is refused: {other:?}"
+        );
+        assert_eq!(account, settled);
+    }
+    assert_eq!(
+        account.save_receipt(id, original),
+        Ok(()),
+        "the identical settled receipt is kept once"
+    );
+    assert_eq!(account, settled);
+}
+
 /// A pass shows: a usable answer already saved for an open duty blocks
 /// replacing any duty, giving up that duty and closing the run until it is
 /// settled. Settling it first then lets the record close or proceed.
-/// It does not show: what a stored reply whose usage is not yet recorded does
-/// to the account; the model only requires usable answers of current open
-/// calls to be settled first.
+/// It does not show: damaged or late stored replies; those are covered by
+/// `a_saved_damaged_high_finding_blocks_replace_give_up_and_close_until_settled`
+/// and the all-order test.
 /// Planted fault: overlooking a saved sound answer when replacing, giving up
 /// or closing is refused by the model comparison.
 #[test]
@@ -1295,8 +1862,8 @@ fn saved_sound_answers_are_settled_before_replacing_giving_up_or_closing() {
 /// duty, even when the duty being replaced has no saved answer of its own and
 /// the replacement would otherwise be allowed. Settling the sibling answer
 /// first lets the replacement proceed without giving the sibling up.
-/// It does not show: what happens to a non-answer reply saved for a sibling;
-/// only usable answers are guarded.
+/// It does not show: damaged or late stored replies; those are covered by
+/// `a_saved_damaged_high_finding_blocks_replace_give_up_and_close_until_settled`.
 /// Planted fault: checking only the replaced duty's own saved answer
 /// (`SiblingOverlooked`) would replace the other duty and give up the sibling
 /// over its saved answer, and is refused by the model comparison.
@@ -1411,6 +1978,12 @@ fn fault_noticed(
 /// conflict charge without the reservation floor
 /// (`ConflictTakesMaxOnly`), and steps that count failed duties past the
 /// replacements left (`StepsCountsAllFailed`).
+/// It also includes stored-reply faults that guard only usable answers of the
+/// current call (`StoredRepliesFilteredToUsable`), overlooking damaged, old or
+/// sibling replies, blocking every settle while any saved reply remains
+/// (`SettleBlockedOverAnySaved`), letting a settle abandon a saved usable
+/// answer (`SavedReplyOverlooked`), and silently dropping a conflicting
+/// receipt under the same call and ReceiptId (`SameIdConflictDropped`).
 /// This is the proof that the checks above can fail, and not merely agree by
 /// construction.
 /// It does not show: every fault in the full TLA+ table; it covers the faults
@@ -1621,7 +2194,7 @@ fn planted_faults_are_refused() {
         },
         FaultCase {
             fault: Planted::RefusalStaysCharged,
-            duties: single,
+            duties: single.clone(),
             replacements: 0,
             reserve: 2,
             limit: 20,
@@ -1722,6 +2295,198 @@ fn planted_faults_are_refused() {
                 Event::Expire(call(d2, 0)),
             ],
             events: vec![Event::Replace(d1)],
+        },
+        FaultCase {
+            fault: Planted::StoredRepliesFilteredToUsable,
+            duties: single.clone(),
+            replacements: 1,
+            reserve: 2,
+            limit: 12,
+            setup: vec![
+                Event::Begin(d1),
+                Event::Send(call(d1, 0)),
+                Event::Save {
+                    call: call(d1, 0),
+                    receipt: Receipt::damaged(rid(1), 1).with_high_finding(),
+                },
+                Event::Expire(call(d1, 0)),
+            ],
+            events: vec![Event::Close],
+        },
+        FaultCase {
+            fault: Planted::StoredRepliesFilteredToUsable,
+            duties: single.clone(),
+            replacements: 1,
+            reserve: 2,
+            limit: 12,
+            setup: vec![
+                Event::Begin(d1),
+                Event::Send(call(d1, 0)),
+                Event::Save {
+                    call: call(d1, 0),
+                    receipt: Receipt::damaged(rid(1), 1).with_high_finding(),
+                },
+            ],
+            events: vec![Event::GiveUp(d1)],
+        },
+        FaultCase {
+            fault: Planted::StoredRepliesFilteredToUsable,
+            duties: single.clone(),
+            replacements: 2,
+            reserve: 2,
+            limit: 6,
+            setup: vec![
+                Event::Begin(d1),
+                Event::Send(call(d1, 0)),
+                Event::Expire(call(d1, 0)),
+                Event::Replace(d1),
+                Event::Send(call(d1, 1)),
+                Event::Save {
+                    call: call(d1, 0),
+                    receipt: Receipt::answer(rid(1), 5),
+                },
+                Event::Expire(call(d1, 1)),
+            ],
+            events: vec![Event::Replace(d1)],
+        },
+        FaultCase {
+            fault: Planted::StoredRepliesFilteredToUsable,
+            duties: single.clone(),
+            replacements: 1,
+            reserve: 2,
+            limit: 12,
+            setup: vec![
+                Event::Begin(d1),
+                Event::Send(call(d1, 0)),
+                Event::Expire(call(d1, 0)),
+                Event::Replace(d1),
+                Event::Send(call(d1, 1)),
+                Event::Save {
+                    call: call(d1, 0),
+                    receipt: Receipt::damaged(rid(1), 1),
+                },
+            ],
+            events: vec![Event::Expire(call(d1, 1))],
+        },
+        FaultCase {
+            fault: Planted::SameIdConflictDropped,
+            duties: single.clone(),
+            replacements: 0,
+            reserve: 2,
+            limit: 20,
+            setup: vec![
+                Event::Begin(d1),
+                Event::Send(call(d1, 0)),
+                Event::Save {
+                    call: call(d1, 0),
+                    receipt: Receipt::answer(rid(1), 2),
+                },
+            ],
+            events: vec![Event::Save {
+                call: call(d1, 0),
+                receipt: Receipt::answer(rid(1), 5).with_high_finding(),
+            }],
+        },
+        FaultCase {
+            fault: Planted::SameIdConflictDropped,
+            duties: single.clone(),
+            replacements: 0,
+            reserve: 2,
+            limit: 20,
+            setup: vec![
+                Event::Begin(d1),
+                Event::Send(call(d1, 0)),
+                Event::Save {
+                    call: call(d1, 0),
+                    receipt: Receipt::answer(rid(1), 2),
+                },
+                Event::Settle {
+                    call: call(d1, 0),
+                    receipt: rid(1),
+                },
+            ],
+            events: vec![Event::Save {
+                call: call(d1, 0),
+                receipt: Receipt::answer(rid(1), 5).with_high_finding(),
+            }],
+        },
+        FaultCase {
+            fault: Planted::SettleBlockedOverAnySaved,
+            duties: vec![d1, d2],
+            replacements: 0,
+            reserve: 2,
+            limit: 20,
+            setup: vec![
+                Event::Begin(d1),
+                Event::Begin(d2),
+                Event::Send(call(d1, 0)),
+                Event::Send(call(d2, 0)),
+            ],
+            events: vec![
+                Event::Save {
+                    call: call(d1, 0),
+                    receipt: Receipt::damaged(rid(1), 3).with_high_finding(),
+                },
+                Event::Save {
+                    call: call(d2, 0),
+                    receipt: Receipt::damaged(rid(2), 4).with_high_finding(),
+                },
+                Event::Settle {
+                    call: call(d1, 0),
+                    receipt: rid(1),
+                },
+            ],
+        },
+        FaultCase {
+            fault: Planted::SettleBlockedOverAnySaved,
+            duties: single.clone(),
+            replacements: 0,
+            reserve: 2,
+            limit: 20,
+            setup: vec![Event::Begin(d1), Event::Send(call(d1, 0))],
+            events: vec![
+                Event::Save {
+                    call: call(d1, 0),
+                    receipt: Receipt::damaged(rid(1), 1).with_high_finding(),
+                },
+                Event::Save {
+                    call: call(d1, 0),
+                    receipt: Receipt::damaged(rid(2), 3).with_high_finding(),
+                },
+                Event::Settle {
+                    call: call(d1, 0),
+                    receipt: rid(1),
+                },
+            ],
+        },
+        FaultCase {
+            fault: Planted::SavedReplyOverlooked,
+            duties: vec![d1, d2],
+            replacements: 1,
+            reserve: 2,
+            limit: 20,
+            setup: vec![
+                Event::Begin(d1),
+                Event::Begin(d2),
+                Event::Send(call(d1, 0)),
+                Event::Send(call(d2, 0)),
+                Event::Expire(call(d1, 0)),
+                Event::Expire(call(d2, 0)),
+                Event::Replace(d1),
+                Event::Send(call(d1, 1)),
+                Event::Save {
+                    call: call(d1, 1),
+                    receipt: Receipt::damaged(rid(1), 1).with_high_finding(),
+                },
+                Event::Save {
+                    call: call(d1, 1),
+                    receipt: Receipt::answer(rid(2), 2),
+                },
+            ],
+            events: vec![Event::Settle {
+                call: call(d1, 1),
+                receipt: rid(1),
+            }],
         },
     ];
     for case in cases {

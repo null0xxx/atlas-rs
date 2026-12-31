@@ -8,10 +8,17 @@
 //!
 //! A reply is passed to [`Account::save_receipt`] only after the store has
 //! made it durable; the file layer and its power-loss tests belong to the
-//! store. Settling a saved reply then enters the account. A receipt that counts
+//! store. A call's sent mark must be made durable **before** the request is
+//! sent; refusing a receipt for a call not marked sent is intentional under
+//! that ordering, because a real reply arrives only after the mark is durable.
+//! Settling a stored reply then enters the account. Every stored reply, usable
+//! or damaged, current or late, of any duty, is settled before a call is
+//! replaced, a duty is given up, or the run closes. A receipt that counts
 //! for a duty is always a usable answer to that duty's current call, at most
 //! one per duty, and never after the duty was given up or the run ended.
-//! High findings in late, damaged or conflicting replies are kept.
+//! High findings in late, damaged or conflicting replies are kept. Two
+//! receipts under the same call and `ReceiptId` with different content are a
+//! conflict and are refused, not silently dropped.
 use std::collections::{BTreeMap, BTreeSet};
 
 pub type Tokens = u64;
@@ -118,6 +125,7 @@ pub enum Refusal {
     UnsettledUsable,
     NotSent,
     NotSaved,
+    Conflict,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -337,8 +345,10 @@ impl Account {
         })
     }
 
-    fn waiting_any(&self) -> bool {
-        self.duties.iter().any(|duty| self.waiting_usable(*duty))
+    /// Any stored reply, usable or damaged, current or late, of any duty, is
+    /// still waiting to enter the record.
+    fn has_saved(&self) -> bool {
+        !self.saved.is_empty()
     }
 
     /// L5: the record that leaves a duty with no running attempt and no
@@ -364,7 +374,8 @@ impl Account {
     }
 
     /// Admits a call, closing duties that the new record leaves spent before
-    /// checking whether the limit covers the new record.
+    /// checking whether the limit covers the new record. It does not close a
+    /// duty over any unsettled stored reply.
     fn admit(&mut self, duty: DutyId) -> Result<CallId, Refusal> {
         let mut next = self.clone();
         let call = next.next_call(duty);
@@ -380,7 +391,11 @@ impl Account {
             next.ready.remove(&previous);
         }
         next.ready.insert(call);
+        let before_given = next.given_up.clone();
         next.close_spent();
+        if next.given_up.len() > before_given.len() && next.has_saved() {
+            return Err(Refusal::UnsettledUsable);
+        }
         if !next.still_covered() {
             return Err(Refusal::LimitUncovered);
         }
@@ -438,8 +453,14 @@ impl Account {
     }
 
     /// Saves a received reply before it enters the record. The caller has
-    /// already made the reply file durable. A receipt for a call that was
-    /// never sent is refused, and the same receipt saved twice is kept once.
+    /// already made the reply file durable. The call's sent mark must have been
+    /// made durable before the request was sent, so a receipt for a call that
+    /// was never marked sent is refused; that `NotSent` refusal is intentional
+    /// under this ordering. The same call and `ReceiptId` with identical
+    /// content saved twice is kept once. A different receipt under the same
+    /// call and `ReceiptId` is a conflict, refused without change, whether the
+    /// first receipt is still saved or already in the record. A different
+    /// `ReceiptId` is another receipt and is accepted.
     pub fn save_receipt(&mut self, call: CallId, receipt: Receipt) -> Result<(), Refusal> {
         let Some(record) = self.calls.get(&call) else {
             return Err(Refusal::UnknownCall);
@@ -447,13 +468,23 @@ impl Account {
         if !record.sent {
             return Err(Refusal::NotSent);
         }
-        if record.receipts.contains_key(&receipt.id)
-            || self
-                .saved
-                .get(&call)
-                .is_some_and(|saved| saved.contains_key(&receipt.id))
+        if let Some(existing) = record.receipts.get(&receipt.id) {
+            return if *existing == receipt {
+                Ok(())
+            } else {
+                Err(Refusal::Conflict)
+            };
+        }
+        if let Some(existing) = self
+            .saved
+            .get(&call)
+            .and_then(|saved| saved.get(&receipt.id))
         {
-            return Ok(());
+            return if *existing == receipt {
+                Ok(())
+            } else {
+                Err(Refusal::Conflict)
+            };
         }
         self.saved
             .entry(call)
@@ -464,8 +495,10 @@ impl Account {
 
     /// Records a saved receipt. A usable answer counts only for the current
     /// open call of a needed duty and only once. Late, duplicate and damaged
-    /// receipts still settle usage and keep High findings. The record may
-    /// not close a duty over a usable answer that is still saved.
+    /// receipts still settle usage and keep High findings. The settle guard is
+    /// narrow: a settle is refused only when giving the duty up would abandon
+    /// a usable answer that is still saved and could count for that duty, so
+    /// settling stored replies always makes progress and never deadlocks.
     pub fn settle_receipt(&mut self, call: CallId, receipt: ReceiptId) -> Result<(), Refusal> {
         let Some(record) = self.calls.get(&call) else {
             return Err(Refusal::UnknownCall);
@@ -545,30 +578,21 @@ impl Account {
         if self.waiting_usable(duty) {
             return Err(Refusal::UnsettledUsable);
         }
-        let waiting_before: BTreeSet<DutyId> = self
-            .duties
-            .iter()
-            .copied()
-            .filter(|duty| self.waiting_usable(*duty))
-            .collect();
         let mut next = self.clone();
         next.calls.get_mut(&call).expect("known call").over = true;
         next.ready.remove(&call);
         let before = next.given_up.clone();
         next.close_spent();
-        let closes_waiting = next
-            .given_up
-            .difference(&before)
-            .any(|duty| waiting_before.contains(duty));
-        if closes_waiting {
+        if next.given_up.len() > before.len() && next.has_saved() {
             return Err(Refusal::UnsettledUsable);
         }
         *self = next;
         Ok(())
     }
 
-    /// Starts a replacement for a duty while the record allows one. Usable
-    /// saved answers for open duties must be settled first.
+    /// Starts a replacement for a duty while the record allows one. Any
+    /// stored reply, usable or damaged, current or late, of any duty, must be
+    /// settled first.
     pub fn replace(&mut self, duty: DutyId) -> Result<CallId, Refusal> {
         if self.ended {
             return Err(Refusal::Ended);
@@ -582,14 +606,15 @@ impl Account {
         if self.replaced() >= self.replacements_allowed {
             return Err(Refusal::ReplacementsExhausted);
         }
-        if self.waiting_any() {
+        if self.has_saved() {
             return Err(Refusal::UnsettledUsable);
         }
         self.admit(duty)
     }
 
     /// Gives up one duty. Nothing counts for it afterwards; a later High
-    /// finding still counts.
+    /// finding still counts. Any stored reply, usable or damaged, current or
+    /// late, of any duty, must be settled first.
     pub fn give_up(&mut self, duty: DutyId) -> Result<(), Refusal> {
         if self.ended {
             return Err(Refusal::Ended);
@@ -600,7 +625,7 @@ impl Account {
         if !self.needed(duty) {
             return Err(Refusal::NotNeeded);
         }
-        if self.waiting_usable(duty) {
+        if self.has_saved() {
             return Err(Refusal::UnsettledUsable);
         }
         self.given_up.insert(duty);
@@ -609,12 +634,13 @@ impl Account {
 
     /// Ends the run after a crash or cancellation: every open duty is given up
     /// in the same record, open calls stay charged, and no new work starts.
-    /// Late replies may still settle the account and keep High findings.
+    /// Any stored reply must be settled first. Late replies may still settle
+    /// the account and keep High findings.
     pub fn close_after_crash(&mut self) -> Result<(), Refusal> {
         if self.ended {
             return Err(Refusal::Ended);
         }
-        if self.waiting_any() {
+        if self.has_saved() {
             return Err(Refusal::UnsettledUsable);
         }
         self.ended = true;
