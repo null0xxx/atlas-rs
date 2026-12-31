@@ -651,6 +651,46 @@ fn malformed_original_lists_keep_candidate_failures_as_faults() {
         assert_eq!(report.fate(&test), Some(Fate::NewFailed));
         assert_eq!(faults(&report), vec![&test]);
     }
+
+    // A malformed original can still expose an old test missing from a complete
+    // candidate list as Removed/Fault.
+    let complete = list(&[(&test, Outcome::Passed)]);
+    let incomplete_failed = incomplete(&[(&test, Outcome::Failed)]);
+    let report = decide(
+        Some(&[complete.clone(), incomplete_failed]),
+        Some(&list(&[])),
+        &Context::new(),
+    );
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert_eq!(report.fate(&test), Some(Fate::Removed));
+    assert_eq!(faults(&report), vec![&test]);
+
+    // A duplicate entry in one original run does not erase a clean baseline
+    // from another complete run for the same identity.
+    let clean = list(&[(&test, Outcome::Passed)]);
+    let repeated_run =
+        TestList::complete([rec(&test, Outcome::Passed), rec(&test, Outcome::Passed)]);
+    let report = decide(
+        Some(&[repeated_run, clean]),
+        Some(&list(&[(&test, Outcome::Skipped)])),
+        &Context::new(),
+    );
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert_eq!(report.fate(&test), Some(Fate::SkippedAfterPass));
+    assert_eq!(faults(&report), vec![&test]);
+
+    let duplicate = list(&[(&test, Outcome::Skipped), (&test, Outcome::Passed)]);
+    let report = decide(
+        Some(&[
+            TestList::complete([rec(&test, Outcome::Passed), rec(&test, Outcome::Passed)]),
+            list(&[(&test, Outcome::Passed)]),
+        ]),
+        Some(&duplicate),
+        &Context::new(),
+    );
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert_eq!(report.fate(&test), Some(Fate::DuplicateWithFault));
+    assert_eq!(faults(&report), vec![&test]);
 }
 
 /// Pass shows: an incomplete candidate list is missing evidence, but every

@@ -316,29 +316,29 @@ fn original_states(runs: &[TestList]) -> Option<BTreeMap<Identity, Original>> {
 
 /// Best-effort original states from malformed or incomplete runs, used only to
 /// keep reported candidate faults visible while the overall evidence is
-/// missing. Incomplete runs and identities repeated within one run are
-/// ignored, so partial states are order-independent and cannot turn a known
-/// passing original into a false red.
+/// missing. Incomplete runs are ignored, and a run that repeats an identity is
+/// ignored for that identity only, so clean complete runs stay usable and
+/// partial states are order-independent.
 fn partial_states(runs: &[TestList]) -> BTreeMap<Identity, Original> {
     let mut all: BTreeMap<Identity, Vec<Outcome>> = BTreeMap::new();
-    let mut repeated: BTreeSet<Identity> = BTreeSet::new();
     for run in runs {
         if !run.complete {
             continue;
         }
-        let mut seen = BTreeSet::new();
+        let mut per_run: BTreeMap<Identity, Vec<Outcome>> = BTreeMap::new();
         for test in &run.tests {
-            if seen.insert(test.identity.clone()) {
-                all.entry(test.identity.clone())
-                    .or_default()
-                    .push(test.outcome);
-            } else {
-                repeated.insert(test.identity.clone());
+            per_run
+                .entry(test.identity.clone())
+                .or_default()
+                .push(test.outcome);
+        }
+        for (identity, outcomes) in per_run {
+            if let [outcome] = outcomes.as_slice() {
+                all.entry(identity).or_default().push(*outcome);
             }
         }
     }
     all.into_iter()
-        .filter(|(identity, _)| !repeated.contains(identity))
         .map(|(identity, outcomes)| (identity, original_state(&outcomes)))
         .collect()
 }
@@ -457,14 +457,20 @@ pub fn decide(
         None => (false, original.map(partial_states).unwrap_or_default()),
     };
     if !valid_original || !candidate.complete {
-        // Missing evidence does not erase a reported candidate fault.
-        let fates = outcomes
+        // Missing evidence does not erase a reported candidate fault. With a
+        // complete candidate list, an old identity known from partial states
+        // and absent from the candidate is also a fault.
+        let mut identities: BTreeSet<Identity> = outcomes.keys().cloned().collect();
+        if candidate.complete {
+            identities.extend(states.keys().cloned());
+        }
+        let fates = identities
             .iter()
-            .filter_map(|(identity, values)| {
+            .filter_map(|identity| {
                 let fate = classify(
                     identity,
                     states.get(identity).copied(),
-                    Some(values.as_slice()),
+                    outcomes.get(identity).map(Vec::as_slice),
                     context,
                 );
                 fate.effect().is_fault().then(|| TestFate {
