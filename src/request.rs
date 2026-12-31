@@ -247,8 +247,21 @@ pub fn read(text: &str) -> Reading {
                     i = skip_fence_after_rejected_header(&lines, i);
                 }
                 Ok(header) => match opening_fence_after(&lines, i) {
-                    Some((open, len)) if len >= 3 => {
-                        let scan = scan_fence(&lines, open, len);
+                    Some(opening) if opening.invalid_info => {
+                        push_question(
+                            &mut reading,
+                            line,
+                            raw,
+                            format!(
+                                "example test needs an opening fence of at least three backticks whose info string contains no backtick (found {} leading backticks followed by another backtick)",
+                                opening.len
+                            ),
+                        );
+                        i = scan_fence(&lines, opening.open, opening.len).next;
+                    }
+                    Some(opening) if opening.len >= 3 => {
+                        let len = opening.len;
+                        let scan = scan_fence(&lines, opening.open, len);
                         let error = if !scan.closed {
                             Some(format!(
                                 "example test needs a closing fence of {len} backticks"
@@ -283,16 +296,17 @@ pub fn read(text: &str) -> Reading {
                         }
                         i = scan.next;
                     }
-                    Some((open, len)) => {
+                    Some(opening) => {
                         push_question(
                             &mut reading,
                             line,
                             raw,
                             format!(
-                                "example test needs an opening fence of at least three backticks, found {len}"
+                                "example test needs an opening fence of at least three backticks, found {}",
+                                opening.len
                             ),
                         );
-                        i = scan_fence(&lines, open, len).next;
+                        i = scan_fence(&lines, opening.open, opening.len).next;
                     }
                     None => {
                         push_question(
@@ -562,13 +576,18 @@ fn strip_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
     }
 }
 
+fn split_token(text: &str) -> (&str, &str) {
+    match text.find(char::is_whitespace) {
+        Some(index) => (&text[..index], &text[index..]),
+        None => (text, ""),
+    }
+}
+
 fn take_token(text: &str) -> Option<(&str, &str)> {
     if text.is_empty() {
-        return None;
-    }
-    match text.find(char::is_whitespace) {
-        Some(index) => Some((&text[..index], &text[index..])),
-        None => Some((text, "")),
+        None
+    } else {
+        Some(split_token(text))
     }
 }
 
@@ -672,22 +691,52 @@ fn is_example_test_line(trimmed: &str) -> bool {
         .is_some_and(|rest| rest.starts_with(char::is_whitespace))
 }
 
-fn opening_fence_len(line: &str) -> Option<usize> {
-    let trimmed = line.trim();
-    let run = trimmed.bytes().take_while(|&byte| byte == b'`').count();
-    if run == 0 || trimmed[run..].contains('`') {
-        return None;
-    }
-    Some(run)
+struct AttemptedFence {
+    len: usize,
+    invalid_info: bool,
 }
 
-fn opening_fence_after(lines: &[&str], index: usize) -> Option<(usize, usize)> {
+fn attempted_opening_fence(line: &str) -> Option<AttemptedFence> {
+    let trimmed = line.trim();
+    let run = trimmed.bytes().take_while(|&byte| byte == b'`').count();
+    if run == 0 {
+        return None;
+    }
+    let rest = &trimmed[run..];
+    if run >= 3 {
+        return Some(AttemptedFence {
+            len: run,
+            invalid_info: rest.contains('`'),
+        });
+    }
+    // One or two leading backticks belong to a fence only when no backtick follows,
+    // so inline-code prose such as `` `foo` `` is left alone.
+    if rest.contains('`') {
+        return None;
+    }
+    Some(AttemptedFence {
+        len: run,
+        invalid_info: false,
+    })
+}
+
+struct FenceOpening {
+    open: usize,
+    len: usize,
+    invalid_info: bool,
+}
+
+fn opening_fence_after(lines: &[&str], index: usize) -> Option<FenceOpening> {
     let mut open = index + 1;
     while open < lines.len() && lines[open].trim().is_empty() {
         open += 1;
     }
-    let len = opening_fence_len(lines.get(open)?)?;
-    Some((open, len))
+    let attempted = attempted_opening_fence(lines.get(open)?)?;
+    Some(FenceOpening {
+        open,
+        len: attempted.len,
+        invalid_info: attempted.invalid_info,
+    })
 }
 
 fn has_backtick_run(line: &str, len: usize) -> bool {
@@ -742,7 +791,7 @@ fn scan_fence<'a>(lines: &[&'a str], open: usize, fence_len: usize) -> FenceScan
 
 fn skip_fence_after_rejected_header(lines: &[&str], index: usize) -> usize {
     match opening_fence_after(lines, index) {
-        Some((open, len)) => scan_fence(lines, open, len).next,
+        Some(opening) => scan_fence(lines, opening.open, opening.len).next,
         None => index + 1,
     }
 }
@@ -806,15 +855,8 @@ fn parse_test_header(trimmed: &str) -> Result<TestHeader, String> {
     let (name_part, after_colon) = rest
         .split_once(':')
         .ok_or("example test header needs `<name>: <file JSON string> <test JSON string>`")?;
-    let name = name_part.trim();
-    if name.is_empty() || name.chars().any(char::is_whitespace) {
-        return Err("example test header needs a non-empty name without whitespace".to_string());
-    }
-    if name == "unchanged" || name == "test" {
-        return Err(format!(
-            "example test name `{name}` is reserved and cannot be used"
-        ));
-    }
+    let name =
+        check_name(name_part.trim()).map_err(|error| format!("example test header: {error}"))?;
     let (file, rest) = json_string_prefix(after_colon.trim())
         .map_err(|error| format!("example test header needs a file JSON string: {error}"))?;
     if file.is_empty() {
@@ -833,11 +875,42 @@ fn parse_test_header(trimmed: &str) -> Result<TestHeader, String> {
     if !rest.trim().is_empty() {
         return Err("example test header has trailing text after its two JSON strings".to_string());
     }
-    Ok(TestHeader {
-        name: name.to_string(),
-        file,
-        test,
-    })
+    Ok(TestHeader { name, file, test })
+}
+
+/// Yields every `(before, after)` split of `text` at each `delimiter` occurrence.
+fn split_candidates<'a>(
+    text: &'a str,
+    delimiter: &'a str,
+) -> impl Iterator<Item = (&'a str, &'a str)> + 'a {
+    text.match_indices(delimiter)
+        .map(move |(index, _)| (&text[..index], &text[index + delimiter.len()..]))
+}
+
+/// Shared candidate-selection policy for call and run bodies: every candidate is
+/// evaluated, exactly one distinct valid parse succeeds, and when no candidate parses
+/// the error from the last candidate is reported (or `missing` with no candidates).
+fn unique_candidate<T: PartialEq>(
+    candidates: impl IntoIterator<Item = Result<T, String>>,
+    missing: &str,
+    ambiguous: &str,
+) -> Result<T, String> {
+    let mut found: Option<T> = None;
+    let mut last_error: Option<String> = None;
+    for candidate in candidates {
+        match candidate {
+            Ok(value) => match &found {
+                Some(existing) if existing != &value => return Err(ambiguous.to_string()),
+                Some(_) => {}
+                None => found = Some(value),
+            },
+            Err(error) => last_error = Some(error),
+        }
+    }
+    if let Some(value) = found {
+        return Ok(value);
+    }
+    Err(last_error.unwrap_or_else(|| missing.to_string()))
 }
 
 struct ParsedCall {
@@ -859,55 +932,43 @@ fn parse_call_body(content: &str) -> Result<ParsedCall, String> {
     if tail.is_empty() || tail.starts_with("=>") {
         return Err("call needs non-empty values between `with` and `=>`".to_string());
     }
-    let mut saw_arrow = false;
-    let mut empty_result = None;
-    for (index, _) in tail.match_indices(" => ") {
-        saw_arrow = true;
-        let values = tail[..index].trim();
-        if values.is_empty() {
-            continue;
-        }
-        let after_arrow = tail[index + " => ".len()..].trim_start();
-        if let Some(value) = strip_word(after_arrow, "returns") {
-            let value = value.trim();
-            if value.is_empty() {
-                empty_result.get_or_insert_with(|| {
-                    "call needs a non-empty result value after `returns`".to_string()
-                });
-                continue;
-            }
-            return Ok(ParsedCall {
-                entry: entry.to_string(),
-                values: values.to_string(),
-                result: CallResult::Returns(value.to_string()),
-            });
-        }
-        if let Some(error) = strip_word(after_arrow, "raises") {
-            let error = error.trim();
-            if error.is_empty() {
-                empty_result.get_or_insert_with(|| {
-                    "call needs a non-empty result error after `raises`".to_string()
-                });
-                continue;
-            }
-            return Ok(ParsedCall {
-                entry: entry.to_string(),
-                values: values.to_string(),
-                result: CallResult::Raises(error.to_string()),
-            });
-        }
+    let (values, result) = unique_candidate(
+        split_candidates(tail, " => ")
+            .map(|(values, after_arrow)| parse_call_candidate(values, after_arrow)),
+        "call needs arrow `=>` and a result after its values",
+        "call has an ambiguous result clause: more than one `=>` split parses as a returns or raises result",
+    )?;
+    Ok(ParsedCall {
+        entry: entry.to_string(),
+        values,
+        result,
+    })
+}
+
+fn parse_call_candidate(values: &str, after_arrow: &str) -> Result<(String, CallResult), String> {
+    let values = values.trim();
+    if values.is_empty() {
+        return Err("call needs non-empty values between `with` and `=>`".to_string());
     }
-    if let Some(missing) = empty_result {
-        return Err(missing);
+    let after_arrow = after_arrow.trim_start();
+    if let Some(value) = strip_word(after_arrow, "returns") {
+        let value = value.trim();
+        if value.is_empty() {
+            return Err("call needs a non-empty result value after `returns`".to_string());
+        }
+        return Ok((values.to_string(), CallResult::Returns(value.to_string())));
     }
-    if saw_arrow {
-        Err(
-            "call needs a returns or raises result after `=>` (returns <value> or raises <error>)"
-                .to_string(),
-        )
-    } else {
-        Err("call needs arrow `=>` and a result after its values".to_string())
+    if let Some(error) = strip_word(after_arrow, "raises") {
+        let error = error.trim();
+        if error.is_empty() {
+            return Err("call needs a non-empty result error after `raises`".to_string());
+        }
+        return Ok((values.to_string(), CallResult::Raises(error.to_string())));
     }
+    Err(
+        "call needs a returns or raises result after `=>` (returns <value> or raises <error>)"
+            .to_string(),
+    )
 }
 
 struct ParsedRun {
@@ -916,28 +977,52 @@ struct ParsedRun {
     result: RunResult,
 }
 
-fn parse_run_body(content: &str) -> Result<ParsedRun, String> {
-    let mut last_error = None;
-    for (index, _) in content.match_indices(" with input ") {
-        let command = content[..index].trim();
-        if command.is_empty() {
-            last_error = Some("run needs a non-empty command before `with input`".to_string());
-            continue;
-        }
-        let tail = &content[index + " with input ".len()..];
-        match parse_run_tail(tail) {
-            Ok((input, result)) => {
-                return Ok(ParsedRun {
-                    command: command.to_string(),
-                    input,
-                    result,
-                });
-            }
-            Err(error) => last_error = Some(error),
+impl ParsedRun {
+    fn into_parts(self) -> (String, Value, RunResult) {
+        (self.command, self.input, self.result)
+    }
+
+    fn into_step(self) -> Step {
+        let (command, input, result) = self.into_parts();
+        Step::Run {
+            command,
+            input,
+            result,
         }
     }
-    Err(last_error
-        .unwrap_or_else(|| "run needs `with input <JSON value>` after its command".to_string()))
+
+    fn into_body(self) -> ExampleBody {
+        let (command, input, result) = self.into_parts();
+        ExampleBody::Run {
+            command,
+            input,
+            result,
+            then: Vec::new(),
+        }
+    }
+}
+
+fn parse_run_body(content: &str) -> Result<ParsedRun, String> {
+    let (command, input, result) = unique_candidate(
+        split_candidates(content, " with input ")
+            .map(|(command, tail)| parse_run_candidate(command, tail)),
+        "run needs `with input <JSON value>` after its command",
+        "run has an ambiguous input split: more than one `with input` candidate parses",
+    )?;
+    Ok(ParsedRun {
+        command,
+        input,
+        result,
+    })
+}
+
+fn parse_run_candidate(command: &str, tail: &str) -> Result<(String, Value, RunResult), String> {
+    let command = command.trim();
+    if command.is_empty() {
+        return Err("run needs a non-empty command before `with input`".to_string());
+    }
+    let (input, result) = parse_run_tail(tail)?;
+    Ok((command.to_string(), input, result))
 }
 
 fn parse_run_tail(tail: &str) -> Result<(Value, RunResult), String> {
@@ -972,6 +1057,41 @@ struct ParsedRequest {
     result: Value,
 }
 
+impl ParsedRequest {
+    fn into_parts(self) -> (String, String, Value, u16, Value) {
+        (
+            self.method,
+            self.path,
+            self.values,
+            self.status,
+            self.result,
+        )
+    }
+
+    fn into_step(self) -> Step {
+        let (method, path, values, status, result) = self.into_parts();
+        Step::Request {
+            method,
+            path,
+            values,
+            status,
+            result,
+        }
+    }
+
+    fn into_body(self) -> ExampleBody {
+        let (method, path, values, status, result) = self.into_parts();
+        ExampleBody::Request {
+            method,
+            path,
+            values,
+            status,
+            result,
+            then: Vec::new(),
+        }
+    }
+}
+
 fn parse_status(token: &str) -> Option<u16> {
     if token.is_empty() || !token.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
@@ -990,8 +1110,7 @@ fn parse_request_body(content: &str) -> Result<ParsedRequest, String> {
     if after_method.is_empty() || strip_word(after_method, "with").is_some() {
         return Err("request needs a non-empty path between method and `with`".to_string());
     }
-    let (path, rest) = take_token(after_method)
-        .ok_or("request needs a non-empty path between method and `with`")?;
+    let (path, rest) = split_token(after_method);
     let after_path = rest.trim_start();
     let after_with = strip_word(after_path, "with")
         .ok_or("request needs `with` and JSON values after its path")?;
@@ -1019,6 +1138,8 @@ fn parse_request_body(content: &str) -> Result<ParsedRequest, String> {
 }
 
 fn parse_test_identity(identity: &str) -> Result<TestIdentity, String> {
+    const PARAMETERS_ERROR: &str =
+        "test identity parameters must be a JSON array of non-empty strings";
     if identity.is_empty() {
         return Err(
             "test identity must be `<file>::<name>` or `<file>::<name>::<JSON array of non-empty parameter strings>`"
@@ -1045,30 +1166,18 @@ fn parse_test_identity(identity: &str) -> Result<TestIdentity, String> {
         None => Vec::new(),
         Some(raw) => {
             if raw.is_empty() {
-                return Err(
-                    "test identity parameters must be a JSON array of non-empty strings"
-                        .to_string(),
-                );
+                return Err(PARAMETERS_ERROR.to_string());
             }
-            let value = parse_json_exact::<Value>(raw).map_err(|error| {
-                format!(
-                    "test identity parameters must be a JSON array of non-empty strings: {error}"
-                )
-            })?;
-            let array = value.as_array().ok_or(
-                "test identity parameters must be a JSON array of non-empty strings".to_string(),
-            )?;
+            let value = parse_json_exact::<Value>(raw)
+                .map_err(|error| format!("{PARAMETERS_ERROR}: {error}"))?;
+            let array = value
+                .as_array()
+                .ok_or_else(|| PARAMETERS_ERROR.to_string())?;
             let mut params = Vec::new();
             for item in array {
-                let param = item.as_str().ok_or(
-                    "test identity parameters must be a JSON array of non-empty strings"
-                        .to_string(),
-                )?;
+                let param = item.as_str().ok_or_else(|| PARAMETERS_ERROR.to_string())?;
                 if param.is_empty() {
-                    return Err(
-                        "test identity parameters must be a JSON array of non-empty strings"
-                            .to_string(),
-                    );
+                    return Err(PARAMETERS_ERROR.to_string());
                 }
                 params.push(param.to_string());
             }
@@ -1123,23 +1232,11 @@ fn parse_example_body(
     }
     if let Some(rest) = strip_word(body, "run") {
         let run = parse_run_body(rest)?;
-        return Ok(ExampleBody::Run {
-            command: run.command,
-            input: run.input,
-            result: run.result,
-            then: Vec::new(),
-        });
+        return Ok(run.into_body());
     }
     if let Some(rest) = strip_word(body, "request") {
         let request = parse_request_body(rest)?;
-        return Ok(ExampleBody::Request {
-            method: request.method,
-            path: request.path,
-            values: request.values,
-            status: request.status,
-            result: request.result,
-            then: Vec::new(),
-        });
+        return Ok(request.into_body());
     }
     if let Some(rest) = strip_word(body, "tests") {
         if kind != Kind::Unchanged {
@@ -1161,21 +1258,11 @@ fn parse_step(content: &str) -> Result<Step, String> {
     }
     if let Some(rest) = strip_word(content, "run") {
         let run = parse_run_body(rest).map_err(|error| format!("then: {error}"))?;
-        return Ok(Step::Run {
-            command: run.command,
-            input: run.input,
-            result: run.result,
-        });
+        return Ok(run.into_step());
     }
     if let Some(rest) = strip_word(content, "request") {
         let request = parse_request_body(rest).map_err(|error| format!("then: {error}"))?;
-        return Ok(Step::Request {
-            method: request.method,
-            path: request.path,
-            values: request.values,
-            status: request.status,
-            result: request.result,
-        });
+        return Ok(request.into_step());
     }
     if let Some(rest) = strip_word(content, "read") {
         let (path, after) = rest
@@ -1316,20 +1403,21 @@ fn limit_integer(value: &Value, key: &str, min: u32, max: Option<u32>) -> Result
     u32::try_from(number).map_err(|_| format!("limits: `{key}` is out of range"))
 }
 
-struct LimitsObject(Vec<(String, Value)>);
+/// Keeps duplicate JSON object keys in source order because `serde_json::Value`/`Map` would collapse them before the duplicate-key check.
+struct ObjectEntries(Vec<(String, Value)>);
 
-impl<'de> Deserialize<'de> for LimitsObject {
+impl<'de> Deserialize<'de> for ObjectEntries {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        struct LimitsObjectVisitor;
+        struct ObjectEntriesVisitor;
 
-        impl<'de> Visitor<'de> for LimitsObjectVisitor {
-            type Value = LimitsObject;
+        impl<'de> Visitor<'de> for ObjectEntriesVisitor {
+            type Value = ObjectEntries;
 
             fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a JSON object of limits (mem_limit_mb, timeout_s, max_calls)")
+                formatter.write_str("a JSON object")
             }
 
             fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
@@ -1340,17 +1428,17 @@ impl<'de> Deserialize<'de> for LimitsObject {
                 while let Some((key, value)) = map.next_entry::<String, Value>()? {
                     entries.push((key, value));
                 }
-                Ok(LimitsObject(entries))
+                Ok(ObjectEntries(entries))
             }
         }
 
-        deserializer.deserialize_map(LimitsObjectVisitor)
+        deserializer.deserialize_map(ObjectEntriesVisitor)
     }
 }
 
 fn parse_limits(content: &str) -> Result<Limits, String> {
-    let LimitsObject(entries) = parse_json_exact::<LimitsObject>(content)
-        .map_err(|error| format!("limits: expected a JSON object of limits ({error})"))?;
+    let ObjectEntries(entries) = serde_json::from_str::<ObjectEntries>(content.trim())
+        .map_err(|error| format!("limits: {error}"))?;
     if entries.is_empty() {
         return Err(
             "limits: expected a JSON object with at least one of mem_limit_mb, timeout_s, max_calls"

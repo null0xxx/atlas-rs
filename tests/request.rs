@@ -4,11 +4,11 @@
 
 use atlas_kernel::request::{
     CallResult, ExampleBody, Kind, Limits, MAX_MEM_LIMIT_MB, MAX_TIMEOUT_S, MIN_MAX_CALLS,
-    MIN_MEM_LIMIT_MB, MIN_TIMEOUT_S, RunResult, Step, read,
+    MIN_MEM_LIMIT_MB, MIN_TIMEOUT_S, Question, Reading, RunResult, Step, read,
 };
 use serde_json::{Value, json};
 
-fn one_question(reading: &atlas_kernel::request::Reading) -> &atlas_kernel::request::Question {
+fn one_question(reading: &Reading) -> &Question {
     assert_eq!(reading.questions.len(), 1, "{:?}", reading.questions);
     &reading.questions[0]
 }
@@ -1304,7 +1304,7 @@ example: call broken
     assert_eq!(first, second);
 
     let encoded = serde_json::to_string(&first).unwrap();
-    let decoded: atlas_kernel::request::Reading = serde_json::from_str(&encoded).unwrap();
+    let decoded: Reading = serde_json::from_str(&encoded).unwrap();
     assert_eq!(decoded, first);
 
     let value = serde_json::to_value(&first).unwrap();
@@ -1451,4 +1451,315 @@ fn repo_paths_reject_absolute_parent_and_nul_everywhere() {
     let q = one_question(&reading);
     assert!(reading.examples.is_empty());
     assert!(q.missing.contains("test identity") && q.missing.contains("repo-relative"));
+}
+
+/// Pass shows: a call whose values or result contain the complete result-clause
+/// text (` => returns ` or ` => raises `) has more than one valid split and becomes
+/// one ambiguity question instead of silently choosing the first; no example,
+/// fact, fault or tied example test leaks.
+/// Planted fault: returning the first valid ` => returns ` or ` => raises ` split
+/// when several distinct splits parse as valid result clauses.
+#[test]
+fn ambiguous_call_result_clauses_become_questions() {
+    let cases = [
+        "example f: call f with \"a => returns b\" => returns 2",
+        "example f: call f with \"a => raises b\" => raises 2",
+        "example f: call f with (x => returns (1)) => returns 2",
+    ];
+    for line in cases {
+        let reading = read(line);
+        let q = one_question(&reading);
+        assert_eq!(q.line, 1, "line: {line}");
+        assert_eq!(q.text, line);
+        assert!(
+            q.missing.contains("result clause")
+                && (q.missing.contains("ambiguous") || q.missing.contains("more than one")),
+            "line {line:?}: missing {:?} should name an ambiguous/more-than-one result clause",
+            q.missing
+        );
+        assert!(reading.examples.is_empty(), "line: {line}");
+        assert!(reading.facts.is_empty(), "line: {line}");
+        assert!(reading.faults.is_empty(), "line: {line}");
+        assert!(reading.prose.is_empty(), "line: {line}");
+        assert!(
+            reading
+                .examples
+                .iter()
+                .all(|example| example.test.is_none()),
+            "line: {line}"
+        );
+    }
+
+    // An ambiguity question does not tie a following example test to the rejected name.
+    let text = "\
+example f: call f with \"a => returns b\" => returns 2
+example test f: \"a.rs\" \"t\"
+```
+x
+```
+";
+    let reading = read(text);
+    assert_eq!(reading.questions.len(), 2, "{:?}", reading.questions);
+    assert!(reading.questions[0].missing.contains("result clause"));
+    assert!(reading.questions[1].missing.contains("call example"));
+    assert!(reading.examples.is_empty());
+    assert!(reading.facts.is_empty());
+    assert!(reading.faults.is_empty());
+    assert!(reading.prose.is_empty());
+}
+
+/// Pass shows: a trimmed line starting with three or more backticks whose info
+/// string contains a backtick is an invalid attempted opening fence: it yields an
+/// opening-fence question naming the backtick/info problem and consumes through the
+/// matching closing fence or EOF so inner directives never leak. Short 1-2 backtick
+/// fences and inline-code prose with a trailing backtick keep their old behavior.
+/// Planted fault: treating a backtick-containing info string as "no fence" and
+/// resuming the scan inside its body, or treating short/inline-code lines as a
+/// backtick-info fence.
+#[test]
+fn fence_info_string_with_backtick_is_consumed_without_leaks() {
+    let inner = "fact: a does not import b\nfault: src/a.rs: \"old\" => \"new\"\nexample: run cargo test with input null => prints 1";
+
+    let valid_header = format!(
+        "example add: call add with 1 => returns 2\nexample test add: \"src/add.rs\" \"adds\"\n```rust`bad\n{inner}\n```\n"
+    );
+    let reading = read(&valid_header);
+    let q = one_question(&reading);
+    assert_eq!(q.line, 2);
+    assert!(
+        q.missing.contains("opening fence")
+            && q.missing.contains("backtick")
+            && q.missing.contains("info"),
+        "{:?}",
+        q.missing
+    );
+    assert_eq!(reading.examples.len(), 1);
+    assert!(reading.examples[0].test.is_none());
+    assert!(reading.facts.is_empty());
+    assert!(reading.faults.is_empty());
+    assert!(reading.prose.is_empty());
+
+    let unclosed = format!(
+        "example add: call add with 1 => returns 2\nexample test add: \"src/add.rs\" \"adds\"\n```rust`bad\n{inner}\n"
+    );
+    let reading = read(&unclosed);
+    let q = one_question(&reading);
+    assert_eq!(q.line, 2);
+    assert!(q.missing.contains("opening fence") && q.missing.contains("backtick"));
+    assert_eq!(reading.examples.len(), 1);
+    assert!(reading.examples[0].test.is_none());
+    assert!(reading.facts.is_empty());
+    assert!(reading.faults.is_empty());
+    assert!(reading.prose.is_empty());
+
+    let rejected_example_test =
+        format!("example test add: \"src/add.rs\"\n```rust`bad\n{inner}\n```\n");
+    let reading = read(&rejected_example_test);
+    let q = one_question(&reading);
+    assert_eq!(q.line, 1);
+    assert!(q.missing.contains("example test header"), "{:?}", q.missing);
+    assert!(reading.examples.is_empty());
+    assert!(reading.facts.is_empty());
+    assert!(reading.faults.is_empty());
+    assert!(reading.prose.is_empty());
+
+    let rejected_example =
+        format!("example bad name: call add with 1 => returns 2\n```rust`bad\n{inner}\n```\n");
+    let reading = read(&rejected_example);
+    let q = one_question(&reading);
+    assert_eq!(q.line, 1);
+    assert!(q.missing.contains("example header"), "{:?}", q.missing);
+    assert!(reading.examples.is_empty());
+    assert!(reading.facts.is_empty());
+    assert!(reading.faults.is_empty());
+    assert!(reading.prose.is_empty());
+
+    // A closing fence with the same leading run length closes the invalid attempt.
+    let closed_by_long = format!(
+        "example add: call add with 1 => returns 2\nexample test add: \"src/add.rs\" \"adds\"\n````rust`bad\n{inner}\n````\nafter prose\n"
+    );
+    let reading = read(&closed_by_long);
+    let q = one_question(&reading);
+    assert!(q.missing.contains("opening fence"));
+    assert_eq!(reading.examples.len(), 1);
+    assert_eq!(reading.prose.len(), 1);
+    assert_eq!(reading.prose[0].text, "after prose");
+    assert!(reading.facts.is_empty());
+    assert!(reading.faults.is_empty());
+
+    // Inline-code prose with a trailing backtick is not swallowed as a fence.
+    let text = "`foo`\nfact: a does not import b\n";
+    let reading = read(text);
+    assert!(reading.questions.is_empty(), "{:?}", reading.questions);
+    assert_eq!(reading.prose.len(), 1);
+    assert_eq!(reading.prose[0].text, "`foo`");
+    assert_eq!(reading.facts.len(), 1);
+
+    let inline_after_header = "example test add: \"a.rs\"\n`foo`\nfact: a does not import b\n";
+    let reading = read(inline_after_header);
+    let q = one_question(&reading);
+    assert_eq!(q.line, 1);
+    assert!(q.missing.contains("example test header"));
+    assert_eq!(reading.prose.len(), 1);
+    assert_eq!(reading.prose[0].text, "`foo`");
+    assert_eq!(reading.facts.len(), 1);
+
+    // 1-2 backtick lines without another backtick remain short attempted fences.
+    let short_one = format!(
+        "example add: call add with 1 => returns 2\nexample test add: \"src/add.rs\" \"adds\"\n`\n{inner}\n`\n"
+    );
+    let reading = read(&short_one);
+    let q = one_question(&reading);
+    assert_eq!(q.line, 2);
+    assert!(
+        q.missing.contains("opening fence") && q.missing.contains("at least three backticks"),
+        "{:?}",
+        q.missing
+    );
+    assert_eq!(reading.examples.len(), 1);
+    assert!(reading.examples[0].test.is_none());
+    assert!(reading.facts.is_empty());
+    assert!(reading.faults.is_empty());
+    assert!(reading.prose.is_empty());
+}
+
+/// Pass shows: a duplicate named example header followed by blank lines and a fence
+/// consumes the whole fence as data, leaving one duplicate-name question, the first
+/// example without a tied test, and no leaked facts, faults, examples or prose.
+/// Planted fault: skipping fence consumption on the duplicate-name path and letting
+/// fence-directive lines leak into the reading.
+#[test]
+fn duplicate_named_example_header_consumes_following_fence() {
+    let text = "\
+example add: call add with 1 => returns 2
+example add: call add with 3 => returns 4
+
+   ```
+fact: a does not import b
+fault: src/a.rs: \"old\" => \"new\"
+example: run cargo test with input null => prints 1
+```
+";
+    let reading = read(text);
+    let q = one_question(&reading);
+    assert_eq!(q.line, 2);
+    assert!(
+        q.missing.contains("duplicate named example") && q.missing.contains("add"),
+        "{:?}",
+        q.missing
+    );
+    assert_eq!(reading.examples.len(), 1);
+    assert_eq!(reading.examples[0].name.as_deref(), Some("add"));
+    assert!(reading.examples[0].test.is_none());
+    match &reading.examples[0].body {
+        ExampleBody::Call { values, result, .. } => {
+            assert_eq!(values, "1");
+            assert_eq!(result, &CallResult::Returns("2".to_string()));
+        }
+        other => panic!("expected call, got {other:?}"),
+    }
+    assert!(reading.facts.is_empty());
+    assert!(reading.faults.is_empty());
+    assert!(reading.prose.is_empty());
+}
+
+/// Pass shows: non-object `limits:` values become one question that names limits and
+/// a JSON object once, without repeating `JSON object of limits` or nesting
+/// parentheticals, and leave limits unset.
+/// Planted fault: wrapping the serde expectation in the limits phrase twice or
+/// nesting parse_json_exact parentheses in the diagnostic.
+#[test]
+fn non_object_limits_name_limits_and_a_json_object_once() {
+    for body in ["[]", "null", "42"] {
+        let line = format!("limits: {body}");
+        let reading = read(&line);
+        let q = one_question(&reading);
+        assert_eq!(q.line, 1);
+        assert_eq!(q.text, line);
+        assert!(reading.fields.limits.is_none(), "body: {body}");
+        assert!(q.missing.contains("limits"), "{:?}", q.missing);
+        assert_eq!(
+            q.missing.matches("JSON object").count(),
+            1,
+            "body {body}: {:?}",
+            q.missing
+        );
+        assert_eq!(
+            q.missing.matches("JSON object of limits").count(),
+            0,
+            "body {body}: {:?}",
+            q.missing
+        );
+        assert!(!q.missing.contains("(("), "body {body}: {:?}", q.missing);
+        assert!(
+            !q.missing.contains("valid JSON ("),
+            "body {body}: {:?}",
+            q.missing
+        );
+    }
+}
+
+/// Pass shows: a reserved example test name reuses the shared name check, so its
+/// question carries the `example test header` prefix and reserved-word wording, and
+/// an empty test name is rejected the same way.
+/// Planted fault: duplicating name rules in the test-header parser or dropping the
+/// example-test header context from reserved-name questions.
+#[test]
+fn example_test_header_reuses_name_checks_and_reports_reserved_names() {
+    let reading = read("example test unchanged: \"a.rs\" \"t\"\n");
+    let q = one_question(&reading);
+    assert_eq!(q.line, 1);
+    assert!(
+        q.missing.contains("example test header") && q.missing.contains("reserved"),
+        "{:?}",
+        q.missing
+    );
+    assert!(reading.examples.is_empty());
+
+    let reading = read("example test  : \"a.rs\" \"t\"\n");
+    let q = one_question(&reading);
+    assert_eq!(q.line, 1);
+    assert!(
+        q.missing.contains("example test header") && q.missing.contains("name"),
+        "{:?}",
+        q.missing
+    );
+    assert!(reading.examples.is_empty());
+}
+
+/// Pass shows: call and run candidate scanning share one precedence policy — when
+/// no candidate parses, the last candidate's error is reported, so run's deeper
+/// `prints or exits`/`JSON` diagnosis wins over an earlier candidate's arrow error
+/// and call keeps its missing arrow/result/returns-or-raises wording.
+/// Planted fault: returning an earlier candidate's generic error or dropping the
+/// descriptive missing-part wording for call or run.
+#[test]
+fn candidate_scanning_precedence_is_pinned() {
+    let reading = read("example: run a with input null with input null => yells 1");
+    let q = one_question(&reading);
+    assert!(q.missing.contains("prints or exits"), "{:?}", q.missing);
+    assert!(!q.missing.contains("arrow"), "{:?}", q.missing);
+    assert!(reading.examples.is_empty());
+
+    let reading = read("example: run a with input null with input => prints 1");
+    let q = one_question(&reading);
+    assert!(q.missing.contains("JSON"), "{:?}", q.missing);
+    assert!(!q.missing.contains("arrow"), "{:?}", q.missing);
+    assert!(reading.examples.is_empty());
+
+    for (line, needle) in [
+        ("example f: call f with 1 returns 2", "arrow"),
+        ("example f: call f with 1 => returns", "result"),
+        ("example f: call f with 1 => raises", "result"),
+        ("example f: call f with 1 => throws x", "returns or raises"),
+    ] {
+        let reading = read(line);
+        let q = one_question(&reading);
+        assert!(
+            q.missing.contains(needle),
+            "line {line:?}: missing {:?} should contain {needle:?}",
+            q.missing
+        );
+        assert!(reading.examples.is_empty(), "line: {line}");
+    }
 }
