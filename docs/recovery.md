@@ -39,7 +39,7 @@ For an uncertain request, use only one of the following operations, whichever ap
 * `atlas-kernel receipt "$STATE" < original.ndjson` accepts the original response with the same request, host, model, session, usage and body fields.
 * `atlas-kernel quota-refusal "$STATE" proof.json` accepts the request, host, model, executed=false, charged_tokens=0 and evidence fields. request and evidence are 32-byte JSON arrays. evidence must refer to unique proof that the host has verified. Rust checks that the values match, while the host itself is responsible for the truthfulness of its claim. An HTTP 429 or a timeout alone is not sufficient. Such a proof is accepted however many came before it, because it only settles the account. Only another attempt is limited. One call is sent at most four times. resume gives every new attempt a new ID. When the fourth attempt is refused as well, the run ends with the phase refused, and resume stops with the reason before anything is sent. If another call of the group is still open, the phase stays uncertain until its receipt or proof arrives. The phases unusable and overrun also go before refused. The refused call is listed under refused in every case.
 
-If no evidence can be found, keep the old state and verify the cost with the host. Starting again in another directory is new work and creates additional cost. This release does not include automatic import of old Python sessions, recovery of a corrupted record from a backup copy or migration between versions.
+If no evidence can be found, keep the old state and verify the cost with the host. Starting again in another directory is new work and creates additional cost. This release does not include automatic import of old Python sessions, recovery of a corrupted record from a backup copy or migration of other checkpoint formats. The single one-time rewrite from format version 1 to version 2 is described below.
 
 ## Trust and storage
 
@@ -61,3 +61,28 @@ python3 -I tools/check_recovery.py "${CARGO_TARGET_DIR:-target}/debug/examples/a
 ```
 
 PROJECT must be a clean atlas-orchestrator checkout at d66321e6041818658060c9a20f03aeaf040b6032. The same Linux isolation environment as for the Weave tests is required.
+
+## Downgrades after a fourth refusal (S8)
+
+A build before PR #70 can retry a position with four proofs if it originally
+created that run and a later build accepted the fourth proof. Pinning alone
+does not stop that original executable.
+
+The fourth proof and checkpoint version 2 are saved together. The old reader
+refuses version 2 as a damaged checkpoint before dispatch. A new reader still
+accepts version 1. On the first validated open of a version 1 record containing
+an exhausted position it writes version 2, advancing the generation and head
+once. Read status with the updated executable before resuming such a run.
+Preserve the new head for subsequent checks. Earlier readers cannot settle
+other pending calls in the upgraded record. Use the updated reader for them.
+
+An old executable with an untouched old file or a restored backup cannot be
+stopped by this change. Do not use older builds to resume those records.
+If a fifth request already went out, reconcile its actual usage. Upgrading
+cannot retract an earlier dispatch.
+
+Measured offline with a counting worker and the reader at 2ef7b12. After the
+fourth proof on the previous format the old worker ran once more. With the
+new proof writer, and separately after upgrading an exhausted version 1
+record, the same old reader refused before calling the worker. No provider
+was contacted.

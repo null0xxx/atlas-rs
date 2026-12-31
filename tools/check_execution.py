@@ -135,9 +135,12 @@ finally:
             if group.exists() and int((group/"pids.current").read_text())>=5:break
             time.sleep(.01)
         require(group.is_dir(),"service did not start")
-        scratch=Path("/tmp")/unit.removesuffix(".service")
+        scratch=Path(f"/tmp/atlas-rs-copies-{os.getuid()}")/unit.removesuffix(".service")
         original=scratch.lstat()
         require(original.st_uid==os.getuid() and original.st_mode&0o077==0,"snapshot privacy")
+        folder=scratch.parent.lstat()
+        require(folder.st_uid==os.getuid() and folder.st_mode&0o777==0o700,"folder privacy")
+        require(scratch.with_name(scratch.name+".record").is_file(),"snapshot record")
         start=time.monotonic()
         owner.kill()
         owner.communicate(timeout=4)
@@ -149,6 +152,7 @@ finally:
         subprocess.run(["systemctl","--user","reset-failed",unit],capture_output=True,timeout=4)
         if scratch.exists() and os.path.samestat(original,scratch.lstat()):
             shutil.rmtree(scratch)
+            scratch.with_name(scratch.name+".record").unlink()
     finally:
         if owner.poll() is None:owner.communicate(timeout=12)
 print(json.dumps({"after_supervisor_kill_empty_seconds":elapsed,"runs":rows,"outside_link":"refused","concurrent_invocation":"refused"},indent=2,sort_keys=True))

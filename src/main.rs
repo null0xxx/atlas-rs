@@ -39,19 +39,14 @@ fn owner() -> Result<String, String> {
 }
 #[cfg(target_os = "linux")]
 fn checkpoint(dir: &str) -> Result<atlas_kernel::recovery::Store, String> {
-    let s = atlas_kernel::recovery::Store::open(std::path::Path::new(dir), &owner()?)?;
-    if let Some(expected) = std::env::var_os("ATLAS_EXPECT_HEAD") {
-        let head = s
-            .head()
-            .0
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect::<String>();
-        if expected.to_str() != Some(head.as_str()) {
-            return Err("checkpoint head mismatch".into());
-        }
-    }
-    Ok(s)
+    let expected = std::env::var_os("ATLAS_EXPECT_HEAD")
+        .map(|s| s.into_string().map_err(|_| "checkpoint head mismatch"))
+        .transpose()?;
+    atlas_kernel::recovery::Store::open_pinned(
+        std::path::Path::new(dir),
+        &owner()?,
+        expected.as_deref(),
+    )
 }
 #[cfg(target_os = "linux")]
 use atlas_kernel::{agents, context, router, skills};

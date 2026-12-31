@@ -3,6 +3,7 @@
 A local stand-in replaces the Claude CLI, so no provider is contacted. Runs share one
 worker pool and therefore execute one after another.
 Usage: check_schedule.py KERNEL ATLAS_V5 [graphs|conflict|interrupt|single|workspace|joint|independent ...]"""
+import atexit
 import hashlib
 import json
 import os
@@ -195,6 +196,11 @@ def interrupt(kernel, tmp):
                 critics=killed(kernel, tmp, 'critics', critic, 5, ['CodeQualityCritic', 'SecurityCritic']))
 
 
+def copies():
+    """Private project copies and their records."""
+    return set(Path(f'/tmp/atlas-rs-copies-{os.getuid()}').glob('atlas-rs-snapshot*'))
+
+
 def killed(kernel, tmp, name, delay, answered, slow):
     folder, source, task, job, out = graph(kernel, tmp, name, [[], []], delay, 'parallel')
     state, cli = out/'state', folder/'cli'
@@ -203,7 +209,7 @@ def killed(kernel, tmp, name, delay, answered, slow):
     def status():
         return account(json.loads(subprocess.check_output([kernel, 'status', state])))
 
-    before = set(Path('/tmp').glob('atlas-rs-snapshot*'))
+    before = copies()
     with (out/'first').open('wb') as sink:
         child = subprocess.Popen([kernel, 'local-start', *args], stdout=sink, stderr=sink)
         try:
@@ -214,8 +220,15 @@ def killed(kernel, tmp, name, delay, answered, slow):
         finally:
             child.kill()
             child.wait()
-    left = [p for p in Path('/tmp').glob('atlas-rs-snapshot*') if p not in before]
+    kept = copies()-before
+    left = [p for p in kept if p.is_dir()]
     assert left, 'expected abandoned snapshots'
+    assert kept == {*left, *(p.with_name(p.name+'.record') for p in left)}, 'copy without a record'
+    # A folder that only has a similar name belongs to someone else, however old it is.
+    foreign = Path(tempfile.mkdtemp(prefix='atlas-rs-snapshot', dir='/tmp'))
+    atexit.register(shutil.rmtree, foreign, ignore_errors=True)
+    (foreign/'work').touch()
+    os.utime(foreign, (0, 0))
     for path in left:
         os.utime(path, (0, 0))
     stopped = status()
@@ -249,7 +262,8 @@ def killed(kernel, tmp, name, delay, answered, slow):
     assert status()['confirmed_tokens'] == 3*(answered+len(slow))
     final = resume()
     assert final.returncode == 0, final.stderr[-400:]
-    assert not [p for p in left if p.exists()], 'abandoned snapshots kept'
+    assert not [p for p in kept if p.exists()], 'abandoned snapshots kept'
+    assert (foreign/'work').exists(), 'foreign folder removed'
     card = json.loads(final.stdout)
     log = calls(cli)
     assert card['result']['phase'] == 'Ready' and len(log) == len({c['prompt'] for c in log}) == 8
