@@ -61,7 +61,7 @@ Each change of state is a new comment with one of these first lines and the same
 
 - **One at a time.** Each worker has one ticket in `Claim`. `Review` and `Blocked` do not count.
 - **Three days.** A `Claim` or `Blocked` with no new comment and no push for three days has lapsed, together with its files. The next worker says in the new claim whose work they take over, and builds on what exists. `Review` does not lapse while its pull request is open, and ends when that is merged or closed.
-- **One writer for each file.** Files in a claim or an open pull request belong to its worker. If you need one of them, ask there and agree to wait or to build on that branch. Without an answer in three days, build on that branch, or ask the owner if you cannot. A file missing from your claim is added by a new comment before you edit it.
+- **One writer for each file.** Files in a claim or an open pull request belong to its worker. If you need one of them, ask there and agree to wait or to build on that branch. Without an answer in three days, build on that branch, or ask the owner if you cannot. A file missing from your claim is added by a new comment before you edit it. It counts from the time of that comment, so check it again as in step 3.
 - **An overlap** is settled by the two workers on the ticket with the earlier claim. If they do not agree, the owner decides.
 
 ## Handing over
