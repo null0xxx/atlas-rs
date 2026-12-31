@@ -68,7 +68,7 @@ Each change of state is a new comment with one of these first lines and the same
 
 1. Open a pull request, one for each ticket or part. Say what was measured, what is unknown and what did not run. Merging a pull request closes a ticket whose number follows "Closes", so write "Part of #N" while anything on the ticket remains open.
 2. A reviewer who did not write the change tries to refute it. After repairs, a fresh reviewer reads the repaired version. A new session that saw neither the writing nor the earlier review is fresh. Say on the pull request who reviewed which commit.
-3. GitHub checks every branch pushed here and every pull request, also one from a fork. A new helper's run may wait until the owner allows it. For a fork, read the code before you allow a run or run it yourself, above all changes under `.github/`. Without a finished run, the reviewer runs the checks named in AGENTS.md on that commit and reports the result.
+3. GitHub checks every branch pushed here and every pull request without a merge conflict, also one from a fork. A new helper's run may wait until the owner allows it. For a fork, read the code before you allow a run or run it yourself, above all changes under `.github/`. Without a finished run, or when a fork changes anything under `.github/` and so could turn its own run green, the reviewer runs the checks named in AGENTS.md on that commit and reports the result.
 4. Post `Review:` on the ticket. The owner decides every merge into `master`.
 
 ## What a comment can decide
