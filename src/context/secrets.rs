@@ -192,11 +192,15 @@ impl Needle {
             if self.base64.is_some() && done > 0 {
                 // Encoded text is often broken into lines.
                 for i in 0..at.len() {
-                    let after = line_break(text, at[i], next);
-                    if after > at[i] {
-                        at.push(after);
+                    for plus in [false, true] {
+                        let after = line_break(text, at[i], plus, next);
+                        if after > at[i] {
+                            at.push(after);
+                        }
                     }
                 }
+                at.sort_unstable();
+                at.dedup();
             }
             next.clear();
             for &from in at.iter() {
@@ -233,17 +237,25 @@ impl Needle {
         let start = if before {
             // A line break before the place is looked at first: its last sign may itself
             // look like a letter.
-            let line = line_break_before(text, start, next);
-            match letter_before(text, line, next) {
-                len if len > 0 && line < start => line - len,
-                _ => start - letter_before(text, start, next),
-            }
+            let behind = [true, false].into_iter().find_map(|plus| {
+                let line = line_break_before(text, start, plus, next);
+                match letter_before(text, line, next) {
+                    len if len > 0 && line < start => Some(line - len),
+                    _ => None,
+                }
+            });
+            behind.unwrap_or_else(|| start - letter_before(text, start, next))
         } else {
             start
         };
         let mut end = end;
         if after && !cut {
-            let line = line_break(text, end, next);
+            // Behind a line break, and first behind an indent of plus signs.
+            let far = line_break(text, end, true, next);
+            let line = match line_break(text, end, false, next) {
+                near if one_of(text, far, LETTERS, next) == far => near,
+                _ => far,
+            };
             end = match one_of(text, end, LETTERS, next) {
                 same if same == end && one_of(text, line, LETTERS, next) > line => {
                     one_of(text, line, LETTERS, next)
@@ -274,14 +286,18 @@ const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
 
 /// The position after a line break that begins at `at`, and after the spaces and tabs
 /// that indent the next line, each in any form. `at` itself if there is none.
-fn line_break(text: &[u8], at: usize, ends: &mut Vec<usize>) -> usize {
+///
+/// A plus sign is a letter of Base64, and in a form of a web page it is a space. With
+/// `plus` it counts as an indent, and only behind a break written with a percent sign,
+/// since only such a text can be a form.
+fn line_break(text: &[u8], at: usize, plus: bool, ends: &mut Vec<usize>) -> usize {
     ends.clear();
     forms(text, at, '\n', ends);
     let Some(mut end) = ends.iter().copied().max() else {
         return at;
     };
-    // A plus sign is a form of a space, but here it is a letter of Base64.
-    while text.get(end) != Some(&b'+') {
+    let plus = plus && text[at] == b'%';
+    while plus || text.get(end) != Some(&b'+') {
         match one_of(text, end, b" \t", ends) {
             same if same == end => break,
             further => end = further,
@@ -291,10 +307,10 @@ fn line_break(text: &[u8], at: usize, ends: &mut Vec<usize>) -> usize {
 }
 
 /// Where the line break begins that ends at `end`, together with its indent. `end` itself
-/// if there is none.
-fn line_break_before(text: &[u8], end: usize, ends: &mut Vec<usize>) -> usize {
+/// if there is none. `plus` as in `line_break`.
+fn line_break_before(text: &[u8], end: usize, plus: bool, ends: &mut Vec<usize>) -> usize {
     let mut line = end;
-    while line > 0 && text[line - 1] != b'+' {
+    while line > 0 && (plus || text[line - 1] != b'+') {
         match one_before(text, line, b" \t", 11, ends) {
             0 => break,
             len => line -= len,
@@ -303,6 +319,7 @@ fn line_break_before(text: &[u8], end: usize, ends: &mut Vec<usize>) -> usize {
     // A carriage return and a line feed, each in its longest form, take 22 bytes.
     match one_before(text, line, b"\n", 22, ends) {
         0 => end,
+        len if plus && text[line - len] != b'%' => end,
         len => line - len,
     }
 }

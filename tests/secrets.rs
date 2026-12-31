@@ -708,8 +708,34 @@ fn a_line_break_inside_base64_is_known_in_every_form() {
         ),
         format!("key=dXNlcj{MARK}{rest}")
     );
-    // A plus sign after a break is a letter of Base64 and no indent: "??>>??>>" broken
-    // after four letters.
+    // In a form of a web page an indent is written with plus signs.
+    for (value, encoded, cleaned) in [
+        (PASSWORD, "aHVudGVy%0A++Mi1QYTU1", MARK.to_owned()),
+        (PASSWORD, "aHVudGVy%0D%0A+Mi1QYTU1", MARK.to_owned()),
+        // "user:" before the value: the shared letter stands before the break.
+        (
+            PASSWORD,
+            "dXNlcjp%0A++odW50ZXIyLVBhNTU=",
+            format!("dXNlcj{MARK}"),
+        ),
+        // "u" before the value and "tail" after it: a shared letter stands behind the break.
+        (
+            PASSWORD,
+            "dWh1bnRlcjItUGE1N%0A++XRhaWw=",
+            format!("d{MARK}RhaWw="),
+        ),
+        // A plus sign that is a letter, in a text that escapes line breaks and no plus.
+        ("??>>??>>", "Pz8%0A+Pj8/Pj4=", MARK.to_owned()),
+    ] {
+        assert_eq!(
+            clean(&[value], &format!("key={encoded}{rest}")),
+            format!("key={cleaned}{rest}"),
+            "{encoded:?}"
+        );
+    }
+    // Behind a break that is written as it is, a plus sign is a letter of Base64 and no
+    // indent. The first text has one plus sign too many and is another text. The second
+    // is "??>>??>>" broken after three letters.
     assert_eq!(
         clean(&["??>>??>>"], &format!("key=Pz8+\n+Pj8/Pj4={rest}")),
         format!("key=Pz8+\n+Pj8/Pj4={rest}")
