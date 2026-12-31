@@ -1,12 +1,17 @@
 name: Checks
 
-# The commands of AGENTS.md on every pushed branch. A green run shows that on GitHub's machine
-# this commit is formatted, its tests pass and Clippy finds nothing. It shows nothing about the
-# extended audit, the sandbox or live calls, which run on the owner's computer. A commit without
-# a run, for example after "[skip ci]" or below the tip of a push, was not checked at all.
+# The commands of AGENTS.md on every pushed branch and every pull request. A green run shows that
+# on GitHub's machine this commit is formatted, its tests pass and Clippy finds nothing. It shows
+# nothing about the extended audit, the sandbox or live calls, which run on the owner's computer.
+# A commit without a run, for example after "[skip ci]" or below the tip of a push, was not
+# checked at all.
 on:
   push:
     branches: ["**"]
+  # Checks the pull request as merged into its base, also one from a fork. Such code is untrusted:
+  # this event gives it a read-only token and no secrets. Never use pull_request_target here, which
+  # would run it with the rights of this repository.
+  pull_request:
 
 # Read the code and nothing else. Add no secret here: without one, no provider can be called.
 permissions:
