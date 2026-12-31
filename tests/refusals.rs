@@ -78,6 +78,26 @@ impl Run {
     fn status(&self) -> Value {
         self.open().status()
     }
+    fn checkpoint(&self) -> Value {
+        let bytes = std::fs::read(self.root.path().join("state/checkpoint.json")).unwrap();
+        serde_json::from_slice(&bytes).unwrap()
+    }
+    /// Rewrites an exhausted record in the exact wire format that builds before #70 accepted.
+    fn as_legacy_version_one(&self) -> Id {
+        let path = self.root.path().join("state/checkpoint.json");
+        let text = std::fs::read_to_string(&path).unwrap();
+        let (_, state) = text.split_once("\"state\":").unwrap();
+        let state = state.strip_suffix('}').unwrap();
+        assert!(state.starts_with("{\"version\":2"), "{state}");
+        let state = state.replacen("\"version\":2", "\"version\":1", 1);
+        let head = Id::digest(format!("atlas-kernel/v1\0{state}").as_bytes());
+        let legacy = format!(
+            "{{\"head\":{},\"state\":{state}}}",
+            serde_json::to_string(&head).unwrap()
+        );
+        std::fs::write(&path, &legacy).unwrap();
+        head
+    }
     fn sent(&self) -> usize {
         self.sent.load(Ordering::SeqCst)
     }
@@ -114,6 +134,20 @@ impl Run {
         self.open().quota_refusal(proof).unwrap();
     }
 }
+fn hex(id: Id) -> String {
+    id.0.iter().map(|b| format!("{b:02x}")).collect()
+}
+/// The pre-#70 reader accepted only version 1 and had no exhausted-call check.
+/// Returning `Ok` means it would reserve and send a fifth request.
+fn pre_70_would_resume(run: &Run) -> Result<(), String> {
+    let bytes = std::fs::read(run.root.path().join("state/checkpoint.json")).unwrap();
+    let frame: Value = serde_json::from_slice(&bytes).map_err(|_| "unreadable checkpoint")?;
+    if frame["state"]["version"] != 1 {
+        return Err("damaged checkpoint".into());
+    }
+    run.sent.fetch_add(1, Ordering::SeqCst);
+    Ok(())
+}
 #[test]
 fn the_fourth_refusal_is_accepted_and_no_fifth_attempt_starts() {
     let run = Run::new();
@@ -137,6 +171,197 @@ fn the_fourth_refusal_is_accepted_and_no_fifth_attempt_starts() {
     assert!(reason.starts_with("no attempt left"), "{reason}");
     assert_eq!(run.sent(), 4);
     assert_eq!(run.status(), ended);
+}
+#[test]
+fn the_fourth_proof_writes_the_version_fence_with_its_accounting() {
+    let run = Run::new();
+    for n in 1..=4 {
+        run.attempt(1, 0).unwrap();
+        assert_eq!(run.sent(), usize::from(n));
+        run.refuse(n);
+        let frame = run.checkpoint();
+        assert_eq!(frame["state"]["version"], if n == 4 { 2 } else { 1 });
+        assert_eq!(run.status()["confirmed_no_charge"], n);
+    }
+    let ended = run.status();
+    assert_eq!(ended["phase"], "refused");
+    assert_eq!(ended["confirmed_no_charge"], 4);
+    assert_eq!(ended["charged_tokens"], "0");
+    assert_eq!(ended["pending"], json!([]));
+    let refused = ended["refused"].as_array().unwrap();
+    assert_eq!(refused.len(), 1);
+    assert_eq!(
+        refused[0]["reason"],
+        "refused 4 times without being carried out, no attempt is left"
+    );
+    let frame = run.checkpoint();
+    assert_eq!(frame["state"]["version"], 2);
+    assert_eq!(
+        refused[0]["request"],
+        frame["state"]["entries"][0]["original"]
+    );
+    assert_eq!(
+        frame["state"]["entries"][0]["refusals"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    assert_eq!(run.sent(), 4);
+}
+#[test]
+fn a_pre_70_reader_refuses_the_fourth_proof_before_a_fifth_dispatch() {
+    let run = Run::new();
+    // A run created before #70 kept its first three proofs in version 1.
+    for n in 1..=3 {
+        run.attempt(1, 0).unwrap();
+        run.refuse(n);
+        assert_eq!(run.checkpoint()["state"]["version"], 1);
+    }
+    // A build with #70 accepts the fourth proof and publishes the fence with it.
+    run.attempt(1, 0).unwrap();
+    run.refuse(4);
+    assert_eq!(run.checkpoint()["state"]["version"], 2);
+    let before = run.sent();
+    assert_eq!(pre_70_would_resume(&run), Err("damaged checkpoint".into()));
+    assert_eq!(
+        run.sent(),
+        before,
+        "the old build dispatched a fifth request"
+    );
+    // The current build also refuses before any dispatch.
+    let reason = run.attempt(1, 0).unwrap_err();
+    assert!(reason.starts_with("no attempt left"), "{reason}");
+    assert_eq!(run.sent(), 4);
+    let ended = run.status();
+    assert_eq!(ended["phase"], "refused");
+    assert_eq!(ended["confirmed_no_charge"], 4);
+    assert_eq!(ended["charged_tokens"], "0");
+    assert_eq!(ended["pending"], json!([]));
+    assert_eq!(
+        ended["refused"][0]["request"],
+        run.checkpoint()["state"]["entries"][0]["original"]
+    );
+}
+#[test]
+fn a_validated_open_upgrades_an_exhausted_version_one_record_once() {
+    let run = Run::new();
+    for n in 1..=4 {
+        run.attempt(1, 0).unwrap();
+        run.refuse(n);
+    }
+    let legacy_head = run.as_legacy_version_one();
+    let state = run.root.path().join("state");
+    let before = run.checkpoint();
+    let before_generation = before["state"]["generation"].as_u64().unwrap();
+    let status = Store::open(&state, "owner").unwrap().status();
+    let upgraded = run.checkpoint();
+    assert_eq!(upgraded["state"]["version"], 2);
+    assert_eq!(upgraded["state"]["previous"], json!(legacy_head));
+    assert_eq!(upgraded["state"]["generation"], before_generation + 1);
+    assert_ne!(status["head"], json!(legacy_head));
+    assert_eq!(status["phase"], "refused");
+    assert_eq!(status["confirmed_no_charge"], 4);
+    assert_eq!(status["charged_tokens"], "0");
+    assert_eq!(status["pending"], json!([]));
+    let refused = status["refused"].as_array().unwrap();
+    assert_eq!(refused.len(), 1);
+    assert_eq!(
+        refused[0]["request"],
+        upgraded["state"]["entries"][0]["original"]
+    );
+    assert_eq!(
+        upgraded["state"]["entries"][0]["refusals"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    // Another open of the already upgraded record does not move the head again.
+    let reopened = Store::open(&state, "owner").unwrap().status();
+    assert_eq!(reopened, status);
+    assert_eq!(run.checkpoint(), upgraded);
+    // The old reader now refuses before calling any worker.
+    let before_sent = run.sent();
+    assert_eq!(pre_70_would_resume(&run), Err("damaged checkpoint".into()));
+    assert_eq!(run.sent(), before_sent);
+    let reason = run.attempt(1, 0).unwrap_err();
+    assert!(reason.starts_with("no attempt left"), "{reason}");
+    assert_eq!(run.sent(), 4);
+    assert_eq!(run.status(), status);
+}
+#[test]
+fn the_cli_validates_the_expected_head_before_upgrading_a_legacy_record() {
+    let run = Run::new();
+    for n in 1..=4 {
+        run.attempt(1, 0).unwrap();
+        run.refuse(n);
+    }
+    let legacy_head = run.as_legacy_version_one();
+    let path = run.root.path().join("state/checkpoint.json");
+    let legacy = std::fs::read(&path).unwrap();
+    let atlas = |args: &[&str], pin: &str| {
+        Command::new(env!("CARGO_BIN_EXE_atlas-kernel"))
+            .args(args)
+            .current_dir(run.root.path())
+            .env("ATLAS_RECOVERY_OWNER", "owner")
+            .env("ATLAS_EXPECT_HEAD", pin)
+            .output()
+            .unwrap()
+    };
+    let stale = atlas(&["status", "state"], &"0".repeat(64));
+    assert_eq!(stale.status.code(), Some(2));
+    assert!(stale.stdout.is_empty());
+    assert!(
+        stale.stderr.starts_with(b"checkpoint head mismatch"),
+        "{stale:?}"
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), legacy);
+    let valid = atlas(&["status", "state"], &hex(legacy_head));
+    assert!(valid.status.success(), "{valid:?}");
+    let upgraded: Value = serde_json::from_slice(&valid.stdout).unwrap();
+    assert_eq!(upgraded["phase"], "refused");
+    assert_eq!(upgraded["confirmed_no_charge"], 4);
+    assert_eq!(upgraded["charged_tokens"], "0");
+    assert_eq!(upgraded["pending"], json!([]));
+    let after_valid = run.checkpoint();
+    assert_eq!(after_valid["state"]["version"], 2);
+    assert_eq!(after_valid["state"]["previous"], json!(legacy_head));
+    assert_ne!(upgraded["head"], json!(legacy_head));
+    let new_head: Id = serde_json::from_value(upgraded["head"].clone()).unwrap();
+    let again = atlas(&["status", "state"], &hex(new_head));
+    assert!(again.status.success(), "{again:?}");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&again.stdout).unwrap(),
+        upgraded
+    );
+    assert_eq!(run.checkpoint(), after_valid);
+    let old = atlas(&["status", "state"], &hex(legacy_head));
+    assert_eq!(old.status.code(), Some(2));
+    assert!(old.stderr.starts_with(b"checkpoint head mismatch"));
+    assert_eq!(run.status(), upgraded);
+}
+#[test]
+fn an_unexhausted_version_one_record_stays_readable_without_upgrade() {
+    let run = Run::new();
+    run.attempt(1, 0).unwrap();
+    run.refuse(1);
+    let before = run.checkpoint();
+    assert_eq!(before["state"]["version"], 1);
+    let status = run.status();
+    assert_eq!(run.checkpoint(), before);
+    assert_eq!(status["phase"], "paused");
+    assert_eq!(status["confirmed_no_charge"], 1);
+    assert_eq!(status["charged_tokens"], "0");
+    assert_eq!(status["answered"], 0);
+    assert_eq!(status["pending"], json!([]));
+    // The call can still be answered and the run continues in its old format.
+    run.attempt(1, 1).unwrap();
+    let answered = run.status();
+    assert_eq!(answered["phase"], "open");
+    assert_eq!(answered["answered"], 1);
+    assert_eq!(answered["confirmed_no_charge"], 1);
+    assert_eq!(run.checkpoint()["state"]["version"], 1);
 }
 #[test]
 fn an_answer_to_the_last_attempt_still_continues_the_run() {

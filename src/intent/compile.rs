@@ -9,6 +9,8 @@ const TYPED: &str = "    def typed(self, value):
             return [self.typed(item) for item in value]
         if type(value) is dict:
             return {key: (type(key), self.typed(item)) for key, item in value.items()}
+        if type(value) is float:
+            return float, value.hex()
         return type(value), value
 ";
 /// Valid JSON without the blanks between its parts. Everything else stays as written.
@@ -163,13 +165,13 @@ fn examples(
         r.criterion.push_str(&format!("\n{line}"));
         // Transport example values exclusively as data. No Python expression interpolation.
         let data = hex(payload.as_bytes());
-        // A single value needs no more than its own type and equality.
-        let nested = expected.is_array() || expected.is_object();
-        if nested && !r.regression.contains(TYPED) {
+        // Python equality loses the sign of floating-point zero.
+        let typed = expected.is_array() || expected.is_object() || expected.is_f64();
+        if typed && !r.regression.contains(TYPED) {
             r.regression.push_str(TYPED);
         }
         r.regression.push_str(&format!("    def test_case_{i}(self):\n        args, expected = json.loads(bytes.fromhex('{data}'))\n        actual = subject(*args)\n        self.assertIs(type(actual), type(expected))\n        self.assertEqual(actual, expected)\n"));
-        if nested {
+        if typed {
             // Runs last. A cyclic result has already failed, so `typed` cannot recurse forever.
             r.regression
                 .push_str("        self.assertEqual(self.typed(actual), self.typed(expected))\n");
