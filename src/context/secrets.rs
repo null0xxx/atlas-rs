@@ -113,7 +113,9 @@ impl Secrets {
     /// removed together with the rest of the text wherever it breaks off fewer than 24
     /// bytes before the end, also if the rest is something else. In Base64 a line break
     /// counts as the bytes that were encoded, and a text that differs from the value only
-    /// in the bits of a letter that it shares with a neighbour is removed too.
+    /// in the bits of a letter that it shares with a neighbour is removed too. Next to
+    /// a line break written with a percent sign and followed by plus signs, one letter of
+    /// the neighbour may be removed as well, since a plus sign is an indent or a letter.
     ///
     /// Not found:
     /// - a value split over two texts, cut off anywhere but at the end, or shortened with
@@ -250,26 +252,27 @@ impl Needle {
         };
         let mut end = end;
         if after && !cut {
-            // Behind a line break, and first behind an indent of plus signs.
+            // The shared letter stands directly behind the place, or behind a line break
+            // and its indent. A plus sign there is tried as an indent first (`far`) and
+            // as the letter itself second (`near`).
             let far = line_break(text, end, true, next);
-            let line = match line_break(text, end, false, next) {
-                near if one_of(text, far, LETTERS, next) == far => near,
-                _ => far,
+            let near = line_break(text, end, false, next);
+            // The end of the text cut the shared letter off inside its own form.
+            let cut_at = |at: usize| {
+                text.len() - at < NEAR_END && matches!(text[at..], [b'%' | b'\\' | b'&', ..])
             };
-            end = match one_of(text, end, LETTERS, next) {
-                same if same == end && one_of(text, line, LETTERS, next) > line => {
-                    one_of(text, line, LETTERS, next)
-                }
-                // The end of the text cut the shared letter off inside its own form.
-                same if same == end
-                    && [end, line].iter().any(|&at| {
-                        text.len() - at < NEAR_END
-                            && matches!(text[at..], [b'%' | b'\\' | b'&', ..])
-                    }) =>
-                {
-                    text.len()
-                }
-                other => other,
+            let letter = [end, far]
+                .into_iter()
+                .map(|at| (at, one_of(text, at, LETTERS, next)))
+                .find(|(at, behind)| behind > at);
+            end = match letter {
+                Some((_, behind)) => behind,
+                None if cut_at(far) => text.len(),
+                None => match one_of(text, near, LETTERS, next) {
+                    behind if behind > near => behind,
+                    _ if cut_at(end) || cut_at(near) => text.len(),
+                    _ => end,
+                },
             };
             // Padding follows only a letter that was not filled.
             for _ in 0..2 {

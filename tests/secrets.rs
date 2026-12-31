@@ -758,6 +758,23 @@ fn a_line_break_inside_base64_is_known_in_every_form() {
         clean(&["secret?"], &format!("key=c2VjcmV0P%0A+\"{rest}")),
         format!("key={MARK}\"{rest}")
     );
+    // Next to a break with a percent sign a plus sign can be the shared letter or an
+    // indent, and the text does not say which. The larger place is removed: here the
+    // letter "a" before the break, and the letter "G" behind the plus sign.
+    assert_eq!(
+        clean(
+            &["\u{20ac}uro-geld"],
+            &format!("key=a%0A+KCrHVyby1nZWxk{rest}")
+        ),
+        format!("key={MARK}{rest}")
+    );
+    assert_eq!(
+        clean(&["secretc"], &format!("key=c2VjcmV0Y%0A+GDkA=={rest}")),
+        format!("key={MARK}DkA=={rest}")
+    );
+    // The shared letter cut off inside its own form, behind such an indent.
+    assert_eq!(clean(&["okey-12?"], "b2tleS0xMj%0A+%2"), MARK);
+    assert_eq!(clean(&["okey-12?"], "b2tleS0xMj%0D%0A++%2"), MARK);
     // The shared letter after, behind a line break and cut off inside its own form.
     assert_eq!(clean(&["okey-12?"], "b2tleS0xMj\n%2"), MARK);
     // The shared letter before as a numbered entity of nine bytes.
