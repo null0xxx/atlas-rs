@@ -76,8 +76,8 @@ fn of_two_overlapping_values_nothing_is_left() {
     );
 }
 
-/// Pass: the mark never forms a new value, and values next to each other give one mark each
-/// place. Refuses a remover whose output still contains a value.
+/// Pass: after the removal the value does not stand in this text, and values next to each
+/// other give one mark. Refuses a remover whose output still contains the value.
 #[test]
 fn the_cleaned_text_contains_no_value() {
     let text = "hunter2-Pa55hunter2-Pa55 hunhunter2-Pa55ter2-Pa55";
@@ -687,6 +687,39 @@ fn a_line_break_inside_base64_is_known_in_every_form() {
             "{encoded:?}"
         );
     }
+    // The indent is written in the form of the text around it. More than 24 bytes follow,
+    // so that nothing counts as cut off.
+    let rest = " and a rest of more than 24 bytes";
+    for encoded in [
+        r"aHVudGVy\n\tMi1QYTU1",
+        "aHVudGVy%0A%20%20Mi1QYTU1",
+        r"aHVudGVy\r\n\u0020\u0009Mi1QYTU1",
+    ] {
+        assert_eq!(
+            clean(&[PASSWORD], &format!("key={encoded}{rest}")),
+            format!("key={MARK}{rest}"),
+            "{encoded:?}"
+        );
+    }
+    assert_eq!(
+        clean(
+            &[PASSWORD],
+            &format!(r"key=dXNlcjp\n\todW50ZXIyLVBhNTU={rest}")
+        ),
+        format!("key=dXNlcj{MARK}{rest}")
+    );
+    // A plus sign after a break is a letter of Base64 and no indent: "??>>??>>" broken
+    // after four letters.
+    assert_eq!(
+        clean(&["??>>??>>"], &format!("key=Pz8+\n+Pj8/Pj4={rest}")),
+        format!("key=Pz8+\n+Pj8/Pj4={rest}")
+    );
+    assert_eq!(
+        clean(&["??>>??>>"], &format!("key=Pz8\n+Pj8/Pj4={rest}")),
+        format!("key={MARK}{rest}")
+    );
+    // The shared letter after, behind a line break and cut off inside its own form.
+    assert_eq!(clean(&["okey-12?"], "b2tleS0xMj\n%2"), MARK);
     // The shared letter before as a numbered entity of nine bytes.
     assert_eq!(
         clean(&["\u{10de}abcdef"], "a d&#x0002B;GDnmFiY2RlZg== b"),

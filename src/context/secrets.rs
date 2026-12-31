@@ -111,7 +111,9 @@ impl Secrets {
     /// A value that the end of the text cuts off is removed if at least `MIN_BYTES` of it
     /// are left, a line break counted as one. For this, such a beginning of a value is
     /// removed together with the rest of the text wherever it breaks off fewer than 24
-    /// bytes before the end, also if the rest is something else.
+    /// bytes before the end, also if the rest is something else. In Base64 a line break
+    /// counts as the bytes that were encoded, and a text that differs from the value only
+    /// in the bits of a letter that it shares with a neighbour is removed too.
     ///
     /// Not found:
     /// - a value split over two texts, cut off anywhere but at the end, or shortened with
@@ -248,8 +250,10 @@ impl Needle {
                 }
                 // The end of the text cut the shared letter off inside its own form.
                 same if same == end
-                    && text.len() - end < NEAR_END
-                    && matches!(text[end..], [b'%' | b'\\' | b'&', ..]) =>
+                    && [end, line].iter().any(|&at| {
+                        text.len() - at < NEAR_END
+                            && matches!(text[at..], [b'%' | b'\\' | b'&', ..])
+                    }) =>
                 {
                     text.len()
                 }
@@ -268,38 +272,60 @@ const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 /// The letters of both Base64 alphabets.
 const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/-_";
 
-/// The position after a line break that begins at `at`, in any form, and after the spaces
-/// and tabs that indent the next line. `at` itself if there is none.
+/// The position after a line break that begins at `at`, and after the spaces and tabs
+/// that indent the next line, each in any form. `at` itself if there is none.
 fn line_break(text: &[u8], at: usize, ends: &mut Vec<usize>) -> usize {
     ends.clear();
     forms(text, at, '\n', ends);
-    ends.iter().copied().max().map_or(at, |end| {
-        end + text[end..]
-            .iter()
-            .take_while(|b| matches!(b, b' ' | b'\t'))
-            .count()
-    })
+    let Some(mut end) = ends.iter().copied().max() else {
+        return at;
+    };
+    // A plus sign is a form of a space, but here it is a letter of Base64.
+    while text.get(end) != Some(&b'+') {
+        match one_of(text, end, b" \t", ends) {
+            same if same == end => break,
+            further => end = further,
+        }
+    }
+    end
 }
 
 /// Where the line break begins that ends at `end`, together with its indent. `end` itself
 /// if there is none.
 fn line_break_before(text: &[u8], end: usize, ends: &mut Vec<usize>) -> usize {
-    let indent = text[..end]
-        .iter()
-        .rev()
-        .take_while(|b| matches!(b, b' ' | b'\t'))
-        .count();
-    let line = end - indent;
+    let mut line = end;
+    while line > 0 && text[line - 1] != b'+' {
+        match one_before(text, line, b" \t", 11, ends) {
+            0 => break,
+            len => line -= len,
+        }
+    }
     // A carriage return and a line feed, each in its longest form, take 22 bytes.
-    (1..=22)
+    match one_before(text, line, b"\n", 22, ends) {
+        0 => end,
+        len => line - len,
+    }
+}
+
+/// How many bytes one of `letters` takes that ends at `end`, in its longest form of at most
+/// `longest` bytes. Zero if there is none.
+fn one_before(
+    text: &[u8],
+    end: usize,
+    letters: &[u8],
+    longest: usize,
+    ends: &mut Vec<usize>,
+) -> usize {
+    (1..=longest.min(end))
         .rev()
-        .filter(|&len| len <= line)
         .find(|&len| {
             ends.clear();
-            forms(text, line - len, '\n', ends);
-            ends.contains(&line)
+            for &letter in letters {
+                forms(text, end - len, letter.into(), ends);
+            }
+            ends.contains(&end)
         })
-        .map_or(end, |len| line - len)
+        .unwrap_or(0)
 }
 
 /// Where one of `letters` ends if it begins at `at` in any form, the longest one. `at`
@@ -316,17 +342,7 @@ fn one_of(text: &[u8], at: usize, letters: &[u8], ends: &mut Vec<usize>) -> usiz
 /// there is none.
 fn letter_before(text: &[u8], end: usize, ends: &mut Vec<usize>) -> usize {
     // No form of one ASCII letter is longer than a numbered entity of eleven bytes.
-    (1..=11)
-        .rev()
-        .filter(|&len| len <= end)
-        .find(|&len| {
-            ends.clear();
-            for &letter in LETTERS {
-                forms(text, end - len, letter.into(), ends);
-            }
-            ends.contains(&end)
-        })
-        .unwrap_or(0)
+    one_before(text, end, LETTERS, 11, ends)
 }
 
 /// Base64 in the standard alphabet, without padding.
