@@ -1,0 +1,12 @@
+def same(a, b):
+    if type(a) is not type(b):
+        return False
+    if type(a) in (type(None), bool, int, str, bytes):
+        return a == b
+    if type(a) is float:
+        return a.hex() == b.hex()
+    if type(a) in (list, tuple):
+        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    if type(a) is dict:
+        return len(a) == len(b) and all(any(same(k, l) and same(a[k], b[l]) for l in b) for k in a)
+    raise TypeError("this value cannot be compared strictly")

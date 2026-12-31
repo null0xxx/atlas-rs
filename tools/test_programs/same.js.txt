@@ -1,0 +1,19 @@
+const same = (a, b) => {
+  const { isProxy } = globalThis.process.getBuiltinModule('node:util').types;
+  if (isProxy(a) || isProxy(b)) return false;
+  const plain = x => typeof x !== 'object' || x === null;
+  if (plain(a) || plain(b)) return Object.is(a, b);
+  const kind = x => {
+    const p = Object.getPrototypeOf(x), name = p && Object.hasOwn(p, 'constructor') && p.constructor.name;
+    const native = type => name === type && p.constructor.prototype === p &&
+      Function.prototype.toString.call(p.constructor) === Function.prototype.toString.call(globalThis[type]);
+    if (Array.isArray(x) && Array.isArray(p) && native('Array')) return 'list';
+    return native('Object') && Object.getPrototypeOf(p) === null && Object.prototype.toString.call(x) === '[object Object]' ? 'object' : 'other';
+  };
+  if (kind(a) !== kind(b)) return false;
+  if (kind(a) === 'other') throw new TypeError('this value cannot be compared strictly');
+  const at = (x, k) => Object.getOwnPropertyDescriptor(x, k) ?? {};
+  const keys = Reflect.ownKeys(a);
+  return keys.length === Reflect.ownKeys(b).length && keys.every(k => 'value' in at(a, k) && 'value' in at(b, k)
+    && at(a, k).enumerable === at(b, k).enumerable && same(at(a, k).value, at(b, k).value));
+};
