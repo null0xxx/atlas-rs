@@ -90,7 +90,11 @@ pub struct Context {
     /// for these identities and missing otherwise.
     pub repair_requested: BTreeSet<Identity>,
     /// Original tests known to exist that the command never runs. They have no
-    /// result, so the suite is missing.
+    /// result, so the suite is missing. A never_run identity recorded in any
+    /// original run contradicts this claim: its absence from a complete
+    /// candidate is a Removed fault with missing evidence, not NeverRun, even
+    /// when the record is only in a conflicting duplicate entry or an
+    /// incomplete original run.
     pub never_run: BTreeSet<Identity>,
 }
 
@@ -349,6 +353,15 @@ fn partial_states(runs: &[TestList]) -> BTreeMap<Identity, Original> {
         .collect()
 }
 
+/// Every identity recorded in any original run, including incomplete runs and
+/// conflicting duplicate entries. A never_run identity in this set contradicts
+/// the claim that the command never runs it.
+fn recorded_identities(runs: &[TestList]) -> BTreeSet<Identity> {
+    runs.iter()
+        .flat_map(|run| run.tests.iter().map(|test| test.identity.clone()))
+        .collect()
+}
+
 fn candidate_outcomes(candidate: &TestList) -> BTreeMap<Identity, Vec<Outcome>> {
     let mut outcomes: BTreeMap<Identity, Vec<Outcome>> = BTreeMap::new();
     for test in &candidate.tests {
@@ -416,15 +429,16 @@ fn classify_one(
 fn classify(
     identity: &Identity,
     before: Option<Original>,
+    recorded_original: bool,
     after: Option<&[Outcome]>,
     context: &Context,
     original_valid: bool,
 ) -> Fate {
     let Some(values) = after else {
-        // An identity with a recorded original outcome that is absent from the
+        // An identity recorded in any original run that is absent from the
         // candidate is Removed, even when never_run claims the command never
         // runs it: that contradiction is a fault, not a silent NeverRun.
-        return if before.is_some() {
+        return if recorded_original {
             Fate::Removed
         } else {
             Fate::NeverRun
@@ -462,6 +476,7 @@ pub fn decide(
         return Report::lost();
     };
     let outcomes = candidate_outcomes(candidate);
+    let recorded = original.map(recorded_identities).unwrap_or_default();
     let (valid_original, states) = match original.and_then(original_states) {
         Some(states) => (true, states),
         None => (false, original.map(partial_states).unwrap_or_default()),
@@ -469,11 +484,11 @@ pub fn decide(
     if !valid_original || !candidate.complete {
         // Missing evidence does not erase a reported candidate fault or a
         // missing fate such as an unmeasured failure or a never_run identity.
-        // With a complete candidate list, an old identity known from partial
-        // states and absent from the candidate is also a fault.
+        // With a complete candidate list, an old identity recorded in any
+        // original run and absent from the candidate is also a fault.
         let mut identities: BTreeSet<Identity> = outcomes.keys().cloned().collect();
         if candidate.complete {
-            identities.extend(states.keys().cloned());
+            identities.extend(recorded.iter().cloned());
         }
         identities.extend(context.never_run.iter().cloned());
         let fates = identities
@@ -482,6 +497,7 @@ pub fn decide(
                 let fate = classify(
                     identity,
                     states.get(identity).copied(),
+                    recorded.contains(identity),
                     outcomes.get(identity).map(Vec::as_slice),
                     context,
                     valid_original,
@@ -501,7 +517,7 @@ pub fn decide(
     let contradicted = context
         .never_run
         .iter()
-        .any(|identity| outcomes.contains_key(identity) || states.contains_key(identity));
+        .any(|identity| outcomes.contains_key(identity) || recorded.contains(identity));
     let identities: BTreeSet<Identity> = states
         .keys()
         .cloned()
@@ -514,6 +530,7 @@ pub fn decide(
             let fate = classify(
                 &identity,
                 states.get(&identity).copied(),
+                recorded.contains(&identity),
                 outcomes.get(&identity).map(Vec::as_slice),
                 context,
                 true,

@@ -438,6 +438,40 @@ fn never_run_contradicting_a_recorded_original_outcome_is_a_removed_fault() {
     assert_eq!(faults(&report), vec![&test]);
 }
 
+/// Pass shows: a never_run identity recorded only in a conflicting duplicate
+/// entry of one complete original run still contradicts never_run and its
+/// absence from the candidate is a Removed fault with missing evidence.
+/// Planted fault: the removal is hidden as NeverRun.
+#[test]
+fn never_run_contradicting_a_conflicting_duplicate_original_entry_is_a_removed_fault() {
+    let test = one("tests/test_calc.py", "test_add");
+    let context = Context::new().with_never_run(test.clone());
+    let runs = vec![list(&[(&test, Outcome::Passed), (&test, Outcome::Failed)])];
+    let report = decide(Some(&runs), Some(&list(&[])), &context);
+    assert_eq!(report.fate(&test), Some(Fate::Removed));
+    assert_eq!(effect(&report, &test), Effect::Fault);
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert!(report.missing());
+    assert_eq!(faults(&report), vec![&test]);
+}
+
+/// Pass shows: a never_run identity recorded only in an incomplete original
+/// run still contradicts never_run and its absence from the candidate is a
+/// Removed fault with missing evidence. Planted fault: the removal is hidden
+/// as NeverRun.
+#[test]
+fn never_run_contradicting_an_incomplete_original_record_is_a_removed_fault() {
+    let test = one("tests/test_calc.py", "test_add");
+    let context = Context::new().with_never_run(test.clone());
+    let runs = vec![incomplete(&[(&test, Outcome::Passed)])];
+    let report = decide(Some(&runs), Some(&list(&[])), &context);
+    assert_eq!(report.fate(&test), Some(Fate::Removed));
+    assert_eq!(effect(&report, &test), Effect::Fault);
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert!(report.missing());
+    assert_eq!(faults(&report), vec![&test]);
+}
+
 /// Pass shows: a never_run identity with no original record stays a missing
 /// NeverRun even when the original list is lost, empty or incomplete. Planted
 /// fault: the missing fate is dropped from the report.
