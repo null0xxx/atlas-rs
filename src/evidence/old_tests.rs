@@ -333,8 +333,8 @@ fn partial_states(runs: &[TestList]) -> BTreeMap<Identity, Original> {
                 .push(test.outcome);
         }
         for (identity, outcomes) in per_run {
-            if let [outcome] = outcomes.as_slice() {
-                all.entry(identity).or_default().push(*outcome);
+            if outcomes.windows(2).all(|pair| pair[0] == pair[1]) {
+                all.entry(identity).or_default().push(outcomes[0]);
             }
         }
     }

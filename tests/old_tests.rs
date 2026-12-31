@@ -691,6 +691,18 @@ fn malformed_original_lists_keep_candidate_failures_as_faults() {
     assert_eq!(report.evidence, Evidence::Missing);
     assert_eq!(report.fate(&test), Some(Fate::DuplicateWithFault));
     assert_eq!(faults(&report), vec![&test]);
+
+    // A run repeating one identical outcome still carries that baseline.
+    let repeated_passed =
+        TestList::complete([rec(&test, Outcome::Passed), rec(&test, Outcome::Passed)]);
+    let report = decide(
+        Some(&[repeated_passed]),
+        Some(&list(&[(&test, Outcome::Skipped)])),
+        &Context::new(),
+    );
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert_eq!(report.fate(&test), Some(Fate::SkippedAfterPass));
+    assert_eq!(faults(&report), vec![&test]);
 }
 
 /// Pass shows: an incomplete candidate list is missing evidence, but every
