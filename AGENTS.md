@@ -2,6 +2,8 @@
 
 Start with [MEMORY.md](MEMORY.md) for the current handoff and [LAW.md](LAW.md) for the kernel's decision rules. Check the working tree and recent commits before editing. Keep the handoff current when a milestone changes.
 
+**At the start of every session**, read [CONTRIBUTING.md](CONTRIBUTING.md) and see who works on what. Claim a ticket there before you edit anything for it. It also says which comments and assignees need no separate yes from the owner.
+
 **Goal.** Rebuild Atlas v5 in Rust as a system founded on proved laws. Nothing v5 can do may be lost. Results must be better, usage lower, and all top programming languages must work. Quality comes before usage. LENREK protects projects that adopt it. The [architecture](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2.md) is approved and holds the promises and rules. Its [decisions](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2-decisions.md) hold the reasons, its [notes](docs/superpowers/specs/2026-12-30-atlas-rs-architecture-v2-notes.md) the cases for each milestone.
 
 **The owner.** Reply in Georgian, in plain words, and say first what matters. Ask before each of these, every time: paid model calls with model, number and spending limit, pushes, issues, tags and releases, changes to LAW.md or the approved design, and changes to other projects or installed programs.
