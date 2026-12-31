@@ -313,6 +313,26 @@ fn original_states(runs: &[TestList]) -> Option<BTreeMap<Identity, Original>> {
     )
 }
 
+/// Best-effort original states from malformed or incomplete runs, used only to
+/// keep reported candidate faults visible while the overall evidence is
+/// missing. Duplicate entries within one run are ignored after the first.
+fn partial_states(runs: &[TestList]) -> BTreeMap<Identity, Original> {
+    let mut all: BTreeMap<Identity, Vec<Outcome>> = BTreeMap::new();
+    for run in runs {
+        let mut seen = BTreeSet::new();
+        for test in &run.tests {
+            if seen.insert(test.identity.clone()) {
+                all.entry(test.identity.clone())
+                    .or_default()
+                    .push(test.outcome);
+            }
+        }
+    }
+    all.into_iter()
+        .map(|(identity, outcomes)| (identity, original_state(&outcomes)))
+        .collect()
+}
+
 fn candidate_outcomes(candidate: &TestList) -> BTreeMap<Identity, Vec<Outcome>> {
     let mut outcomes: BTreeMap<Identity, Vec<Outcome>> = BTreeMap::new();
     for test in &candidate.tests {
@@ -394,37 +414,37 @@ fn classify(
 
 /// Decides the fate of every old test from the recorded original runs and the
 /// recorded candidate run. A lost, empty (`original` has no runs), incomplete,
-/// duplicate or inconsistent original list is missing evidence, and a lost or
-/// incomplete candidate list is missing evidence.
+/// duplicate or inconsistent original list is missing evidence, as is a lost or
+/// incomplete candidate list; reported candidate faults stay visible with that
+/// missing evidence.
 pub fn decide(
     original: Option<&[TestList]>,
     candidate: Option<&TestList>,
     context: &Context,
 ) -> Report {
-    let Some(original) = original else {
-        return Report::lost();
-    };
-    let Some(states) = original_states(original) else {
-        return Report::lost();
-    };
     let Some(candidate) = candidate else {
         return Report::lost();
     };
     let outcomes = candidate_outcomes(candidate);
-    if !candidate.complete {
-        // An incomplete list is missing evidence, but explicit candidate
-        // failures in it stay faults (rule 9).
+    let (valid_original, states) = match original.and_then(original_states) {
+        Some(states) => (true, states),
+        None => (false, original.map(partial_states).unwrap_or_default()),
+    };
+    if !valid_original || !candidate.complete {
+        // Missing evidence does not erase a reported candidate fault.
         let fates = outcomes
             .iter()
-            .filter(|(_, values)| values.contains(&Outcome::Failed))
-            .map(|(identity, values)| TestFate {
-                identity: identity.clone(),
-                fate: classify(
+            .filter_map(|(identity, values)| {
+                let fate = classify(
                     identity,
                     states.get(identity).copied(),
                     Some(values.as_slice()),
                     context,
-                ),
+                );
+                fate.effect().is_fault().then(|| TestFate {
+                    identity: identity.clone(),
+                    fate,
+                })
             })
             .collect();
         return Report {
@@ -432,6 +452,10 @@ pub fn decide(
             fates,
         };
     }
+    let contradicted = context
+        .never_run
+        .iter()
+        .any(|identity| outcomes.contains_key(identity));
     let identities: BTreeSet<Identity> = states
         .keys()
         .cloned()
@@ -451,7 +475,11 @@ pub fn decide(
         })
         .collect();
     Report {
-        evidence: Evidence::Complete,
+        evidence: if contradicted {
+            Evidence::Missing
+        } else {
+            Evidence::Complete
+        },
         fates,
     }
 }

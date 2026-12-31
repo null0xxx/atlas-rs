@@ -227,19 +227,24 @@ fn a_failed_original_run_without_its_stability_run_is_missing_evidence() {
     assert_eq!(report.faults().count(), 0);
 }
 
-/// T1 with T4: an unstable original test (failed in one of two runs) counts as
-/// red. Planted fault: taking its outcome away by skipping it.
+/// T1 with T4: an unstable original test (failed in either of two runs) counts
+/// as red. Planted fault: taking its outcome away by skipping it.
 #[test]
 fn an_unstable_original_test_counts_as_red() {
     let test = one("tests/test_calc.py", "test_add");
-    let original_runs = original(&[&[(&test, Outcome::Passed)], &[(&test, Outcome::Failed)]]);
-    let report = compare(
-        &original_runs,
-        &list(&[(&test, Outcome::Skipped)]),
-        &Context::new(),
-    );
-    assert_eq!(report.fate(&test), Some(Fate::SkippedAfterFailure));
-    assert_eq!(effect(&report, &test), Effect::Fault);
+    for (first, second) in [
+        (Outcome::Passed, Outcome::Failed),
+        (Outcome::Failed, Outcome::Passed),
+    ] {
+        let original_runs = original(&[&[(&test, first)], &[(&test, second)]]);
+        let report = compare(
+            &original_runs,
+            &list(&[(&test, Outcome::Skipped)]),
+            &Context::new(),
+        );
+        assert_eq!(report.fate(&test), Some(Fate::SkippedAfterFailure));
+        assert_eq!(effect(&report, &test), Effect::Fault);
+    }
 }
 
 /// T4 row 8. Pass shows: a red test is not allowed to become skipped or
@@ -388,6 +393,8 @@ fn never_run_does_not_hide_a_candidate_outcome() {
         let report = compare(&passed, &list(&[(&test, outcome)]), &context);
         assert_eq!(report.fate(&test), Some(fate));
         assert_eq!(effect(&report, &test), Effect::Fault);
+        assert!(report.missing());
+        assert_eq!(report.evidence, Evidence::Missing);
         assert_eq!(faults(&report), vec![&test]);
     }
     let skipped = original(&[&[(&test, Outcome::Skipped)]]);
@@ -411,6 +418,13 @@ fn never_run_does_not_hide_a_candidate_outcome() {
     assert_eq!(effect(&report, &test), Effect::FaultAndMissing);
     assert!(report.missing());
     assert_eq!(faults(&report), vec![&test]);
+
+    // A contradictory recorded pass under never-run context is not a clean pass.
+    let report = compare(&passed, &list(&[(&test, Outcome::Passed)]), &context);
+    assert_eq!(report.fate(&test), Some(Fate::StillPassing));
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert!(report.missing());
+    assert_eq!(report.faults().count(), 0);
 }
 
 /// Identity equality includes the test name independently of file and
@@ -538,6 +552,95 @@ fn unittest_and_pytest_identities_are_compared_by_file_name_and_parameters() {
     assert_eq!(report.fate(&pytest_a), Some(Fate::StillPassing));
     assert_eq!(report.fate(&pytest_b), Some(Fate::Removed));
     assert_eq!(effect(&report, &pytest_b), Effect::Fault);
+}
+
+/// A malformed or lost original list is missing evidence, but a reported
+/// candidate failure stays a fault.
+#[test]
+fn malformed_original_lists_keep_candidate_failures_as_faults() {
+    let test = one("tests/test_calc.py", "test_add");
+    let lost = decide(
+        None,
+        Some(&list(&[(&test, Outcome::Failed)])),
+        &Context::new(),
+    );
+    assert_eq!(lost.evidence, Evidence::Missing);
+    assert_eq!(lost.fate(&test), Some(Fate::NewFailed));
+    assert_eq!(effect(&lost, &test), Effect::Fault);
+    assert!(lost.missing());
+    assert_eq!(faults(&lost), vec![&test]);
+
+    let recorded = incomplete(&[(&test, Outcome::Passed)]);
+    let partial = decide(
+        Some(&[recorded]),
+        Some(&list(&[(&test, Outcome::Failed)])),
+        &Context::new(),
+    );
+    assert_eq!(partial.evidence, Evidence::Missing);
+    assert_eq!(partial.fate(&test), Some(Fate::FailedAfterPass));
+    assert_eq!(effect(&partial, &test), Effect::Fault);
+    assert!(partial.missing());
+    assert_eq!(faults(&partial), vec![&test]);
+
+    let missing_stability = original(&[&[(&test, Outcome::Failed)]]);
+    let report = compare(
+        &missing_stability,
+        &list(&[(&test, Outcome::Skipped)]),
+        &Context::new(),
+    );
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert_eq!(report.fate(&test), Some(Fate::SkippedAfterFailure));
+    assert_eq!(effect(&report, &test), Effect::Fault);
+}
+
+/// An incomplete candidate list is missing evidence, but every fault it can
+/// still show, including non-failed outcomes and a new failing test, remains a
+/// fault.
+#[test]
+fn incomplete_candidate_lists_keep_every_reported_fault() {
+    let test = one("tests/test_calc.py", "test_add");
+    let passed = original(&[&[(&test, Outcome::Passed)]]);
+    let report = compare(
+        &passed,
+        &incomplete(&[(&test, Outcome::Skipped)]),
+        &Context::new(),
+    );
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert_eq!(report.fate(&test), Some(Fate::SkippedAfterPass));
+    assert_eq!(effect(&report, &test), Effect::Fault);
+    assert!(report.missing());
+
+    let skipped = original(&[&[(&test, Outcome::Skipped)]]);
+    let report = compare(
+        &skipped,
+        &incomplete(&[(&test, Outcome::ExpectedFailure)]),
+        &Context::new(),
+    );
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert_eq!(report.fate(&test), Some(Fate::SkippedToExpectedFailure));
+    assert_eq!(effect(&report, &test), Effect::Fault);
+
+    let row: &[(&Identity, Outcome)] = &[(&test, Outcome::Failed)];
+    let red = original(&[row, row]);
+    let report = compare(
+        &red,
+        &incomplete(&[(&test, Outcome::Skipped)]),
+        &Context::new(),
+    );
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert_eq!(report.fate(&test), Some(Fate::SkippedAfterFailure));
+    assert_eq!(effect(&report, &test), Effect::Fault);
+
+    let new = with_params("tests/test_calc.py", "test_new", &["7"]);
+    let report = compare(
+        &passed,
+        &incomplete(&[(&test, Outcome::Passed), (&new, Outcome::Failed)]),
+        &Context::new(),
+    );
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert_eq!(report.fate(&new), Some(Fate::NewFailed));
+    assert_eq!(effect(&report, &new), Effect::Fault);
+    assert_eq!(faults(&report), vec![&new]);
 }
 
 /// A malformed original record is missing evidence rather than a baseline for
