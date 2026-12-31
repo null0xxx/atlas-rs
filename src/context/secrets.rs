@@ -69,19 +69,24 @@ impl Secrets {
                 short.push(at);
                 continue;
             }
-            needles.push(Needle::new(value.chars().collect(), None));
+            // A line break is searched for in either way of writing it, see `forms`.
+            let unix = value.replace("\r\n", "\n");
+            needles.push(Needle::new(unix.chars().collect(), None));
             // Inside a longer encoded text the value begins at one of three byte positions,
             // and each gives other letters. Only letters that the value alone fills are
             // searched for. A letter shared with a neighbour is removed with the place.
-            for shift in 0..3 {
-                let mut data = vec![0; shift];
-                data.extend_from_slice(value.as_bytes());
-                let letters = base64(&data);
-                let filled = data.len() * 8 / 6;
-                needles.push(Needle::new(
-                    letters[[0, 2, 3][shift]..filled].to_vec(),
-                    Some((shift != 0, filled < letters.len())),
-                ));
+            // In Base64 the two ways of writing a line break give other letters.
+            for bytes in [value, &unix, &unix.replace('\n', "\r\n")] {
+                for shift in 0..3 {
+                    let mut data = vec![0; shift];
+                    data.extend_from_slice(bytes.as_bytes());
+                    let letters = base64(&data);
+                    let filled = data.len() * 8 / 6;
+                    needles.push(Needle::new(
+                        letters[[0, 2, 3][shift]..filled].to_vec(),
+                        Some((shift != 0, filled < letters.len())),
+                    ));
+                }
             }
         }
         // The same value given twice is searched for once.
@@ -97,14 +102,17 @@ impl Secrets {
     /// Replace every place where a value stands by `MARK`: as written, in its JSON, URL,
     /// HTML and Base64 forms, with a backslash before a sign as a pattern or a shell
     /// writes it, and as Python, Rust, Go or C write a text down in an error. Base64 may
-    /// be broken into lines. A value that the end of the text cuts off is removed if at
-    /// least `MIN_BYTES` of it are left.
+    /// be broken into lines and indented, and a line break in a value may be written in
+    /// either way. A
+    /// value that the end of the text cuts off is removed if at least `MIN_BYTES` of it
+    /// are left.
     ///
     /// Not found:
     /// - a value split over two texts, cut off anywhere but at the end, or shortened with
     ///   dots in the middle. So pass each text whole, and clean it before it is shortened
     /// - a value of several lines that is printed with something before each line. Give
     ///   each of its lines as a value of its own
+    /// - a letter written as an HTML name other than amp, lt, gt, quot and apos
     /// - a value encoded twice, in other upper and lower case, as UTF-16, as hex digits or
     ///   as a list of byte numbers, with octal escapes, with colour codes inside it,
     ///   compressed or encrypted
@@ -117,7 +125,7 @@ impl Secrets {
         let mut places: Vec<(usize, usize)> = vec![];
         for (start, byte) in bytes.iter().enumerate() {
             // Every other form of a letter begins with one of these signs.
-            let escaped = matches!(byte, b'%' | b'\\' | b'+' | b'&');
+            let escaped = matches!(byte, b'%' | b'\\' | b'+' | b'&' | b'\r');
             for needle in &self.needles {
                 if escaped || needle.first.contains(byte) {
                     places.extend(needle.place(bytes, start, &mut at, &mut next));
@@ -162,21 +170,29 @@ impl Needle {
         at.clear();
         at.push(start);
         let mut bytes = 0;
+        let mut cut = false;
         for (done, &c) in self.chars.iter().enumerate() {
-            if self.base64.is_none() {
-                // The end of the text cut the value off.
-                if bytes >= MIN_BYTES && at.contains(&text.len()) {
-                    return Some((start, text.len()));
-                }
-                bytes += c.len_utf8();
-            } else if done > 0 {
+            // How many bytes of the value the letters so far hold.
+            let held = if self.base64.is_some() {
+                done * 6 / 8
+            } else {
+                bytes
+            };
+            bytes += c.len_utf8();
+            if self.base64.is_some() && done > 0 {
                 // Encoded text is often broken into lines.
                 for i in 0..at.len() {
-                    let after = line_break(text, at[i]);
+                    let after = line_break(text, at[i], next);
                     if after > at[i] {
                         at.push(after);
                     }
                 }
+            }
+            // The end of the text cut the value off, between two letters or inside one
+            // that is written with several signs.
+            if held >= MIN_BYTES && at.contains(&text.len()) {
+                cut = true;
+                break;
             }
             next.clear();
             for &from in at.iter() {
@@ -192,32 +208,35 @@ impl Needle {
             }
             next.sort_unstable();
             next.dedup();
-            std::mem::swap(at, next);
-            if at.is_empty() {
+            if next.is_empty() {
+                if held >= MIN_BYTES && at.iter().any(|&from| cut_escape(&text[from..])) {
+                    cut = true;
+                    break;
+                }
                 return None;
             }
+            std::mem::swap(at, next);
         }
-        let end = *at.last()?;
+        let end = if cut { text.len() } else { *at.last()? };
         let Some((before, after)) = self.base64 else {
             return Some((start, end));
         };
         // A shared letter and the padding may be written in any form, like the letters
         // between them.
         let start = if before {
-            let line = start - line_break_before(&text[..start]);
-            match letter_before(text, start, next) {
-                0 if line < start => match letter_before(text, line, next) {
-                    0 => start,
-                    len => line - len,
-                },
-                len => start - len,
+            // A line break before the place is looked at first: its last sign may itself
+            // look like a letter.
+            let line = line_break_before(text, start, next);
+            match letter_before(text, line, next) {
+                len if len > 0 && line < start => line - len,
+                _ => start - letter_before(text, start, next),
             }
         } else {
             start
         };
         let mut end = end;
-        if after {
-            let line = line_break(text, end);
+        if after && !cut {
+            let line = line_break(text, end, next);
             end = match one_of(text, end, LETTERS, next) {
                 same if same == end && one_of(text, line, LETTERS, next) > line => {
                     one_of(text, line, LETTERS, next)
@@ -237,21 +256,52 @@ const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 /// The letters of both Base64 alphabets.
 const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/-_";
 
-/// The position after a line break that begins at `at`, as written or as an escape. `at`
-/// itself if there is none.
-fn line_break(text: &[u8], at: usize) -> usize {
-    [&b"\r\n"[..], b"\n", br"\r\n", br"\n"]
-        .iter()
-        .find(|line| text[at..].starts_with(line))
-        .map_or(at, |line| at + line.len())
+/// Whether a text ends inside a letter that is written with several signs: it begins like
+/// one, is too short to be whole and has nothing that could end it or follow it.
+fn cut_escape(rest: &[u8]) -> bool {
+    rest.len() < 12
+        && match rest {
+            [b'%', ..] => rest.iter().all(|b| *b == b'%' || b.is_ascii_hexdigit()),
+            [b'&', ..] => !rest.contains(&b';'),
+            [b'\\', tail @ ..] => tail
+                .iter()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'\\' | b'{')),
+            _ => false,
+        }
 }
 
-/// How many bytes a line break takes at the end of `text`. Zero if there is none.
-fn line_break_before(text: &[u8]) -> usize {
-    [&b"\r\n"[..], b"\n", br"\r\n", br"\n"]
+/// The position after a line break that begins at `at`, in any form, and after the spaces
+/// and tabs that indent the next line. `at` itself if there is none.
+fn line_break(text: &[u8], at: usize, ends: &mut Vec<usize>) -> usize {
+    ends.clear();
+    forms(text, at, '\n', ends);
+    ends.iter().copied().max().map_or(at, |end| {
+        end + text[end..]
+            .iter()
+            .take_while(|b| matches!(b, b' ' | b'\t'))
+            .count()
+    })
+}
+
+/// Where the line break begins that ends at `end`, together with its indent. `end` itself
+/// if there is none.
+fn line_break_before(text: &[u8], end: usize, ends: &mut Vec<usize>) -> usize {
+    let indent = text[..end]
         .iter()
-        .find(|line| text.ends_with(line))
-        .map_or(0, |line| line.len())
+        .rev()
+        .take_while(|b| matches!(b, b' ' | b'\t'))
+        .count();
+    let line = end - indent;
+    // A carriage return and a line feed, each in its longest form, take 22 bytes.
+    (1..=22)
+        .rev()
+        .filter(|&len| len <= line)
+        .find(|&len| {
+            ends.clear();
+            forms(text, line - len, '\n', ends);
+            ends.contains(&line)
+        })
+        .map_or(end, |len| line - len)
 }
 
 /// Where one of `letters` ends if it begins at `at` in any form, the longest one. `at`
@@ -267,9 +317,9 @@ fn one_of(text: &[u8], at: usize, letters: &[u8], ends: &mut Vec<usize>) -> usiz
 /// How many bytes the Base64 letter takes that ends at `end`, in its longest form. Zero if
 /// there is none.
 fn letter_before(text: &[u8], end: usize, ends: &mut Vec<usize>) -> usize {
-    // The lengths of the forms of one ASCII letter, from \U0000002B down to the letter.
-    [10, 8, 7, 6, 5, 4, 3, 2, 1]
-        .into_iter()
+    // No form of one ASCII letter is longer than a numbered entity of eleven bytes.
+    (1..=11)
+        .rev()
         .filter(|&len| len <= end)
         .find(|&len| {
             ends.clear();
@@ -299,6 +349,18 @@ fn base64(data: &[u8]) -> Vec<char> {
 /// as in a URL or a form, or as in a JSON string. An encoder may encode any letter, so each
 /// letter is tried in each form.
 fn forms(text: &[u8], at: usize, c: char, ends: &mut Vec<usize>) {
+    form(text, at, c, ends);
+    if c == '\n' {
+        // A line break may be written with a carriage return before it, each in any form.
+        let mut returns = vec![];
+        form(text, at, '\r', &mut returns);
+        for after in returns {
+            form(text, after, '\n', ends);
+        }
+    }
+}
+
+fn form(text: &[u8], at: usize, c: char, ends: &mut Vec<usize>) {
     let rest = &text[at..];
     let mut buf = [0u8; 4];
     let plain = c.encode_utf8(&mut buf).as_bytes();
@@ -336,9 +398,6 @@ fn forms(text: &[u8], at: usize, c: char, ends: &mut Vec<usize>) {
     }
     // A backslash before a sign: JSON, an error message, a pattern or a shell.
     if (c.is_ascii_punctuation() || c == ' ') && rest.starts_with(&[b'\\', c as u8]) {
-        ends.push(at + 2);
-    }
-    if c == '\n' && rest.starts_with(b"\r\n") {
         ends.push(at + 2);
     }
     let code = u32::from(c);

@@ -545,3 +545,120 @@ fn the_first_letter_may_be_written_in_another_form() {
         format!(r"x\n{MARK}")
     );
 }
+
+/// Pass: the Base64 form that the end of the text cut off is removed at each of the three
+/// byte positions, if its letters hold six bytes of the value. Refuses a remover that cuts
+/// off only the value as written.
+#[test]
+fn base64_cut_off_by_the_end_of_the_text_is_removed() {
+    for (text, left) in [
+        ("key: aHVudGVyMi", format!("key: {MARK}")),
+        // "user:hunter2-Pa55" and "u" before the value
+        ("key: dXNlcjpodW50ZXIyLV", format!("key: dXNlcj{MARK}")),
+        ("key: dWh1bnRlcjItU", format!("key: d{MARK}")),
+        // A line break is all that follows.
+        ("key: aHVudGVyMi\n", format!("key: {MARK}")),
+        // Seven letters hold only five bytes.
+        ("key: aHVudGV", "key: aHVudGV".to_owned()),
+    ] {
+        assert_eq!(clean(&[PASSWORD], text), left, "{text}");
+    }
+}
+
+/// Pass: a value is removed also where the text ends inside a letter that is written with
+/// several signs. Refuses a remover that needs the last letter whole.
+#[test]
+fn a_value_cut_off_inside_an_escaped_letter_is_removed() {
+    for text in [
+        "pw=p%22a%5Css%2Fw%C3",
+        "pw=p%22a%5Css%2Fw%",
+        "pw=p%22a%5Css%2",
+        r#"pw=p\"a\\ss/w\u00f"#,
+        r#"pw=p\"a\\ss/w\"#,
+        "pw=p&quot;a\\ss/w&#24",
+    ] {
+        assert_eq!(clean(&[AWKWARD], text), format!("pw={MARK}"), "{text}");
+    }
+    // Three bytes of the value are not enough.
+    assert_eq!(clean(&[AWKWARD], "pw=p%22a%5"), "pw=p%22a%5");
+    // The value goes on in the middle of the text, so nothing was cut off.
+    assert_eq!(
+        clean(&[AWKWARD], "pw=p%22a%5Css%2Zw and much more text"),
+        "pw=p%22a%5Css%2Zw and much more text"
+    );
+}
+
+/// Pass: a line break of a value is found in either way of writing it, as written, as an
+/// escape, in a URL and in Base64. Refuses a remover that takes the value byte by byte.
+#[test]
+fn a_line_break_of_a_value_is_found_in_either_way_of_writing_it() {
+    for value in ["line1\nline2", "line1\r\nline2"] {
+        for text in [
+            "x line1\nline2 y",
+            "x line1\r\nline2 y",
+            r"x line1\nline2 y",
+            r"x line1\r\nline2 y",
+            "x line1%0Aline2 y",
+            "x line1%0D%0Aline2 y",
+            r"x line1\u000d\u000aline2 y",
+            // Base64 of the value with one and with the other line break
+            "x bGluZTEKbGluZTI= y",
+            "x bGluZTENCmxpbmUy y",
+        ] {
+            assert_eq!(
+                clean(&[value], text),
+                format!("x {MARK} y"),
+                "{value:?} {text}"
+            );
+        }
+    }
+    // A carriage return alone is no line break of the value.
+    assert_eq!(
+        clean(&["line1\nline2"], "x line1\rline2 y"),
+        "x line1\rline2 y"
+    );
+}
+
+/// Pass: the line break inside Base64 is known in every form in which a letter is known,
+/// the next line may be indented, and a break that is written as an escape next to the
+/// shared letter is not taken for that letter. Refuses a remover that knows the break only
+/// as written, and one that takes the `n` of an escaped break for a Base64 letter.
+#[test]
+fn a_line_break_inside_base64_is_known_in_every_form() {
+    for encoded in [
+        "aHVudGVy%0AMi1QYTU1",
+        "aHVudGVy%0D%0AMi1QYTU1",
+        "aHVudGVy&#10;Mi1QYTU1",
+        "aHVudGVy&#xA;Mi1QYTU1",
+        r"aHVudGVy\u000aMi1QYTU1",
+        r"aHVudGVy\r\nMi1QYTU1",
+        "aHVudGVy\n  Mi1QYTU1",
+        "aHVudGVy\r\n\tMi1QYTU1",
+    ] {
+        assert_eq!(
+            clean(&[PASSWORD], &format!("key={encoded}")),
+            format!("key={MARK}"),
+            "{encoded:?}"
+        );
+    }
+    for (encoded, left) in [
+        // "user:hunter2-Pa55": the shared letter is the "p" before the break.
+        (r"dXNlcjp\nodW50ZXIyLVBhNTU=", "dXNlcj"),
+        (r"dXNlcjp\r\nodW50ZXIyLVBhNTU=", "dXNlcj"),
+        ("dXNlcjp\n\todW50ZXIyLVBhNTU=", "dXNlcj"),
+        ("dXNlcjp%0AodW50ZXIyLVBhNTU=", "dXNlcj"),
+        // "uhunter2-Pa55": the shared letter is the "W".
+        (r"dW\nh1bnRlcjItUGE1NQ==", "d"),
+    ] {
+        assert_eq!(
+            clean(&[PASSWORD], &format!("key={encoded}")),
+            format!("key={left}{MARK}"),
+            "{encoded:?}"
+        );
+    }
+    // The shared letter before as a numbered entity of nine bytes.
+    assert_eq!(
+        clean(&["\u{10de}abcdef"], "a d&#x0002B;GDnmFiY2RlZg== b"),
+        format!("a d{MARK} b")
+    );
+}
