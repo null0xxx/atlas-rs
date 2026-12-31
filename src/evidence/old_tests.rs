@@ -1,21 +1,22 @@
 //! Decision T4: identity and fate of every old test.
 //!
 //! This is pure code over recorded lists of test results, not connected to a
-//! runner. A test identity is its file, its name and its parameter set, so both
-//! unittest names (`module.Class.method`) and pytest parameter sets are
-//! represented without parsing a framework's output.
+//! runner. A test identity is its file, its name and its ordered parameter
+//! list, so both unittest names (`module.Class.method`) and pytest parameter
+//! sets are represented without parsing a framework's output. Parameter order
+//! and repetitions are preserved.
 //!
 //! Only recorded outcomes are compared. Whether a test's text or a shared
 //! fixture changed belongs to T5 and T6; an approved replacement belongs to
 //! #32 and is deliberately not decided here.
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The identity of a test: its file, its name and its parameter set.
+/// The identity of a test: its file, its name and its ordered parameters.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Identity {
     pub file: String,
     pub name: String,
-    pub parameters: BTreeSet<String>,
+    pub parameters: Vec<String>,
 }
 
 impl Identity {
@@ -23,7 +24,7 @@ impl Identity {
         Self {
             file: file.into(),
             name: name.into(),
-            parameters: BTreeSet::new(),
+            parameters: Vec::new(),
         }
     }
 
@@ -134,6 +135,9 @@ pub enum Fate {
     /// A new test that did not fail. T4 makes only a failing new test a fault.
     New,
     NewFailed,
+    /// A candidate failure whose original state is unknown because the
+    /// original list is invalid. T1 requires missing evidence, not a new fault.
+    FailedWithoutOriginal,
     Duplicate,
     DuplicateFailed,
     DuplicateWithFault,
@@ -182,7 +186,9 @@ impl Fate {
             | FailedAfterExpectedFailure
             | FailedAfterMixed
             | NewFailed => Effect::Fault,
-            StillFailed | Duplicate | NeverRun | MixedOriginal => Effect::Missing,
+            StillFailed | FailedWithoutOriginal | Duplicate | NeverRun | MixedOriginal => {
+                Effect::Missing
+            }
             DuplicateFailed | DuplicateWithFault => Effect::FaultAndMissing,
             ListedSkipped | ListedExpectedFailure => Effect::Listed,
             PassedAfterFailure | PassedAfterSkipped | PassedAfterExpectedFailure => Effect::Shown,
@@ -359,6 +365,7 @@ fn classify_one(
     before: Option<Original>,
     outcome: Outcome,
     context: &Context,
+    original_valid: bool,
 ) -> Fate {
     match before {
         Some(Original::Passed) => match outcome {
@@ -399,7 +406,8 @@ fn classify_one(
             }
         }
         None => match outcome {
-            Outcome::Failed => Fate::NewFailed,
+            Outcome::Failed if original_valid => Fate::NewFailed,
+            Outcome::Failed => Fate::FailedWithoutOriginal,
             _ => Fate::New,
         },
     }
@@ -410,11 +418,13 @@ fn classify(
     before: Option<Original>,
     after: Option<&[Outcome]>,
     context: &Context,
+    original_valid: bool,
 ) -> Fate {
     let Some(values) = after else {
-        return if context.never_run.contains(identity) {
-            Fate::NeverRun
-        } else if before.is_some() {
+        // An identity with a recorded original outcome that is absent from the
+        // candidate is Removed, even when never_run claims the command never
+        // runs it: that contradiction is a fault, not a silent NeverRun.
+        return if before.is_some() {
             Fate::Removed
         } else {
             Fate::NeverRun
@@ -427,7 +437,7 @@ fn classify(
             return Fate::DuplicateFailed;
         }
         if values.iter().any(|outcome| {
-            classify_one(identity, before, *outcome, context)
+            classify_one(identity, before, *outcome, context, original_valid)
                 .effect()
                 .is_fault()
         }) {
@@ -435,14 +445,14 @@ fn classify(
         }
         return Fate::Duplicate;
     }
-    classify_one(identity, before, values[0], context)
+    classify_one(identity, before, values[0], context, original_valid)
 }
 
 /// Decides the fate of every old test from the recorded original runs and the
 /// recorded candidate run. A lost, empty (`original` has no runs), incomplete,
 /// duplicate or inconsistent original list is missing evidence, as is a lost or
-/// incomplete candidate list; reported candidate faults stay visible with that
-/// missing evidence.
+/// incomplete candidate list; reported candidate faults and missing fates such
+/// as an unmeasured failure stay visible with that missing evidence.
 pub fn decide(
     original: Option<&[TestList]>,
     candidate: Option<&TestList>,
@@ -457,13 +467,15 @@ pub fn decide(
         None => (false, original.map(partial_states).unwrap_or_default()),
     };
     if !valid_original || !candidate.complete {
-        // Missing evidence does not erase a reported candidate fault. With a
-        // complete candidate list, an old identity known from partial states
-        // and absent from the candidate is also a fault.
+        // Missing evidence does not erase a reported candidate fault or a
+        // missing fate such as an unmeasured failure or a never_run identity.
+        // With a complete candidate list, an old identity known from partial
+        // states and absent from the candidate is also a fault.
         let mut identities: BTreeSet<Identity> = outcomes.keys().cloned().collect();
         if candidate.complete {
             identities.extend(states.keys().cloned());
         }
+        identities.extend(context.never_run.iter().cloned());
         let fates = identities
             .iter()
             .filter_map(|identity| {
@@ -472,8 +484,10 @@ pub fn decide(
                     states.get(identity).copied(),
                     outcomes.get(identity).map(Vec::as_slice),
                     context,
+                    valid_original,
                 );
-                fate.effect().is_fault().then(|| TestFate {
+                let effect = fate.effect();
+                (effect.is_fault() || effect.is_missing()).then(|| TestFate {
                     identity: identity.clone(),
                     fate,
                 })
@@ -487,7 +501,7 @@ pub fn decide(
     let contradicted = context
         .never_run
         .iter()
-        .any(|identity| outcomes.contains_key(identity));
+        .any(|identity| outcomes.contains_key(identity) || states.contains_key(identity));
     let identities: BTreeSet<Identity> = states
         .keys()
         .cloned()
@@ -502,6 +516,7 @@ pub fn decide(
                 states.get(&identity).copied(),
                 outcomes.get(&identity).map(Vec::as_slice),
                 context,
+                true,
             );
             TestFate { identity, fate }
         })

@@ -369,8 +369,8 @@ fn a_red_test_that_now_passes_without_repair_is_shown_only() {
 }
 
 /// T4 row 14. Pass shows: an original test the command never runs has no
-/// result, so the suite is missing. Planted case: the test never runs, and it
-/// is not a fault even when an original run recorded it.
+/// result, so the suite is missing. Planted fault: never_run contradicts a
+/// recorded original outcome that is absent from the candidate.
 #[test]
 fn an_original_test_the_command_never_runs_is_missing() {
     let test = one("tests/test_calc.py", "test_add");
@@ -384,14 +384,19 @@ fn an_original_test_the_command_never_runs_is_missing() {
     assert!(report.missing());
     assert_eq!(report.faults().count(), 0);
 
+    // A recorded original outcome contradicts never_run: the test's absence
+    // from the candidate is a Removed fault, and the contradiction is missing
+    // evidence like a candidate-side contradiction.
     let recorded = compare(
         &original(&[&[(&test, Outcome::Passed)]]),
         &candidate,
         &context,
     );
-    assert_eq!(recorded.fate(&test), Some(Fate::NeverRun));
-    assert_eq!(effect(&recorded, &test), Effect::Missing);
-    assert_eq!(recorded.faults().count(), 0);
+    assert_eq!(recorded.fate(&test), Some(Fate::Removed));
+    assert_eq!(effect(&recorded, &test), Effect::Fault);
+    assert_eq!(recorded.evidence, Evidence::Missing);
+    assert!(recorded.missing());
+    assert_eq!(faults(&recorded), vec![&test]);
 
     let included = compare(
         &original(&[&[(&test, Outcome::Passed)]]),
@@ -399,6 +404,58 @@ fn an_original_test_the_command_never_runs_is_missing() {
         &Context::new(),
     );
     assert_eq!(included.fate(&test), Some(Fate::StillPassing));
+}
+
+/// Pass shows: every recorded original outcome in never_run contradicts the
+/// never-run claim when the candidate omits the test, whether the original
+/// list is valid or malformed. Planted fault: the removal is hidden as
+/// NeverRun.
+#[test]
+fn never_run_contradicting_a_recorded_original_outcome_is_a_removed_fault() {
+    let test = one("tests/test_calc.py", "test_add");
+    let context = Context::new().with_never_run(test.clone());
+    let skipped = original(&[&[(&test, Outcome::Skipped)]]);
+    let expected = original(&[&[(&test, Outcome::ExpectedFailure)]]);
+    let failed_row: &[(&Identity, Outcome)] = &[(&test, Outcome::Failed)];
+    let red = original(&[failed_row, failed_row]);
+    for runs in [skipped, expected, red] {
+        let report = compare(&runs, &list(&[]), &context);
+        assert_eq!(report.fate(&test), Some(Fate::Removed));
+        assert_eq!(effect(&report, &test), Effect::Fault);
+        assert_eq!(report.evidence, Evidence::Missing);
+        assert!(report.missing());
+        assert_eq!(faults(&report), vec![&test]);
+    }
+
+    // A known partial original state still exposes the removal when the
+    // original list is malformed.
+    let malformed = vec![list(&[(&test, Outcome::Passed)]), incomplete(&[])];
+    let report = decide(Some(&malformed), Some(&list(&[])), &context);
+    assert_eq!(report.fate(&test), Some(Fate::Removed));
+    assert_eq!(effect(&report, &test), Effect::Fault);
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert!(report.missing());
+    assert_eq!(faults(&report), vec![&test]);
+}
+
+/// Pass shows: a never_run identity with no original record stays a missing
+/// NeverRun even when the original list is lost, empty or incomplete. Planted
+/// fault: the missing fate is dropped from the report.
+#[test]
+fn never_run_without_an_original_record_is_missing_when_original_is_invalid() {
+    let test = one("tests/test_calc.py", "test_add");
+    let context = Context::new().with_never_run(test.clone());
+    let candidate = list(&[]);
+    let cases: Vec<Option<Vec<TestList>>> =
+        vec![None, Some(Vec::new()), Some(vec![incomplete(&[])])];
+    for original_runs in cases {
+        let report = decide(original_runs.as_deref(), Some(&candidate), &context);
+        assert_eq!(report.evidence, Evidence::Missing);
+        assert_eq!(report.fate(&test), Some(Fate::NeverRun));
+        assert_eq!(effect(&report, &test), Effect::Missing);
+        assert!(report.missing());
+        assert_eq!(report.faults().count(), 0);
+    }
 }
 
 /// Pass shows: a recorded candidate outcome is never hidden by a contradictory
@@ -465,23 +522,59 @@ fn identity_name_is_part_of_equality() {
     assert_eq!(effect(&report, &add), Effect::Fault);
 }
 
-/// Pass shows: a parameter set is unordered, so the same parameters in another
-/// order are the same identity. Planted fault: the order changes.
+/// Pass shows: parameter order is part of identity, so the same parameters in
+/// another order are a different identity. Planted fault: the order changes.
 #[test]
-fn parameter_sets_ignore_order() {
+fn parameter_order_is_part_of_identity() {
     let first = with_params("tests/test_calc.py", "test_add", &["1", "2"]);
     let second = with_params("tests/test_calc.py", "test_add", &["2", "1"]);
-    assert_eq!(first, second);
+    assert_ne!(first, second);
     let before = original(&[&[(&first, Outcome::Passed)]]);
     let report = compare(
         &before,
         &list(&[(&second, Outcome::Passed)]),
         &Context::new(),
     );
-    assert_eq!(report.fates.len(), 1);
-    assert_eq!(report.fate(&first), Some(Fate::StillPassing));
-    assert!(!report.missing());
-    assert_eq!(report.faults().count(), 0);
+    assert_eq!(report.evidence, Evidence::Complete);
+    assert_eq!(report.fates.len(), 2);
+    assert_eq!(report.fate(&first), Some(Fate::Removed));
+    assert_eq!(effect(&report, &first), Effect::Fault);
+    assert_eq!(report.fate(&second), Some(Fate::New));
+    assert_eq!(effect(&report, &second), Effect::None);
+    assert_eq!(faults(&report), vec![&first]);
+
+    // Identical ordered parameters still match as StillPassing.
+    let identical = compare(
+        &before,
+        &list(&[(&first, Outcome::Passed)]),
+        &Context::new(),
+    );
+    assert_eq!(identical.evidence, Evidence::Complete);
+    assert_eq!(identical.fate(&first), Some(Fate::StillPassing));
+    assert!(!identical.missing());
+    assert_eq!(identical.faults().count(), 0);
+}
+
+/// Pass shows: parameter repetitions are part of identity, so `[1-1]` and `[1]`
+/// are different identities. Planted fault: a repeated parameter is collapsed.
+#[test]
+fn parameter_repetitions_are_part_of_identity() {
+    let repeated = with_params("tests/test_calc.py", "test_x", &["1", "1"]);
+    let single = with_params("tests/test_calc.py", "test_x", &["1"]);
+    assert_ne!(repeated, single);
+    let before = original(&[&[(&repeated, Outcome::Passed)]]);
+    let report = compare(
+        &before,
+        &list(&[(&single, Outcome::Passed)]),
+        &Context::new(),
+    );
+    assert_eq!(report.evidence, Evidence::Complete);
+    assert_eq!(report.fates.len(), 2);
+    assert_eq!(report.fate(&repeated), Some(Fate::Removed));
+    assert_eq!(effect(&report, &repeated), Effect::Fault);
+    assert_eq!(report.fate(&single), Some(Fate::New));
+    assert_eq!(effect(&report, &single), Effect::None);
+    assert_eq!(faults(&report), vec![&repeated]);
 }
 
 /// T4 row 15. Pass shows: a new test of the coder that fails is a fault, while a
@@ -509,6 +602,46 @@ fn a_new_test_of_the_coder_that_fails_is_fault() {
     assert_eq!(failed.fate(&new), Some(Fate::NewFailed));
     assert_eq!(effect(&failed, &new), Effect::Fault);
     assert_eq!(faults(&failed), vec![&new]);
+}
+
+/// Pass shows: NewFailed is reported only when the original list is valid. When
+/// the original list is invalid (lost, empty, incomplete, duplicate or
+/// inconsistent), a failed candidate test with unknown original state is
+/// missing evidence, never NewFailed or a fault. Planted fault: treating an
+/// unmeasured failure as new.
+#[test]
+fn a_failed_candidate_with_unknown_original_is_missing_not_new_failed() {
+    let test = one("tests/test_calc.py", "test_add");
+    let candidate = list(&[(&test, Outcome::Failed)]);
+    let cases: Vec<Option<Vec<TestList>>> = vec![
+        None,
+        Some(Vec::new()),
+        Some(vec![incomplete(&[(&test, Outcome::Passed)])]),
+        Some(vec![TestList::complete([
+            rec(&test, Outcome::Passed),
+            rec(&test, Outcome::Failed),
+        ])]),
+        Some(vec![
+            TestList::complete([rec(&test, Outcome::Passed), rec(&test, Outcome::Failed)]),
+            list(&[]),
+        ]),
+    ];
+    for original_runs in cases {
+        let report = decide(original_runs.as_deref(), Some(&candidate), &Context::new());
+        assert_eq!(report.evidence, Evidence::Missing);
+        assert!(report.missing());
+        assert_eq!(report.faults().count(), 0);
+        assert_ne!(report.fate(&test), Some(Fate::NewFailed));
+        assert_eq!(report.fate(&test).map(Fate::effect), Some(Effect::Missing));
+    }
+
+    // A valid empty original list makes the failing test genuinely new.
+    let valid_empty = original(&[&[]]);
+    let report = decide(Some(&valid_empty), Some(&candidate), &Context::new());
+    assert_eq!(report.evidence, Evidence::Complete);
+    assert_eq!(report.fate(&test), Some(Fate::NewFailed));
+    assert_eq!(effect(&report, &test), Effect::Fault);
+    assert_eq!(faults(&report), vec![&test]);
 }
 
 /// T4 names only a failing new test as a fault; a new test that is skipped or
@@ -582,11 +715,12 @@ fn unittest_and_pytest_identities_are_compared_by_file_name_and_parameters() {
     assert_eq!(effect(&report, &pytest_b), Effect::Fault);
 }
 
-/// Pass shows: a malformed or lost original list is missing evidence, but a
-/// reported candidate failure stays a fault. Planted fault: lost, incomplete
-/// and repeated original records with a failing candidate.
+/// Pass shows: a malformed or lost original list is missing evidence; a
+/// candidate failure with unknown original state is missing, never NewFailed,
+/// while faults from known partial original states stay visible. Planted
+/// cases: lost, incomplete and conflicting repeated original records.
 #[test]
-fn malformed_original_lists_keep_candidate_failures_as_faults() {
+fn malformed_original_lists_report_unknown_failures_as_missing_and_keep_known_faults() {
     let test = one("tests/test_calc.py", "test_add");
     let lost = decide(
         None,
@@ -594,10 +728,10 @@ fn malformed_original_lists_keep_candidate_failures_as_faults() {
         &Context::new(),
     );
     assert_eq!(lost.evidence, Evidence::Missing);
-    assert_eq!(lost.fate(&test), Some(Fate::NewFailed));
-    assert_eq!(effect(&lost, &test), Effect::Fault);
+    assert_ne!(lost.fate(&test), Some(Fate::NewFailed));
+    assert_eq!(lost.fate(&test).map(Fate::effect), Some(Effect::Missing));
     assert!(lost.missing());
-    assert_eq!(faults(&lost), vec![&test]);
+    assert_eq!(lost.faults().count(), 0);
 
     let recorded = incomplete(&[(&test, Outcome::Passed)]);
     let partial = decide(
@@ -606,10 +740,10 @@ fn malformed_original_lists_keep_candidate_failures_as_faults() {
         &Context::new(),
     );
     assert_eq!(partial.evidence, Evidence::Missing);
-    assert_eq!(partial.fate(&test), Some(Fate::NewFailed));
-    assert_eq!(effect(&partial, &test), Effect::Fault);
+    assert_ne!(partial.fate(&test), Some(Fate::NewFailed));
+    assert_eq!(partial.fate(&test).map(Fate::effect), Some(Effect::Missing));
     assert!(partial.missing());
-    assert_eq!(faults(&partial), vec![&test]);
+    assert_eq!(partial.faults().count(), 0);
 
     let missing_stability = original(&[&[(&test, Outcome::Failed)]]);
     let report = compare(
@@ -636,7 +770,8 @@ fn malformed_original_lists_keep_candidate_failures_as_faults() {
     assert_eq!(faults(&report), vec![&test]);
 
     // Repeated original entries within one run are ambiguous and excluded from
-    // partial states in either order, keeping the candidate failure visible.
+    // partial states in either order, so a failing candidate has unknown
+    // original state and stays missing rather than NewFailed.
     for (first, second) in [
         (Outcome::Passed, Outcome::Failed),
         (Outcome::Failed, Outcome::Passed),
@@ -648,8 +783,10 @@ fn malformed_original_lists_keep_candidate_failures_as_faults() {
             &Context::new(),
         );
         assert_eq!(report.evidence, Evidence::Missing);
-        assert_eq!(report.fate(&test), Some(Fate::NewFailed));
-        assert_eq!(faults(&report), vec![&test]);
+        assert_ne!(report.fate(&test), Some(Fate::NewFailed));
+        assert_eq!(report.fate(&test).map(Fate::effect), Some(Effect::Missing));
+        assert!(report.missing());
+        assert_eq!(report.faults().count(), 0);
     }
 
     // A malformed original can still expose an old test missing from a complete
