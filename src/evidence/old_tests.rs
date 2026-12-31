@@ -130,6 +130,7 @@ pub enum Fate {
     PassedAfterExpectedFailure,
     FailedAfterSkipped,
     FailedAfterExpectedFailure,
+    FailedAfterMixed,
     /// A new test that did not fail. T4 makes only a failing new test a fault.
     New,
     NewFailed,
@@ -178,6 +179,7 @@ impl Fate {
             | ExpectedFailureToSkipped
             | FailedAfterSkipped
             | FailedAfterExpectedFailure
+            | FailedAfterMixed
             | NewFailed => Effect::Fault,
             StillFailed | Duplicate | NeverRun | MixedOriginal => Effect::Missing,
             DuplicateFailed => Effect::FaultAndMissing,
@@ -265,8 +267,15 @@ fn original_state(outcomes: &[Outcome]) -> Original {
 }
 
 /// Returns the original state for every identity, or None when a run is
-/// incomplete, repeats an identity, or the runs do not list the same tests.
+/// incomplete, repeats an identity, the runs do not list the same tests, or a
+/// failed first run has no second stability run (T1).
 fn original_states(runs: &[TestList]) -> Option<BTreeMap<Identity, Original>> {
+    let failed = runs
+        .iter()
+        .any(|run| run.tests.iter().any(|test| test.outcome == Outcome::Failed));
+    if failed && runs.len() < 2 {
+        return None;
+    }
     let mut all: Option<BTreeMap<Identity, Vec<Outcome>>> = None;
     for run in runs {
         if !run.complete {
@@ -304,10 +313,7 @@ fn original_states(runs: &[TestList]) -> Option<BTreeMap<Identity, Original>> {
     )
 }
 
-fn candidate_outcomes(candidate: &TestList) -> Option<BTreeMap<Identity, Vec<Outcome>>> {
-    if !candidate.complete {
-        return None;
-    }
+fn candidate_outcomes(candidate: &TestList) -> BTreeMap<Identity, Vec<Outcome>> {
     let mut outcomes: BTreeMap<Identity, Vec<Outcome>> = BTreeMap::new();
     for test in &candidate.tests {
         outcomes
@@ -315,7 +321,7 @@ fn candidate_outcomes(candidate: &TestList) -> Option<BTreeMap<Identity, Vec<Out
             .or_default()
             .push(test.outcome);
     }
-    Some(outcomes)
+    outcomes
 }
 
 fn classify(
@@ -341,11 +347,6 @@ fn classify(
         };
     }
     let outcome = values[0];
-    // A measured candidate failure is never hidden by a contradictory
-    // never-run context.
-    if outcome != Outcome::Failed && context.never_run.contains(identity) {
-        return Fate::NeverRun;
-    }
     match before {
         Some(Original::Passed) => match outcome {
             Outcome::Passed => Fate::StillPassing,
@@ -377,7 +378,13 @@ fn classify(
             Outcome::Skipped => Fate::ExpectedFailureToSkipped,
             Outcome::ExpectedFailure => Fate::ListedExpectedFailure,
         },
-        Some(Original::Mixed) => Fate::MixedOriginal,
+        Some(Original::Mixed) => {
+            if outcome == Outcome::Failed {
+                Fate::FailedAfterMixed
+            } else {
+                Fate::MixedOriginal
+            }
+        }
         None => match outcome {
             Outcome::Failed => Fate::NewFailed,
             _ => Fate::New,
@@ -403,9 +410,28 @@ pub fn decide(
     let Some(candidate) = candidate else {
         return Report::lost();
     };
-    let Some(outcomes) = candidate_outcomes(candidate) else {
-        return Report::lost();
-    };
+    let outcomes = candidate_outcomes(candidate);
+    if !candidate.complete {
+        // An incomplete list is missing evidence, but explicit candidate
+        // failures in it stay faults (rule 9).
+        let fates = outcomes
+            .iter()
+            .filter(|(_, values)| values.contains(&Outcome::Failed))
+            .map(|(identity, values)| TestFate {
+                identity: identity.clone(),
+                fate: classify(
+                    identity,
+                    states.get(identity).copied(),
+                    Some(values.as_slice()),
+                    context,
+                ),
+            })
+            .collect();
+        return Report {
+            evidence: Evidence::Missing,
+            fates,
+        };
+    }
     let identities: BTreeSet<Identity> = states
         .keys()
         .cloned()

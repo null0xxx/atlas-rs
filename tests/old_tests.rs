@@ -36,7 +36,12 @@ fn compare(original_runs: &[TestList], candidate: &TestList, context: &Context) 
 }
 fn single(before: Outcome, after: Outcome, context: &Context) -> (Report, Identity) {
     let test = one("tests/test_calc.py", "test_add");
-    let original_runs = original(&[&[(&test, before)]]);
+    let row: &[(&Identity, Outcome)] = &[(&test, before)];
+    let original_runs = if before == Outcome::Failed {
+        original(&[row, row])
+    } else {
+        original(&[row])
+    };
     let candidate = list(&[(&test, after)]);
     (compare(&original_runs, &candidate, context), test)
 }
@@ -131,7 +136,10 @@ fn a_lost_or_incomplete_test_list_is_missing_evidence_not_a_pass() {
         &Context::new(),
     );
     assert_eq!(reported.evidence, Evidence::Missing);
+    assert_eq!(reported.fate(&test), Some(Fate::FailedAfterPass));
+    assert_eq!(effect(&reported, &test), Effect::Fault);
     assert!(reported.missing());
+    assert_eq!(faults(&reported), vec![&test]);
 }
 
 /// T4 row 5. Pass shows: a move changes the identity file, so the old identity
@@ -189,7 +197,8 @@ fn the_same_identity_twice_is_missing_and_fault_if_any_failed() {
 #[test]
 fn a_red_test_that_stays_red_is_fault_only_when_repair_asked() {
     let test = one("tests/test_calc.py", "test_add");
-    let original_runs = original(&[&[(&test, Outcome::Failed)]]);
+    let row: &[(&Identity, Outcome)] = &[(&test, Outcome::Failed)];
+    let original_runs = original(&[row, row]);
     let candidate = list(&[(&test, Outcome::Failed)]);
     let quiet = compare(&original_runs, &candidate, &Context::new());
     assert_eq!(quiet.fate(&test), Some(Fate::StillFailed));
@@ -203,6 +212,19 @@ fn a_red_test_that_stays_red_is_fault_only_when_repair_asked() {
     assert_eq!(repair.fate(&test), Some(Fate::StillFailedRepair));
     assert_eq!(effect(&repair, &test), Effect::Fault);
     assert_eq!(faults(&repair), vec![&test]);
+}
+
+/// A reported failure in the first original run needs its second stability run
+/// under T1; without that list the evidence is missing.
+#[test]
+fn a_failed_original_run_without_its_stability_run_is_missing_evidence() {
+    let test = one("tests/test_calc.py", "test_add");
+    let before = original(&[&[(&test, Outcome::Failed)]]);
+    let report = compare(&before, &list(&[(&test, Outcome::Passed)]), &Context::new());
+    assert_eq!(report.evidence, Evidence::Missing);
+    assert!(report.missing());
+    assert!(report.fates.is_empty());
+    assert_eq!(report.faults().count(), 0);
 }
 
 /// T1 with T4: an unstable original test (failed in one of two runs) counts as
@@ -351,20 +373,40 @@ fn an_original_test_the_command_never_runs_is_missing() {
     assert_eq!(included.fate(&test), Some(Fate::StillPassing));
 }
 
-/// A measured candidate failure is never hidden by a contradictory never-run
-/// context; the fault remains reported.
+/// A recorded candidate outcome is never hidden by a contradictory never-run
+/// context, including a skipped, expected-failure or failed result.
 #[test]
-fn never_run_does_not_hide_a_candidate_failure() {
+fn never_run_does_not_hide_a_candidate_outcome() {
     let test = one("tests/test_calc.py", "test_add");
-    let before = original(&[&[(&test, Outcome::Passed)]]);
     let context = Context::new().with_never_run(test.clone());
-    let report = compare(&before, &list(&[(&test, Outcome::Failed)]), &context);
-    assert_eq!(report.fate(&test), Some(Fate::FailedAfterPass));
+    let passed = original(&[&[(&test, Outcome::Passed)]]);
+    for (outcome, fate) in [
+        (Outcome::Failed, Fate::FailedAfterPass),
+        (Outcome::Skipped, Fate::SkippedAfterPass),
+        (Outcome::ExpectedFailure, Fate::ExpectedFailureAfterPass),
+    ] {
+        let report = compare(&passed, &list(&[(&test, outcome)]), &context);
+        assert_eq!(report.fate(&test), Some(fate));
+        assert_eq!(effect(&report, &test), Effect::Fault);
+        assert_eq!(faults(&report), vec![&test]);
+    }
+    let skipped = original(&[&[(&test, Outcome::Skipped)]]);
+    let report = compare(
+        &skipped,
+        &list(&[(&test, Outcome::ExpectedFailure)]),
+        &context,
+    );
+    assert_eq!(report.fate(&test), Some(Fate::SkippedToExpectedFailure));
     assert_eq!(effect(&report, &test), Effect::Fault);
-    assert_eq!(faults(&report), vec![&test]);
+
+    let failed_row: &[(&Identity, Outcome)] = &[(&test, Outcome::Failed)];
+    let red = original(&[failed_row, failed_row]);
+    let report = compare(&red, &list(&[(&test, Outcome::Skipped)]), &context);
+    assert_eq!(report.fate(&test), Some(Fate::SkippedAfterFailure));
+    assert_eq!(effect(&report, &test), Effect::Fault);
 
     let duplicate = list(&[(&test, Outcome::Passed), (&test, Outcome::Failed)]);
-    let report = compare(&before, &duplicate, &context);
+    let report = compare(&passed, &duplicate, &context);
     assert_eq!(report.fate(&test), Some(Fate::DuplicateFailed));
     assert_eq!(effect(&report, &test), Effect::FaultAndMissing);
     assert!(report.missing());
@@ -452,17 +494,30 @@ fn a_new_test_that_is_skipped_or_expected_to_fail_has_no_effect() {
 }
 
 /// Complete original runs that disagree between non-red states give no single
-/// T4 original state, so the test is missing evidence.
+/// T4 original state, so most outcomes are missing evidence; a candidate
+/// failure is still a fault.
 #[test]
-fn mixed_original_statuses_without_a_failure_are_missing_evidence() {
-    let test = one("tests/test_calc.py", "test_add");
-    let before = original(&[&[(&test, Outcome::Passed)], &[(&test, Outcome::Skipped)]]);
-    let report = compare(&before, &list(&[(&test, Outcome::Passed)]), &Context::new());
-    assert_eq!(report.fate(&test), Some(Fate::MixedOriginal));
-    assert_eq!(effect(&report, &test), Effect::Missing);
-    assert_eq!(report.evidence, Evidence::Complete);
-    assert!(report.missing());
-    assert_eq!(report.faults().count(), 0);
+fn mixed_original_statuses_are_missing_except_a_candidate_failure() {
+    for (first, second) in [
+        (Outcome::Passed, Outcome::Skipped),
+        (Outcome::Skipped, Outcome::ExpectedFailure),
+    ] {
+        let test = one("tests/test_calc.py", "test_add");
+        let first: &[(&Identity, Outcome)] = &[(&test, first)];
+        let second: &[(&Identity, Outcome)] = &[(&test, second)];
+        let before = original(&[first, second]);
+        let passed = compare(&before, &list(&[(&test, Outcome::Passed)]), &Context::new());
+        assert_eq!(passed.fate(&test), Some(Fate::MixedOriginal));
+        assert_eq!(effect(&passed, &test), Effect::Missing);
+        assert_eq!(passed.evidence, Evidence::Complete);
+        assert!(passed.missing());
+        assert_eq!(passed.faults().count(), 0);
+
+        let failed = compare(&before, &list(&[(&test, Outcome::Failed)]), &Context::new());
+        assert_eq!(failed.fate(&test), Some(Fate::FailedAfterMixed));
+        assert_eq!(effect(&failed, &test), Effect::Fault);
+        assert_eq!(faults(&failed), vec![&test]);
+    }
 }
 
 /// Acceptance criterion "works for unittest and pytest": unittest method names
