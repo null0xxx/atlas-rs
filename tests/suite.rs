@@ -114,6 +114,7 @@ const CUT: Stop = Stop::Time { limit_seconds: 60 };
 fn a_red_original_runs_twice_and_unstable_tests_are_listed() {
     let (g, r1, r3) = (green(), one_fails(), both_fail());
     let skipped = named(&[("one", Outcome::Skipped), ("two", Outcome::Passed)]);
+    let only_two = named(&[("two", Outcome::Passed)]);
     let count = |failed| OriginalStep::Settled(Original::Totals { failed });
     let missing = |stop| OriginalStep::Settled(Original::Missing(stop));
     let rows: Vec<(Vec<Attempt>, Vec<Attempt>, OriginalStep)> = vec![
@@ -154,6 +155,13 @@ fn a_red_original_runs_twice_and_unstable_tests_are_listed() {
             vec![TIME, r1.clone()],
             vec![TIME, g.clone()],
             names(vec![&r1, &g], &["one"]),
+        ),
+        // A test that the second run does not list did not fail only sometimes. That
+        // the two lists differ is for T4 to report.
+        (
+            vec![r1.clone()],
+            vec![only_two.clone()],
+            names(vec![&r1, &only_two], &[]),
         ),
         // Only totals: nothing can be named, the worse run is the original.
         (vec![totals(3, 0)], vec![], count(0)),
@@ -203,6 +211,7 @@ fn totals_never_pass_and_more_failures_are_a_fault() {
     };
     let unverified = Candidate::Counted(Count::Unverified);
     let green_original = [g.clone()];
+    let twice = named(&[("one", Outcome::Failed), ("one", Outcome::Failed)]);
     let unstable = ([r1.clone()], [g.clone()]);
     let red = ([r1.clone()], [r3.clone()]);
     let rows: Vec<CandidateRow> = vec![
@@ -344,6 +353,13 @@ fn totals_never_pass_and_more_failures_are_a_fault() {
             [totals(2, 1)].to_vec(),
             vec![three.clone()],
             fault(2, 3),
+        ),
+        // A test that a run lists twice is one test.
+        (
+            [totals(3, 1)].to_vec(),
+            [totals(3, 1)].to_vec(),
+            vec![twice.clone()],
+            unverified.clone(),
         ),
         // A missing original: a named candidate still goes to T4, which reports what
         // it can. A count has nothing to be compared with.
