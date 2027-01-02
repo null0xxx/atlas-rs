@@ -10,6 +10,7 @@ pub mod calls;
 #[cfg(target_os = "linux")]
 pub mod context;
 pub mod evidence;
+pub mod example_test;
 #[cfg(target_os = "linux")]
 pub mod execution;
 #[cfg(target_os = "linux")]
