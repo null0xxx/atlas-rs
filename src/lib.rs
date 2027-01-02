@@ -30,6 +30,7 @@ pub mod standards;
 pub mod verdict;
 #[cfg(target_os = "linux")]
 pub mod weave;
+pub mod writes;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, PartialOrd, Ord)]
 pub struct Id(pub [u8; 32]);
