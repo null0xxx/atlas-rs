@@ -970,3 +970,235 @@ fn duplicate_or_inconsistent_original_runs_are_missing_evidence() {
     assert_eq!(report.evidence, Evidence::Missing);
     assert!(report.missing());
 }
+
+/// T4 row "An approved replacement is found but does not pass, also by a skip"
+/// and the passing counterpart. Pass shows: a passing approved replacement has
+/// no effect whatever the original state, including mixed and unknown states.
+/// Planted fault: the replacement outcome is decided only after the original
+/// state match or requires a known original record.
+#[test]
+fn a_passing_approved_replacement_has_no_effect_for_every_original_state() {
+    let test = one("tests/test_calc.py", "test_add");
+    let context = Context::new().with_approved_replacement(test.clone());
+    let failed_row: &[(&Identity, Outcome)] = &[(&test, Outcome::Failed)];
+    let originals: Vec<Vec<TestList>> = vec![
+        original(&[&[(&test, Outcome::Passed)]]),
+        original(&[failed_row, failed_row]),
+        original(&[&[(&test, Outcome::Skipped)]]),
+        original(&[&[(&test, Outcome::ExpectedFailure)]]),
+        original(&[&[(&test, Outcome::Passed)], &[(&test, Outcome::Skipped)]]),
+        original(&[&[]]),
+    ];
+    for runs in originals {
+        let report = compare(&runs, &list(&[(&test, Outcome::Passed)]), &context);
+        assert_eq!(report.evidence, Evidence::Complete);
+        assert_eq!(report.fate(&test), Some(Fate::ReplacementPassed));
+        assert_eq!(effect(&report, &test), Effect::None);
+        assert!(!report.missing());
+        assert_eq!(report.faults().count(), 0);
+    }
+}
+
+/// T4 row "An approved replacement is found but does not pass, also by a skip".
+/// Pass shows: a failed, skipped or expected-failure approved replacement is a
+/// fault for every original state, not ListedSkipped, ListedExpectedFailure or
+/// StillFailed. Planted fault: the replacement falls through to the old
+/// original-state outcome.
+#[test]
+fn a_non_passing_approved_replacement_is_fault_for_every_original_state() {
+    let test = one("tests/test_calc.py", "test_add");
+    let context = Context::new().with_approved_replacement(test.clone());
+    let failed_row: &[(&Identity, Outcome)] = &[(&test, Outcome::Failed)];
+    let originals: Vec<Vec<TestList>> = vec![
+        original(&[&[(&test, Outcome::Passed)]]),
+        original(&[failed_row, failed_row]),
+        original(&[&[(&test, Outcome::Skipped)]]),
+        original(&[&[(&test, Outcome::ExpectedFailure)]]),
+    ];
+    for (outcome, fate) in [
+        (Outcome::Failed, Fate::ReplacementFailed),
+        (Outcome::Skipped, Fate::ReplacementSkipped),
+        (Outcome::ExpectedFailure, Fate::ReplacementExpectedFailure),
+    ] {
+        for runs in &originals {
+            let report = compare(runs, &list(&[(&test, outcome)]), &context);
+            assert_eq!(report.evidence, Evidence::Complete);
+            assert_eq!(report.fate(&test), Some(fate));
+            assert_eq!(effect(&report, &test), Effect::Fault);
+            assert!(!report.missing());
+            assert_eq!(faults(&report), vec![&test]);
+        }
+    }
+}
+
+/// Pass shows: repair_requested cannot turn an approved replacement's failure
+/// into StillFailedRepair; the replacement outcome takes precedence. Planted
+/// fault: the repair flag overrides the approved replacement outcome.
+#[test]
+fn repair_requested_does_not_override_an_approved_replacement() {
+    let test = one("tests/test_calc.py", "test_add");
+    let failed_row: &[(&Identity, Outcome)] = &[(&test, Outcome::Failed)];
+    let runs = original(&[failed_row, failed_row]);
+    let context = Context::new()
+        .repairing(test.clone())
+        .with_approved_replacement(test.clone());
+    let report = compare(&runs, &list(&[(&test, Outcome::Failed)]), &context);
+    assert_eq!(report.fate(&test), Some(Fate::ReplacementFailed));
+    assert_eq!(effect(&report, &test), Effect::Fault);
+    assert!(!report.missing());
+    assert_eq!(faults(&report), vec![&test]);
+}
+
+/// Pass shows: an approved replacement recorded on the original and absent from
+/// a complete candidate is Removed and a fault for every original state.
+/// Planted fault: absence is hidden as NeverRun or listed.
+#[test]
+fn an_absent_approved_replacement_from_a_complete_candidate_is_removed() {
+    let test = one("tests/test_calc.py", "test_add");
+    let context = Context::new().with_approved_replacement(test.clone());
+    let failed_row: &[(&Identity, Outcome)] = &[(&test, Outcome::Failed)];
+    let originals = [
+        original(&[&[(&test, Outcome::Passed)]]),
+        original(&[failed_row, failed_row]),
+        original(&[&[(&test, Outcome::Skipped)]]),
+        original(&[&[(&test, Outcome::ExpectedFailure)]]),
+    ];
+    for runs in originals {
+        let report = compare(&runs, &list(&[]), &context);
+        assert_eq!(report.evidence, Evidence::Complete);
+        assert_eq!(report.fate(&test), Some(Fate::Removed));
+        assert_eq!(effect(&report, &test), Effect::Fault);
+        assert_eq!(faults(&report), vec![&test]);
+    }
+}
+
+/// Pass shows: an approved replacement absent from an incomplete candidate, or
+/// absent with no original record, is missing NeverRun evidence rather than a
+/// measured Removed fault. Planted fault: treating absence without a complete
+/// candidate or original record as removal.
+#[test]
+fn an_absent_approved_replacement_without_a_complete_measurement_is_never_run() {
+    let test = one("tests/test_calc.py", "test_add");
+    let context = Context::new().with_approved_replacement(test.clone());
+
+    let runs = original(&[&[(&test, Outcome::Passed)]]);
+    let incomplete_candidate = compare(&runs, &incomplete(&[]), &context);
+    assert_eq!(incomplete_candidate.evidence, Evidence::Missing);
+    assert_eq!(incomplete_candidate.fate(&test), Some(Fate::NeverRun));
+    assert_eq!(effect(&incomplete_candidate, &test), Effect::Missing);
+    assert!(incomplete_candidate.missing());
+    assert_eq!(incomplete_candidate.faults().count(), 0);
+
+    let valid_empty_original = original(&[&[]]);
+    let no_record = compare(&valid_empty_original, &list(&[]), &context);
+    assert_eq!(no_record.evidence, Evidence::Complete);
+    assert_eq!(no_record.fate(&test), Some(Fate::NeverRun));
+    assert_eq!(effect(&no_record, &test), Effect::Missing);
+    assert!(no_record.missing());
+    assert_eq!(no_record.faults().count(), 0);
+
+    let lost_original = decide(None, Some(&list(&[])), &context);
+    assert_eq!(lost_original.evidence, Evidence::Missing);
+    assert_eq!(lost_original.fate(&test), Some(Fate::NeverRun));
+    assert_eq!(effect(&lost_original, &test), Effect::Missing);
+    assert_eq!(lost_original.faults().count(), 0);
+}
+
+/// T4 row "The same identity appears twice" with approved replacements. Pass
+/// shows: two passing replacements are Duplicate missing; any failure is
+/// DuplicateFailed; two non-passing replacement outcomes are DuplicateWithFault.
+/// Planted fault: duplicate replacement reports are classified with old
+/// original-state outcomes.
+#[test]
+fn duplicate_approved_replacements_follow_the_duplicate_rules() {
+    let test = one("tests/test_calc.py", "test_add");
+    let before = original(&[&[(&test, Outcome::Passed)]]);
+    let context = Context::new().with_approved_replacement(test.clone());
+
+    let twice_passed = list(&[(&test, Outcome::Passed), (&test, Outcome::Passed)]);
+    let report = compare(&before, &twice_passed, &context);
+    assert_eq!(report.fate(&test), Some(Fate::Duplicate));
+    assert_eq!(effect(&report, &test), Effect::Missing);
+    assert_eq!(report.evidence, Evidence::Complete);
+    assert!(report.missing());
+    assert_eq!(report.faults().count(), 0);
+
+    for (first, second) in [
+        (Outcome::Passed, Outcome::Failed),
+        (Outcome::Failed, Outcome::Passed),
+        (Outcome::Failed, Outcome::Failed),
+    ] {
+        let duplicate = list(&[(&test, first), (&test, second)]);
+        let report = compare(&before, &duplicate, &context);
+        assert_eq!(report.fate(&test), Some(Fate::DuplicateFailed));
+        assert_eq!(effect(&report, &test), Effect::FaultAndMissing);
+        assert_eq!(report.evidence, Evidence::Complete);
+        assert!(report.missing());
+        assert_eq!(faults(&report), vec![&test]);
+    }
+
+    for (first, second) in [
+        (Outcome::Passed, Outcome::Skipped),
+        (Outcome::Passed, Outcome::ExpectedFailure),
+        (Outcome::Skipped, Outcome::ExpectedFailure),
+        (Outcome::Skipped, Outcome::Skipped),
+    ] {
+        let duplicate = list(&[(&test, first), (&test, second)]);
+        let report = compare(&before, &duplicate, &context);
+        assert_eq!(report.fate(&test), Some(Fate::DuplicateWithFault));
+        assert_eq!(effect(&report, &test), Effect::FaultAndMissing);
+        assert_eq!(report.evidence, Evidence::Complete);
+        assert!(report.missing());
+        assert_eq!(faults(&report), vec![&test]);
+    }
+}
+
+/// Pass shows: when the original list is invalid, non-passing approved
+/// replacement faults stay visible in fates while a passing replacement has no
+/// effect and is omitted. Planted fault: invalid original evidence hides
+/// replacement faults or reports a passing replacement.
+#[test]
+fn invalid_original_lists_keep_approved_replacement_faults_visible() {
+    let failed = one("tests/test_calc.py", "test_obsolete_failed");
+    let skipped = one("tests/test_calc.py", "test_obsolete_skipped");
+    let expected = one("tests/test_calc.py", "test_obsolete_expected");
+    let passed = one("tests/test_calc.py", "test_obsolete_passed");
+    let context = Context::new()
+        .with_approved_replacement(failed.clone())
+        .with_approved_replacement(skipped.clone())
+        .with_approved_replacement(expected.clone())
+        .with_approved_replacement(passed.clone());
+    let candidate = list(&[
+        (&failed, Outcome::Failed),
+        (&skipped, Outcome::Skipped),
+        (&expected, Outcome::ExpectedFailure),
+        (&passed, Outcome::Passed),
+    ]);
+    let invalid_originals: Vec<Option<Vec<TestList>>> = vec![
+        None,
+        Some(Vec::new()),
+        Some(vec![incomplete(&[(&failed, Outcome::Passed)])]),
+        Some(vec![TestList::complete([
+            rec(&failed, Outcome::Passed),
+            rec(&failed, Outcome::Failed),
+        ])]),
+    ];
+    for original_runs in invalid_originals {
+        let report = decide(original_runs.as_deref(), Some(&candidate), &context);
+        assert_eq!(report.evidence, Evidence::Missing);
+        assert!(report.missing());
+        assert_eq!(report.fate(&failed), Some(Fate::ReplacementFailed));
+        assert_eq!(effect(&report, &failed), Effect::Fault);
+        assert_eq!(report.fate(&skipped), Some(Fate::ReplacementSkipped));
+        assert_eq!(effect(&report, &skipped), Effect::Fault);
+        assert_eq!(
+            report.fate(&expected),
+            Some(Fate::ReplacementExpectedFailure)
+        );
+        assert_eq!(effect(&report, &expected), Effect::Fault);
+        assert_eq!(report.fate(&passed), None);
+        let mut named = faults(&report);
+        named.sort();
+        assert_eq!(named, vec![&expected, &failed, &skipped]);
+    }
+}
