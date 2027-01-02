@@ -1107,16 +1107,25 @@ fn an_absent_approved_replacement_without_a_complete_measurement_is_never_run() 
 /// T4 row "The same identity appears twice" with approved replacements. Pass
 /// shows: two passing replacements are Duplicate missing; any failure is
 /// DuplicateFailed; two non-passing replacement outcomes are DuplicateWithFault.
+/// The non-passing duplicates run on skipped, expected-failure and mixed
+/// original baselines, where the old T4 states would report plain Duplicate.
 /// Planted fault: duplicate replacement reports are classified with old
-/// original-state outcomes.
+/// original-state outcomes instead of the approved-replacement outcomes, so
+/// those non-passing duplicates lose their fault.
 #[test]
 fn duplicate_approved_replacements_follow_the_duplicate_rules() {
     let test = one("tests/test_calc.py", "test_add");
-    let before = original(&[&[(&test, Outcome::Passed)]]);
+    let passed = original(&[&[(&test, Outcome::Passed)]]);
+    let skipped = original(&[&[(&test, Outcome::Skipped)]]);
+    let expected_failure = original(&[&[(&test, Outcome::ExpectedFailure)]]);
+    let mixed = original(&[
+        &[(&test, Outcome::Skipped)],
+        &[(&test, Outcome::ExpectedFailure)],
+    ]);
     let context = Context::new().with_approved_replacement(test.clone());
 
     let twice_passed = list(&[(&test, Outcome::Passed), (&test, Outcome::Passed)]);
-    let report = compare(&before, &twice_passed, &context);
+    let report = compare(&passed, &twice_passed, &context);
     assert_eq!(report.fate(&test), Some(Fate::Duplicate));
     assert_eq!(effect(&report, &test), Effect::Missing);
     assert_eq!(report.evidence, Evidence::Complete);
@@ -1129,7 +1138,7 @@ fn duplicate_approved_replacements_follow_the_duplicate_rules() {
         (Outcome::Failed, Outcome::Failed),
     ] {
         let duplicate = list(&[(&test, first), (&test, second)]);
-        let report = compare(&before, &duplicate, &context);
+        let report = compare(&passed, &duplicate, &context);
         assert_eq!(report.fate(&test), Some(Fate::DuplicateFailed));
         assert_eq!(effect(&report, &test), Effect::FaultAndMissing);
         assert_eq!(report.evidence, Evidence::Complete);
@@ -1137,14 +1146,14 @@ fn duplicate_approved_replacements_follow_the_duplicate_rules() {
         assert_eq!(faults(&report), vec![&test]);
     }
 
-    for (first, second) in [
-        (Outcome::Passed, Outcome::Skipped),
-        (Outcome::Passed, Outcome::ExpectedFailure),
-        (Outcome::Skipped, Outcome::ExpectedFailure),
-        (Outcome::Skipped, Outcome::Skipped),
+    for (before, first, second) in [
+        (&skipped, Outcome::Passed, Outcome::Skipped),
+        (&skipped, Outcome::Skipped, Outcome::Skipped),
+        (&expected_failure, Outcome::Passed, Outcome::ExpectedFailure),
+        (&mixed, Outcome::Skipped, Outcome::ExpectedFailure),
     ] {
         let duplicate = list(&[(&test, first), (&test, second)]);
-        let report = compare(&before, &duplicate, &context);
+        let report = compare(before, &duplicate, &context);
         assert_eq!(report.fate(&test), Some(Fate::DuplicateWithFault));
         assert_eq!(effect(&report, &test), Effect::FaultAndMissing);
         assert_eq!(report.evidence, Evidence::Complete);
