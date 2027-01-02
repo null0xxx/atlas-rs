@@ -27,6 +27,7 @@ pub mod semantic;
 pub mod skills;
 #[cfg(target_os = "linux")]
 pub mod standards;
+pub mod structure;
 pub mod verdict;
 #[cfg(target_os = "linux")]
 pub mod weave;
