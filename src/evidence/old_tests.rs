@@ -6,9 +6,9 @@
 //! sets are represented without parsing a framework's output. Parameter order
 //! and repetitions are preserved.
 //!
-//! Only recorded outcomes are compared. Whether a test's text or a shared
-//! fixture changed belongs to T5 and T6; an approved replacement belongs to
-//! #32 and is deliberately not decided here.
+//! Only recorded outcomes are compared. Approved-replacement outcomes are
+//! decided here through [`Context::approved_replacements`]; whether a test's
+//! text or a shared fixture changed belongs to T5 and T6 and stays outside.
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The identity of a test: its file, its name and its ordered parameters.
@@ -96,6 +96,11 @@ pub struct Context {
     /// when the record is only in a conflicting duplicate entry or an
     /// incomplete original run.
     pub never_run: BTreeSet<Identity>,
+    /// Existing test identities whose new text the person approved as a
+    /// replacement. Only the replacement outcome is decided here; approved
+    /// text, detecting any other change to the test, and later-need reporting
+    /// belong to E11/T5/#32.
+    pub approved_replacements: BTreeSet<Identity>,
 }
 
 impl Context {
@@ -110,6 +115,11 @@ impl Context {
 
     pub fn with_never_run(mut self, identity: Identity) -> Self {
         self.never_run.insert(identity);
+        self
+    }
+
+    pub fn with_approved_replacement(mut self, identity: Identity) -> Self {
+        self.approved_replacements.insert(identity);
         self
     }
 }
@@ -147,6 +157,14 @@ pub enum Fate {
     DuplicateWithFault,
     NeverRun,
     MixedOriginal,
+    /// An approved replacement that passes; it has no effect under T4.
+    ReplacementPassed,
+    /// An approved replacement that fails.
+    ReplacementFailed,
+    /// An approved replacement that is skipped.
+    ReplacementSkipped,
+    /// An approved replacement marked as an expected failure.
+    ReplacementExpectedFailure,
 }
 
 /// The consequence T4 attaches to a fate.
@@ -176,7 +194,7 @@ impl Fate {
     pub fn effect(self) -> Effect {
         use Fate::*;
         match self {
-            StillPassing | New => Effect::None,
+            StillPassing | New | ReplacementPassed => Effect::None,
             Removed
             | FailedAfterPass
             | SkippedAfterPass
@@ -189,7 +207,10 @@ impl Fate {
             | FailedAfterSkipped
             | FailedAfterExpectedFailure
             | FailedAfterMixed
-            | NewFailed => Effect::Fault,
+            | NewFailed
+            | ReplacementFailed
+            | ReplacementSkipped
+            | ReplacementExpectedFailure => Effect::Fault,
             StillFailed | FailedWithoutOriginal | Duplicate | NeverRun | MixedOriginal => {
                 Effect::Missing
             }
@@ -380,6 +401,14 @@ fn classify_one(
     context: &Context,
     original_valid: bool,
 ) -> Fate {
+    if context.approved_replacements.contains(identity) {
+        return match outcome {
+            Outcome::Passed => Fate::ReplacementPassed,
+            Outcome::Failed => Fate::ReplacementFailed,
+            Outcome::Skipped => Fate::ReplacementSkipped,
+            Outcome::ExpectedFailure => Fate::ReplacementExpectedFailure,
+        };
+    }
     match before {
         Some(Original::Passed) => match outcome {
             Outcome::Passed => Fate::StillPassing,
@@ -494,6 +523,7 @@ pub fn decide(
             identities.extend(recorded.iter().cloned());
         }
         identities.extend(context.never_run.iter().cloned());
+        identities.extend(context.approved_replacements.iter().cloned());
         let fates = identities
             .iter()
             .filter_map(|identity| {
@@ -527,6 +557,7 @@ pub fn decide(
         .cloned()
         .chain(outcomes.keys().cloned())
         .chain(context.never_run.iter().cloned())
+        .chain(context.approved_replacements.iter().cloned())
         .collect();
     let fates = identities
         .into_iter()
