@@ -16,6 +16,7 @@ pub mod execution;
 pub mod governor;
 #[cfg(target_os = "linux")]
 pub mod hosts;
+pub mod new_tests;
 pub mod protection;
 #[cfg(target_os = "linux")]
 pub mod recovery;
